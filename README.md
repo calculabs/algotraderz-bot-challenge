@@ -82,9 +82,9 @@ commands + current roster. See [`bot/README.md`](bot/README.md) for setup.
 **Entries carry over.** Once you're in, you stay in from week to week. At the Sunday
 rollover (1pm PT, 2h before the open) an account that didn't trade in the week just finished
 drops off; `/join` brings it back. One person can enter up to 3 accounts, each ranked on its
-own, and hold at most `challenge.podiumMaxPerPerson` podium spots (2 for now). New accounts go
-in before the open; once the week is live an account that has traded is set until Friday's
-close, while one with no trades yet can still be swapped or dropped. A late first join is
+own, and hold at most `challenge.podiumMaxPerPerson` podium spots (2 for now). During the live
+week, use `/join` to add another public account before it trades. An account already on the
+board can be swapped or dropped individually only while it has zero trades this week. A late first join is
 still scored on the whole week, since TopstepX reports P&L from the Sunday open.
 
 Between Friday's close and the rollover the board is **frozen** — `/join`, `/link` and

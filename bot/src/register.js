@@ -21,7 +21,7 @@ if (!APP || !TOKEN) {
 const linkOption = { name: "link", description: "Your public TopstepX share link", type: 3, required: true };
 
 const commands = [
-  { name: "join", description: `Join, or add another TopstepX account (up to ${MAX_ACCOUNTS_PER_PERSON}, before the open)`, options: [linkOption] },
+  { name: "join", description: `Join with up to ${MAX_ACCOUNTS_PER_PERSON} accounts. Midweek, add each extra account before it trades.`, options: [linkOption] },
   {
     name: "link",
     description: "Swap one of your accounts (untraded ones any time; traded ones before the open)",

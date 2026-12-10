@@ -24,7 +24,7 @@
 import { weekSchedule } from "../../src/calendar.mjs";
 import { MAX_ACCOUNTS_PER_PERSON } from "../../src/roster.mjs";
 import { computeMetrics, podiumOf } from "../../src/leaderboard.mjs";
-import { fetchWeekActivity } from "../../src/topstep-api.mjs";
+import { fetchTradeRows, fetchWeekActivity } from "../../src/topstep-api.mjs";
 
 const JSON_HEADERS = { "content-type": "application/json" };
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type" };
@@ -290,7 +290,8 @@ const COMES_BACK_SUNDAY =
 //
 //   pre (Sun rollover -> open)   join, add accounts, swap, drop single accounts — anything.
 //   live (open -> Fri close)     a person's FIRST account can still join late (unless
-//                                LOCK_JOIN). Adding another is locked. An account that has
+//                                LOCK_JOIN). Additional accounts must have zero trades this
+//                                week when added to a new midweek slot. An account that has
 //                                traded this week is set; one with no trades yet can be
 //                                swapped or dropped, the same exposure as a late first join.
 //                                Dropping out entirely is always allowed, and a rejoin
@@ -309,7 +310,7 @@ const NOT_A_LINK =
   "❌ That doesn't look like a TopstepX share link. Copy it from your stats page — e.g. `https://topstepx.com/share/stats?share=24801853`.";
 const FROZEN = `🧊 The week is finished and the board is frozen until it rolls over. ${COMES_BACK_SUNDAY}`;
 const SET_FOR_THE_WEEK =
-  "Once the week is live, adding accounts waits for Sunday's rollover (~2h before the open), and an account that has traded is set until Friday's close. One with no trades yet can still be swapped (`/link`) or dropped (`/leave` with its link).";
+  "To add another account this week, use `/join` with its share link before it trades. You can swap (`/link`) or drop (`/leave` with its link) an account with zero trades this week.";
 const COULD_NOT_CHECK = (id) => `⚠️ I couldn't check TopstepX for account **${id}** just now, so I can't tell whether it has traded this week. Try again in a minute.`;
 
 // Whether an account already has a result this week, read from TopstepX the way the board reads
@@ -321,6 +322,18 @@ async function tradedThisWeek(accountId, sched) {
   } catch {
     return null;
   }
+}
+
+// Require a public share and an explicit empty trade list for a new midweek slot.
+async function midweekAddRefusal(accountId, sched) {
+  const [shared, trades] = await Promise.all([
+    isShared(accountId),
+    fetchTradeRows(accountId, { start: sched.weekStart, end: sched.weekEnd }).catch(() => null)
+  ]);
+  if (!shared) return `⚠️ I couldn't verify public sharing for account **${accountId}**. Check that **Share** is on in TopstepX and try again.`;
+  if (!Array.isArray(trades)) return COULD_NOT_CHECK(accountId);
+  if (trades.length) return `🔒 Account **${accountId}** has already traded this week. You can add it at Sunday's rollover, about two hours before the open.`;
+  return null;
 }
 
 // This week's state for one person: their entry with only the accounts still on the board
@@ -362,8 +375,7 @@ async function joinAccount(interaction, env) {
   const accounts = state.entry?.accounts ?? [];
   const mine = accounts.find((a) => a.accountId === accountId);
   if (mine) return reply(`✅ Account **${accountId}** is already on the board as **${accountName(displayName(u), mine.slot)}**.`);
-  if (sched.phase !== "pre") {
-    if (state.entry) return reply(`🔒 You can't add another account mid-week. ${SET_FOR_THE_WEEK}`);
+  if (sched.phase !== "pre" && !state.entry) {
     if (state.tomb) {
       const back = state.tomb.accounts;
       if (!back.some((a) => a.accountId === accountId)) {
@@ -376,16 +388,24 @@ async function joinAccount(interaction, env) {
     if (truthy(env.LOCK_JOIN)) return reply(`🔒 Joining is closed while the week is live. ${COMES_BACK_SUNDAY}`);
   }
   if (accounts.length >= MAX_ACCOUNTS_PER_PERSON) {
-    return reply(`You already have ${MAX_ACCOUNTS_PER_PERSON} accounts on the board, the most allowed. Drop one with \`/leave\` and its link first (before the open).`);
+    return reply(`You already have ${MAX_ACCOUNTS_PER_PERSON} accounts on the board, the most allowed.`);
+  }
+  const midweekAdd = sched.phase !== "pre" && accounts.length > 0;
+  if (midweekAdd) {
+    const refusal = await midweekAddRefusal(accountId, sched);
+    if (refusal) return reply(refusal);
   }
   const slot = freeSlot(accounts);
-  const next = [...accounts, { accountId, url: shareUrl(accountId), slot, joinedAt: new Date().toISOString() }];
+  const account = { accountId, url: shareUrl(accountId), slot, joinedAt: new Date().toISOString() };
+  // A swap into this slot during the same week must also qualify as a midweek add.
+  if (midweekAdd) account.midweekAddWeek = sched.weekStart;
+  const next = [...accounts, account];
   await saveAccounts(env, u, state, next);
   const name = accountName(displayName(u), slot);
   const more = next.length < MAX_ACCOUNTS_PER_PERSON
-    ? ` You can enter up to ${MAX_ACCOUNTS_PER_PERSON} accounts — \`/join\` each one${sched.phase === "pre" ? " before the open" : " next week before the open"}.`
+    ? ` You can enter up to ${MAX_ACCOUNTS_PER_PERSON} accounts. Use \`/join\` for each one${sched.phase === "pre" ? "" : " before it trades this week"}.`
     : "";
-  return reply(`✅ You're on the board as **${name}** (account **${accountId}**).${more}${await sharingNote(accountId)}`);
+  return reply(`✅ You're on the board as **${name}** (account **${accountId}**).${more}${midweekAdd ? "" : await sharingNote(accountId)}`);
 }
 
 // /link swaps one of your accounts for another: your only one, or the one named by `replace`.
@@ -411,14 +431,19 @@ async function swapAccount(interaction, env) {
   } else {
     return reply(`You have ${accounts.length} accounts on the board — say which one this replaces: \`/link\` with \`replace\` set to its link.\n${accountLines(displayName(u), accounts)}`);
   }
+  const midweekSlot = old.midweekAddWeek === sched.weekStart;
   if (sched.phase !== "pre") {
     const traded = await tradedThisWeek(old.accountId, sched);
     if (traded === null) return reply(COULD_NOT_CHECK(old.accountId));
-    if (traded) return reply(`🔒 Account **${old.accountId}** has already traded this week, so it's set until Friday's close. ${SET_FOR_THE_WEEK}`);
+    if (traded) return reply(`🔒 Your listed account **${old.accountId}** has traded this week, so \`/link\` can't replace it until the board rolls over. If you have a free slot, you can add **${accountId}** with \`/join\` if it has zero trades this week.`);
+    if (midweekSlot) {
+      const refusal = await midweekAddRefusal(accountId, sched);
+      if (refusal) return reply(refusal);
+    }
   }
-  const next = accounts.map((a) => (a === old ? { accountId, url: shareUrl(accountId), slot: old.slot, joinedAt: new Date().toISOString() } : a));
+  const next = accounts.map((a) => (a === old ? { ...old, accountId, url: shareUrl(accountId), joinedAt: new Date().toISOString() } : a));
   await saveAccounts(env, u, state, next);
-  return reply(`🔁 Swapped — **${accountName(displayName(u), old.slot)}** is now account **${accountId}** (was **${old.accountId}**).${await sharingNote(accountId)}`);
+  return reply(`🔁 Swapped — **${accountName(displayName(u), old.slot)}** is now account **${accountId}** (was **${old.accountId}**).${midweekSlot ? "" : await sharingNote(accountId)}`);
 }
 
 const COMMANDS = {
@@ -730,7 +755,7 @@ export function newWeekEmbed(env, sched, { late = false } = {}) {
       title: "🧹 New week — entries carried over",
       description:
         "If you traded last week you're **already in** — no need to `/join` again. Accounts that didn't trade last week dropped off; `/join` to bring one back.\n\n" +
-        `Until the open you can \`/join\` up to ${MAX_ACCOUNTS_PER_PERSON} accounts, \`/link\` to swap one, or \`/leave\` with a link to drop one. Once the week is live, an account that has traded is set until Friday's close.\n\n` +
+        `Before the open, you can enter up to ${MAX_ACCOUNTS_PER_PERSON} accounts with \`/join\`, swap with \`/link\`, or drop one with \`/leave\` and its link. Once the week opens, add each extra account before it trades.\n\n` +
         board,
       color: 0x5865f2
     };
@@ -741,7 +766,7 @@ export function newWeekEmbed(env, sched, { late = false } = {}) {
     title: "🧹 New week — the board has rolled over",
     description:
       "Last week's entries carried over, except accounts that didn't trade — `/join` to come back (a join now still scores the whole week).\n\n" +
-      "The week is live: new accounts wait for Sunday, but an account with no trades yet this week can still be swapped (`/link`) or dropped (`/leave` with its link).\n\n" +
+      SET_FOR_THE_WEEK + "\n\n" +
       board,
     color: 0x5865f2
   };

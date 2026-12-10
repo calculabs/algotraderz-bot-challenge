@@ -14,7 +14,7 @@ Traders manage themselves in the server:
 
 | Command | What it does |
 | --- | --- |
-| `/join <share link>` | Join, or add another account (up to 3, before the open) |
+| `/join <share link>` | Enter up to 3 accounts. During the week, add each extra account before it trades. |
 | `/link <share link> [replace]` | Swap an account; `replace` names which one if you have several |
 | `/mylink` | Show the accounts on file for you |
 | `/leave [link]` | Drop out, or drop just the account you link |
@@ -29,11 +29,13 @@ All replies are **ephemeral** (only the person running the command sees them), s
 | --- | --- | --- |
 | Fri close → **Sun ~1pm PT** | 🧊 **Frozen** | Nothing changes. `/join`, `/link` and `/leave` all refuse. |
 | Sun ~1pm → **3pm PT** (the rollover) | 🧹 **Open** | Entries carried over, idle accounts dropped. Join, add, swap and drop accounts freely. |
-| Sun 3pm → Fri close | 🏁 **Live** | First joins open (unless `LOCK_JOIN`). Traded accounts 🔒 set; untraded ones can be swapped or dropped. |
+| Sun 3pm → Fri close | 🏁 **Live** | First joins open (unless `LOCK_JOIN`). Use `/join` to add another account with zero trades this week. Traded accounts are set. |
 
 **Entries carry over.** An entry stays on the board week to week. At the Sunday 1pm PT rollover every account that didn't trade in the week just finished drops off, and the bot treats it as gone from that instant: `/roster` stops serving it and the commands don't see it. Which accounts traded is recorded after Friday's close from the first clean post-close `data/leaderboard.json` (`active:<weekStart>` in KV); a scrape with any unread account is skipped, and if none lands all weekend nothing is pruned. A cron then prunes the keys and posts a "new week — entries carried over" notice. The prune is housekeeping, not the gate.
 
-**Picking accounts after the fact is what's locked.** TopstepX scores every account from the Sunday open, whenever it was entered. So once the week is live, a person can't add another account, and an account that has traded this week can't be swapped or dropped. An account with **no trades yet** this week can be swapped (`/link`) or dropped (`/leave` with its link) — it has no result to protect, the same exposure as a late first join — which is what keeps a trader who reset their account over the weekend from being stuck (the 2026-08-16 problem). The bot checks TopstepX directly; if it can't read the account it refuses the change. Dropping out entirely is always allowed, and a rejoin during the same week brings back every account you left with. **Brand-new late joins stay open** by default; set `LOCK_JOIN = "true"` in `wrangler.toml` to close those during the week too.
+TopstepX scores each account from the Sunday open. If you're already on the board, use `/join` to add a second or third account during the week. The bot checks that the incoming account is public and that its trade list for this week is empty. The same check applies if you later swap another account into that midweek slot.
+
+An account already on the board can be swapped (`/link`) or dropped individually (`/leave` with its link) if it has zero trades this week. Dropping out entirely during the live week is always allowed. Rejoining restores every account you left with. First-time entrants can join midweek with their full weekly results by default. Set `LOCK_JOIN = "true"` in `wrangler.toml` to close first joins during the live week.
 
 **The weekend is frozen.** Freezing pins the finished week: the champion announced on Friday still matches the standings on Sunday, because no join, swap or leave can move them in between.
 

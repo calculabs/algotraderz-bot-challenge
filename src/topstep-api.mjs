@@ -60,11 +60,14 @@ export async function checkSharing(accountId) {
 const dailyBody = (id, range) => ({ tradingAccountId: id, startTradeDay: range.start, endTradeDay: range.end });
 const accountNameOf = (id) => call(`/Statistics/getAccountName?tradingAccountId=${id}`).catch(() => null);
 const todayStatsOf = (id) => call(`/Statistics/todaystats?accountId=${id}`, { method: "POST", body: {} }).catch(() => null);
+export const fetchTradeRows = (id, range) =>
+  call("/Statistics/trades", { method: "POST", body: dailyBody(id, range) });
+
 // The window's trades in fill order, or null when TopstepX didn't answer ("couldn't read" is not
 // "no trades"). The daily/EOD balance is net of fees + commissions, so an intraday equity
 // reconstruction from these uses tradeNet, which is too.
 const tradesOf = (id, range) =>
-  call("/Statistics/trades", { method: "POST", body: { tradingAccountId: id, startTradeDay: range.start, endTradeDay: range.end } })
+  fetchTradeRows(id, range)
     .then((rows) => (Array.isArray(rows) ? [...rows].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))) : null))
     .catch(() => null);
 
