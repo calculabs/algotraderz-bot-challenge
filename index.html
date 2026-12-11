@@ -4,337 +4,19 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Weekly Bot Challenge · Standings</title>
-  <style>
-    :root {
-      --bg-0: #060a14;
-      --bg-1: #0a1122;
-      --card: rgba(255, 255, 255, 0.028);
-      --card-border: rgba(255, 255, 255, 0.07);
-      --ink: #eef2f8;
-      --muted: #6f8097;
-      --muted-dim: #47566b;
-      --green: #34d399;
-      --red: #f77066;
-      --gold: #f4c04f;
-      --silver: #c3ccda;
-      --bronze: #d6884a;
-      --blue: #7fa9ff;
-      font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    }
-    * { box-sizing: border-box; }
-    html, body { margin: 0; }
-    body {
-      background:
-        radial-gradient(120% 60% at 50% -8%, rgba(94, 132, 214, 0.20), transparent 60%),
-        radial-gradient(80% 40% at 50% 0%, rgba(150, 180, 255, 0.10), transparent 55%),
-        linear-gradient(180deg, var(--bg-1) 0%, var(--bg-0) 40%);
-      color: var(--ink);
-      min-height: 100vh;
-      -webkit-font-smoothing: antialiased;
-      text-rendering: optimizeLegibility;
-    }
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0 0 auto 0;
-      height: 70vh;
-      background:
-        conic-gradient(from 175deg at 50% -10%,
-          transparent 0deg, rgba(180,205,255,.05) 8deg, transparent 16deg,
-          transparent 26deg, rgba(180,205,255,.06) 34deg, transparent 42deg,
-          transparent 52deg, rgba(180,205,255,.04) 60deg, transparent 68deg);
-      pointer-events: none;
-      z-index: 0;
-      mask-image: linear-gradient(180deg, #000 0%, transparent 85%);
-    }
-    .page { position: relative; z-index: 1; max-width: 620px; margin: 0 auto; padding: 40px 20px 56px; }
-
-    header { text-align: center; }
-    .org { color: var(--blue); font-weight: 700; font-size: 13px; letter-spacing: .32em; text-transform: uppercase; margin-bottom: 14px; }
-    h1 {
-      margin: 0; font-size: clamp(36px, 5vw, 50px); font-weight: 800;
-      letter-spacing: -.02em; line-height: .92;
-      background: linear-gradient(180deg, #ffffff, #cdd7e6);
-      -webkit-background-clip: text; background-clip: text; color: transparent;
-    }
-    .subtitle { margin-top: 16px; color: var(--muted); font-weight: 600; font-size: 15px; letter-spacing: .26em; text-transform: uppercase; }
-    .scopebar { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 24px auto 10px; }
-    .scope-pill { border: 1px solid var(--card-border); background: rgba(255,255,255,.04); color: var(--muted); border-radius: 99px; padding: 8px 16px; font-size: 13px; font-weight: 700; letter-spacing: .04em; cursor: pointer; font-family: inherit; }
-    .scope-pill:hover { color: #fff; }
-    .scope-pill.active { background: linear-gradient(90deg, #ffffff, #dbe4f5); color: #0b1020; border-color: transparent; }
-    .metricbar { display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 0 auto 12px; }
-    .metriclabel { color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; margin-right: 3px; }
-    .scope-pill.mini { padding: 5px 12px; font-size: 12px; letter-spacing: .02em; }
-    .daytabs { display: flex; gap: 6px; }
-    .daytab { position: relative; width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--card-border); background: rgba(255,255,255,.04); color: var(--muted); font-weight: 800; font-size: 14px; cursor: pointer; display: grid; place-items: center; font-family: inherit; }
-    .daytab.past { color: #aeb9c9; }
-    .daytab.live { color: #fff; border-color: rgba(244,192,79,.45); }
-    .daytab.future { opacity: .3; cursor: not-allowed; }
-    .daytab.active { background: linear-gradient(180deg, #ffffff, #dbe4f5); color: #0b1020; border-color: transparent; }
-    .daytab .dot { position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 2px var(--bg-0); animation: pulse 1.6s infinite; }
-    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
-    .progress-label { text-align: center; color: var(--muted-dim); font-size: 12px; letter-spacing: .22em; text-transform: uppercase; font-weight: 600; margin-bottom: 34px; }
-
-    /* minmax(0,…) locks the column ratio so a long name can't widen its card. */
-    .podium { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.18fr) minmax(0,1fr); align-items: end; gap: 14px; margin-bottom: 20px; }
-    .pod {
-      position: relative; border: 1px solid var(--card-border);
-      background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.012));
-      border-radius: 22px; padding: 22px 16px 18px; text-align: center;
-    }
-    .pod .avatar { width: 74px; height: 74px; border-radius: 50%; margin: 0 auto 14px; display: grid; place-items: center; font-size: 30px; position: relative; }
-    .pod .badge {
-      position: absolute; top: -4px; right: 50%; transform: translateX(230%);
-      width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
-      font-size: 13px; font-weight: 800; color: #10151f; border: 2px solid var(--bg-0);
-    }
-    .pod .name { font-weight: 700; font-size: 15px; line-height: 1.15; margin-bottom: 4px; overflow-wrap: anywhere; }
-    .pod .rows { border-top: 1px solid rgba(255,255,255,.07); margin-top: 12px; padding-top: 12px; display: grid; gap: 7px; }
-    .pod .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-    .pod .row .k { color: var(--muted-dim); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; }
-    .pod .row .v { font-weight: 700; font-size: 15px; }
-    .pod .rows.xs { margin-top: 10px; padding-top: 10px; gap: 5px; }
-    .pod .rows.xs .v { font-size: 13px; }
-    .pod .rows.xs .cap { color: var(--muted-dim); font-size: 9.5px; letter-spacing: .16em; text-transform: uppercase; font-weight: 700; text-align: left; opacity: .8; }
-
-    .pod-1 {
-      transform: translateY(-14px); border-color: rgba(244, 192, 79, .55);
-      background: linear-gradient(180deg, rgba(244,192,79,.10), rgba(244,192,79,.02));
-      box-shadow: 0 0 0 1px rgba(244,192,79,.15), 0 20px 60px -20px rgba(244,192,79,.35);
-    }
-    .pod-1 .avatar {
-      width: 92px; height: 92px; font-size: 40px;
-      background: radial-gradient(circle at 50% 35%, #ffe08a, #e6ab3e 60%, #c07f26);
-      box-shadow: 0 0 34px rgba(244,192,79,.45);
-    }
-    .pod-1 .name { font-size: 18px; }
-    .pod-1 .badge { background: linear-gradient(180deg,#ffe08a,#e6ab3e); }
-
-    .avatar.gold { background: radial-gradient(circle at 50% 35%, #ffe08a, #e6ab3e 60%, #c07f26); }
-    .avatar.silver { background: radial-gradient(circle at 50% 35%, #eef2f8, #b9c3d3 60%, #8b96a8); }
-    .avatar.bronze { background: radial-gradient(circle at 50% 35%, #f0b483, #d6884a 60%, #a75f2c); }
-    .badge.gold { background: linear-gradient(180deg,#ffe08a,#e6ab3e); }
-    .badge.silver { background: linear-gradient(180deg,#eef2f8,#aeb9c9); }
-    .badge.bronze { background: linear-gradient(180deg,#f0b483,#c9793d); color:#1a120b; }
-
-    .lead-pill {
-      margin-top: 14px; width: 100%; border: 1px solid rgba(244,192,79,.4);
-      background: rgba(244,192,79,.08); color: var(--gold);
-      border-radius: 12px; padding: 10px 8px; font-weight: 700; font-size: 12.5px;
-      letter-spacing: .04em; white-space: nowrap;
-      display: flex; gap: 6px; justify-content: center; align-items: center;
-    }
-    .lead-pill .who { color: #f0e2c0; }
-
-    .pos { color: var(--green); }
-    .neg { color: var(--red); }
-    .zero { color: var(--muted); }
-
-    /* cards are links to each player's share page — strip default link styling */
-    .card-link { display: block; text-decoration: none; color: inherit; -webkit-tap-highlight-color: transparent; }
-    .card-link:hover .pod, .card-link:hover .item { border-color: rgba(255, 255, 255, 0.22); }
-
-    /* minmax(0,1fr) caps the row at the container width — without it the implicit
-       auto column grows to the item's max-content and the long sub-line overflows. */
-    .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 8px; }
-    /* num | (name+tag over sub-line) | big metric — the min-width:0 middle keeps the
-       sub-line bounded so it wraps instead of pushing the card past the viewport */
-    .item { display: flex; align-items: center; gap: 14px; border: 1px solid var(--card-border); background: var(--card); border-radius: 18px; padding: 16px 20px; }
-    .item .num { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 16px; background: rgba(255,255,255,.05); color: var(--muted); }
-    .item .main { flex: 1; min-width: 0; }
-    .item .who { display: flex; align-items: baseline; gap: 10px; }
-    .item .who .nm { min-width: 0; font-weight: 700; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .item .who .tag { flex: none; font-size: 11px; font-weight: 700; letter-spacing: .12em; color: var(--red); }
-    .item .sub { color: var(--muted-dim); font-size: 13px; margin-top: 3px; overflow-wrap: anywhere; }
-    .item .sub.xs { margin-top: 1px; }
-    .item .big { flex: none; text-align: right; font-weight: 800; font-size: 20px; white-space: nowrap; }
-    .item.elim { opacity: .62; }
-    .item.elim .num { background: rgba(247,112,102,.10); color: var(--red); font-size: 18px; }
-    /* Yet to trade: on the board, but not a result. Reads as waiting, not as a score. */
-    .item.idle { opacity: .55; }
-    .item.idle .num { background: rgba(255,255,255,.03); font-size: 18px; }
-    .item .big.idle { color: var(--muted-dim); font-weight: 700; }
-
-    /* drawdown cushion — room to the trailing end-of-day max-loss limit */
-    .dd { margin-top: 12px; }
-    .dd-bar { height: 5px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
-    .dd-bar > span { display: block; height: 100%; border-radius: 99px; background: var(--green); transition: width .4s ease; }
-    .dd.warn .dd-bar > span { background: var(--gold); }
-    .dd.danger .dd-bar > span { background: var(--red); }
-    .dd-label { margin-top: 5px; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
-    .dd.warn .dd-label { color: #e7c98a; }
-    .dd.danger .dd-label { color: #e79a92; }
-    .dd-tag { color: var(--red); font-weight: 800; font-size: 11px; letter-spacing: .1em; }
-    .pod.breached { border-color: rgba(247,112,102,.5); background: linear-gradient(180deg, rgba(247,112,102,.09), rgba(247,112,102,.015)); }
-    .cu-warn { color: var(--gold); } .cu-danger { color: #e79a92; }
-
-    .rules { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin: 34px 0 22px; }
-    .chip { border: 1px solid var(--card-border); background: rgba(255,255,255,.03); color: #9fb0c6; border-radius: 99px; padding: 11px 18px; font-size: 14px; font-weight: 600; }
-    .chip.warn { border-color: rgba(247,112,102,.28); color: #e79a92; }
-    footer { text-align: center; color: var(--muted-dim); font-size: 12px; letter-spacing: .18em; text-transform: uppercase; font-weight: 600; margin-top: 8px; }
-    .empty { text-align: center; color: var(--muted); padding: 60px 0; }
-    .empty-board { text-align: center; border: 1px dashed var(--card-border); border-radius: 22px; padding: 44px 24px; margin-top: 8px; background: rgba(255,255,255,.015); }
-    .empty-board .eb-emoji { font-size: 44px; opacity: .8; }
-    .empty-board .eb-title { font-weight: 800; font-size: 20px; margin: 12px 0 6px; }
-    .empty-board .eb-sub { color: var(--muted); font-size: 14px; line-height: 1.5; }
-    .empty-board .eb-sub code { background: rgba(255,255,255,.06); border-radius: 6px; padding: 2px 6px; font-size: 12.5px; }
-
-    /* ---------- manage panel ---------- */
-    .manage-btn {
-      position: fixed; top: 16px; right: 16px; z-index: 30;
-      border: 1px solid var(--card-border); background: rgba(15,22,38,.7); backdrop-filter: blur(6px);
-      color: #b7c4d8; border-radius: 99px; padding: 9px 15px; font-size: 13px; font-weight: 600; cursor: pointer;
-    }
-    .manage-btn:hover { color: #fff; border-color: rgba(255,255,255,.2); }
-    .overlay { position: fixed; inset: 0; z-index: 40; background: rgba(4,7,14,.72); backdrop-filter: blur(4px); display: none; align-items: flex-start; justify-content: center; padding: 24px 14px; overflow-y: auto; }
-    .overlay.open { display: flex; }
-    .panel {
-      width: 100%; max-width: 460px; background: #0d1524; border: 1px solid var(--card-border);
-      border-radius: 20px; padding: 22px; box-shadow: 0 30px 80px -20px rgba(0,0,0,.7);
-    }
-    .panel h2 { margin: 0 0 4px; font-size: 20px; }
-    .panel .hint { color: var(--muted); font-size: 13px; margin: 0 0 18px; line-height: 1.5; }
-    .panel .close { float: right; background: none; border: none; color: var(--muted); font-size: 22px; cursor: pointer; line-height: 1; }
-    .roster { display: grid; gap: 8px; margin-bottom: 18px; }
-    .rrow { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.03); border: 1px solid var(--card-border); border-radius: 12px; padding: 10px 12px; }
-    .rrow .rn { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .rrow .rm { color: var(--muted-dim); font-size: 12px; white-space: nowrap; }
-    .rrow .del { background: none; border: none; color: var(--red); cursor: pointer; font-size: 16px; padding: 0 2px; }
-    .field { display: grid; gap: 6px; margin-bottom: 10px; }
-    .field label { font-size: 12px; color: var(--muted); letter-spacing: .04em; }
-    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    input[type=text], input[type=number] {
-      width: 100%; background: rgba(255,255,255,.04); border: 1px solid var(--card-border);
-      border-radius: 10px; padding: 10px 12px; color: var(--ink); font-size: 14px; font-family: inherit;
-    }
-    input:focus { outline: none; border-color: var(--blue); }
-    .checkline { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; margin: 4px 0 14px; }
-    .btn { border: 1px solid var(--card-border); background: rgba(255,255,255,.05); color: var(--ink); border-radius: 11px; padding: 11px 14px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
-    .btn:hover { border-color: rgba(255,255,255,.2); }
-    .btn.primary { background: linear-gradient(180deg, #3f6fd6, #345cc0); border-color: transparent; color: #fff; width: 100%; }
-    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
-    .btn-row .btn { flex: 1; }
-    .divider { height: 1px; background: var(--card-border); margin: 18px 0; }
-    .tools-summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: .02em; }
-    .tools-summary:hover { color: var(--ink); }
-    /* Discord command list in the Manage panel */
-    .cmds { display: grid; gap: 8px; margin: 14px 0 16px; }
-    .cmd { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; background: rgba(255,255,255,.03); border: 1px solid var(--card-border); border-radius: 10px; padding: 10px 12px; }
-    .cmd code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: var(--ink); font-weight: 600; white-space: nowrap; }
-    .cmd code .arg { color: var(--muted); font-weight: 500; }
-    .cmd-h { color: var(--muted-dim); font-size: 11.5px; text-align: right; }
-    a.btn.primary.linkbtn { display: block; text-align: center; text-decoration: none; }
-
-    /* Phones: shrink the 3-up podium so it never overflows a narrow screen. */
-    @media (max-width: 560px) {
-      .page { padding: 28px 12px 44px; }
-      .podium { gap: 7px; }
-      .pod { padding: 14px 9px 12px; border-radius: 16px; }
-      .pod .avatar { width: 50px; height: 50px; font-size: 21px; margin-bottom: 10px; }
-      .pod-1 .avatar { width: 60px; height: 60px; font-size: 26px; }
-      .pod .badge { width: 19px; height: 19px; font-size: 10px; transform: translateX(200%); }
-      .pod .name { font-size: 12.5px; }
-      .pod-1 .name { font-size: 13px; letter-spacing: -0.01em; }
-      .pod-1 { transform: translateY(-8px); }
-      .pod .rows { gap: 7px; margin-top: 10px; padding-top: 10px; }
-      .pod .row { flex-direction: column; align-items: flex-start; gap: 1px; }
-      .pod .row .k { font-size: 8.5px; letter-spacing: .07em; }
-      .pod .row .v { font-size: 13px; }
-      .pod .rows.xs { gap: 4px; margin-top: 8px; padding-top: 8px; }
-      .pod .rows.xs .row { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 4px; }
-      .pod .rows.xs .v { font-size: 11.5px; }
-      .pod .rows.xs .cap { font-size: 8px; letter-spacing: .1em; }
-      .lead-pill { font-size: 10px; padding: 7px 4px; margin-top: 10px; letter-spacing: 0; }
-      .dd { margin-top: 9px; } .dd-label { font-size: 9px; letter-spacing: .02em; } .dd-tag { font-size: 9.5px; }
-      .item { padding: 14px 15px; gap: 11px; }
-      .item .num { width: 34px; height: 34px; font-size: 15px; }
-      .item .who .nm { font-size: 16px; }
-      .item .big { font-size: 18px; }
-      .item .sub { font-size: 11.5px; }
-    }
-
-    /* ---------- winner / celebration view ---------- */
-    .celebrate { position: relative; text-align: center; padding: 6px 0 4px; }
-    .celebrate .kicker { color: var(--gold); font-weight: 800; font-size: 13px; letter-spacing: .3em; text-transform: uppercase; margin-bottom: 8px; }
-    .celebrate .weeklabel { color: var(--muted); font-size: 12px; letter-spacing: .2em; text-transform: uppercase; font-weight: 600; margin-bottom: 22px; }
-
-    /* the "rotating thingy": a conic halo spins behind a floating trophy */
-    .trophy-stage { position: relative; width: 200px; height: 200px; margin: 0 auto 4px; display: grid; place-items: center; }
-    .trophy-halo {
-      position: absolute; inset: -18px; border-radius: 50%;
-      background: conic-gradient(from 0deg,
-        transparent 0 18deg, rgba(244,192,79,.55) 40deg, transparent 62deg,
-        transparent 92deg, rgba(255,224,138,.32) 112deg, transparent 138deg,
-        transparent 198deg, rgba(244,192,79,.48) 220deg, transparent 248deg,
-        transparent 318deg, rgba(255,224,138,.26) 340deg, transparent 360deg);
-      filter: blur(15px); animation: spin 7s linear infinite;
-    }
-    .trophy-rays {
-      position: absolute; inset: -6px; border-radius: 50%;
-      background: repeating-conic-gradient(from 0deg, rgba(244,192,79,.10) 0 6deg, transparent 6deg 18deg);
-      mask: radial-gradient(circle, transparent 34%, #000 42%, transparent 74%);
-      -webkit-mask: radial-gradient(circle, transparent 34%, #000 42%, transparent 74%);
-      animation: spin 26s linear infinite reverse;
-    }
-    .trophy-ring {
-      position: absolute; inset: 10px; border-radius: 50%;
-      background: radial-gradient(circle at 50% 42%, rgba(244,192,79,.22), transparent 62%);
-      box-shadow: inset 0 0 42px rgba(244,192,79,.28);
-    }
-    .trophy-emoji { position: relative; font-size: 98px; line-height: 1; filter: drop-shadow(0 12px 30px rgba(244,192,79,.5)); animation: trophy-float 3.6s ease-in-out infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    @keyframes trophy-float { 0%,100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-9px) rotate(4deg); } }
-
-    .champ-block { display: block; text-decoration: none; color: inherit; -webkit-tap-highlight-color: transparent; }
-    .champ-name {
-      font-size: clamp(30px, 7vw, 46px); font-weight: 800; letter-spacing: -.02em; line-height: 1; margin: 8px 0 3px;
-      background: linear-gradient(180deg, #ffffff, #ffe08a 58%, #e6ab3e);
-      -webkit-background-clip: text; background-clip: text; color: transparent; overflow-wrap: anywhere;
-    }
-    .champ-block:hover .champ-name { filter: brightness(1.08); }
-    .champ-sub { color: var(--muted); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; margin-bottom: 18px; }
-
-    .champ-stats { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin: 0 auto 22px; }
-    .champ-stat { border: 1px solid rgba(244,192,79,.28); background: rgba(244,192,79,.06); border-radius: 16px; padding: 13px 22px; min-width: 130px; }
-    .champ-stat .cv { font-size: 26px; font-weight: 800; }
-    .champ-stat .ck { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; margin-top: 4px; }
-
-    .runnersup { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 400px; margin: 0 auto 22px; }
-    .ru { border: 1px solid var(--card-border); background: var(--card); border-radius: 16px; padding: 13px 12px; text-align: center; text-decoration: none; color: inherit; }
-    .ru:hover { border-color: rgba(255,255,255,.2); }
-    .ru .ru-medal { font-size: 19px; }
-    .ru .ru-name { font-weight: 700; font-size: 14px; margin: 5px 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .ru .ru-ret { font-weight: 800; font-size: 16px; }
-
-    .nextweek { color: var(--muted-dim); font-size: 12px; letter-spacing: .18em; text-transform: uppercase; font-weight: 600; margin-bottom: 18px; }
-    .nextweek b { color: var(--ink); font-variant-numeric: tabular-nums; }
-    .see-standings { display: inline-block; border: 1px solid var(--card-border); background: rgba(255,255,255,.04); color: #b7c4d8; border-radius: 99px; padding: 10px 20px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; letter-spacing: .02em; }
-    .see-standings:hover { color: #fff; border-color: rgba(255,255,255,.22); }
-    .winner-return { display: flex; justify-content: center; margin: 0 0 18px; }
-
-    /* confetti burst (one-shot, cleared after it lands) */
-    .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
-    .confetti i { position: absolute; top: -14px; width: 8px; height: 14px; opacity: .9; border-radius: 1px; animation: fall linear forwards; }
-    @keyframes fall { to { transform: translateY(112vh) rotate(720deg); opacity: .15; } }
-
-    @media (prefers-reduced-motion: reduce) {
-      .trophy-halo, .trophy-rays, .trophy-emoji { animation: none; }
-      .confetti { display: none; }
-    }
-    @media (max-width: 560px) {
-      .trophy-stage { width: 150px; height: 150px; }
-      .trophy-emoji { font-size: 72px; }
-      .champ-stat { padding: 11px 16px; min-width: 108px; }
-      .champ-stat .cv { font-size: 22px; }
-    }
-  </style>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23141519'/%3E%3Cpath d='M4 25l4-9h4l-4 9zm7 0l7-16h4l-7 16zm7 0l9-21h4l-9 21z' fill='%23ff985c'/%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#101115" />
+  <link rel="stylesheet" href="./src/challenge.css" />
 </head>
 <body>
-  <button class="manage-btn" id="manageBtn">＋ Join</button>
-  <div class="page" id="app"><div class="empty">Loading standings…</div></div>
+  <div class="topbar"><nav class="nav" aria-label="Main">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span id="brandName">Algo Traderz</span></a>
+    <button class="join" id="manageBtn">＋ Join challenge</button>
+  </nav></div>
+  <main class="page" id="app"><div class="empty">Loading standings…</div></main>
 
   <div class="overlay" id="overlay">
-    <div class="panel" id="panel"></div>
+    <div class="panel" id="panel" role="dialog" aria-modal="true" aria-label="Join the challenge"></div>
   </div>
 
   <script type="module">
@@ -380,8 +62,8 @@
     // the calendar's 2h rollover lead, so the trophy hands straight off to the zeroed board
     // for the new week (no window where last week's standings reappear).
     const GRACE_MS = 2 * 60 * 60 * 1000;
-    let SHOW_BOARD = false; // user clicked "View full standings" — bypass the winner view
     let confettiFired = false;
+    let SHOW_BOARD = false; // user clicked "View full standings" — bypass the winner view
     // Preview override: ?winner=1 forces the celebration on, ?winner=0 forces it off.
     const WINNER_OVERRIDE = (() => {
       const p = new URLSearchParams(location.search).get("winner");
@@ -391,40 +73,14 @@
     const daysOf = () => (DATA?.schedule?.days || []);
     const dayState = (n) => daysOf().find((d) => d.day === n)?.state;
 
-    function leadWho() {
-      if (SCOPE === "overall") return `Day ${DATA?.schedule?.currentDay ?? 0}`;
-      return dayState(SCOPE) === "live" ? "Live" : `Day ${SCOPE}`;
-    }
-    function scopeTitle() {
-      const sc = DATA?.schedule || {};
-      if (SCOPE === "overall") return `Day ${sc.currentDay ?? 0} of ${sc.totalDays ?? 5} · Standings`;
-      const st = dayState(SCOPE);
-      return `Day ${SCOPE} · ${st === "live" ? "Live" : st === "future" ? "Upcoming" : "Final"}`;
-    }
-    function scopeSubtitle(rows) {
-      const sc = DATA?.schedule || {};
-      if (SCOPE === "overall") return `Day ${sc.currentDay ?? 0} of ${sc.totalDays ?? 5} · ${sc.phase === "done" ? "week complete" : "in progress"}`;
-      const d = daysOf().find((x) => x.day === SCOPE);
-      if (!d) return "";
-      const nice = new Date(d.date + "T12:00:00Z").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-      if (d.state === "live") return `${nice} · ${rows.some((r) => r.traded) ? "live · updating" : "live · no trades yet"}`;
-      return `${nice} · ${d.state === "future" ? "upcoming" : "final"}`;
+    function masthead(schedule, status) {
+      const ch = DATA.challenge || {};
+      $("brandName").textContent = ch.org || "Algo Traderz";
+      return `<header class="mast"><h1>${esc(ch.title || "Bot Challenge")}</h1>
+        <div class="week-info"><span><i class="signal${schedule.phase === "active" ? " live" : ""}"></i>${esc(status)}</span>
+        <span>${esc(weekRangeLabel(schedule))}</span></div></header>`;
     }
 
-    // Wrap a card in a link to the competitor's public share page (opens in a new tab).
-    const linked = (inner, url) =>
-      url ? `<a class="card-link" href="${esc(url)}" target="_blank" rel="noreferrer">${inner}</a>` : inner;
-
-    // The card leads with whatever we're ranking by (paired with its own %), so the
-    // ordering always reads off the top. Every branch returns three rows; podCard
-    // appends Account for a consistent four-row card.
-    const R = {
-      ret:   (r) => `<div class="row"><span class="k">Return</span><span class="v ${cls(r.return_pct)}">${pct(r.return_pct)}</span></div>`,
-      wRet:  (r) => `<div class="row"><span class="k">Return</span><span class="v ${cls(r.week_return)}">${pct(r.week_return)}</span></div>`,
-      tRet:  (r) => `<div class="row"><span class="k">Return</span><span class="v ${cls(r.today_return)}">${pct(r.today_return)}</span></div>`,
-      week:  (r) => `<div class="row"><span class="k">Weekly P&L</span><span class="v ${cls(r.week_pnl)}">${money(r.week_pnl, { sign: true })}</span></div>`,
-      today: (r) => `<div class="row"><span class="k">Today P&L</span><span class="v ${cls(r.today_pnl)}">${money(r.today_pnl, { sign: true })}</span></div>`
-    };
     // One session's trades and realized-P&L excursion: MFE is the highest the running net P&L
     // reached, MAE the lowest, both from that session's open. A day tab shows its own session;
     // Overall shows today's. Whole dollars; "—" without a trade list.
@@ -436,99 +92,127 @@
       mfe: `MFE: the highest the running net P&L got ${x.when}, from the open`,
       mae: `MAE: the lowest the running net P&L got ${x.when}, from the open`
     });
-    const statRows = (r) => {
-      const x = excursionOf(r), tip = tips(x);
-      return `<div class="rows xs">${x.today ? `
-            <div class="cap">Today</div>` : ""}
-            <div class="row"><span class="k">Trades</span><span class="v">${x.trades}</span></div>
-            <div class="row" title="${tip.mfe}"><span class="k">MFE</span><span class="v ${cls(x.mfe)}">${exc(x.mfe)}</span></div>
-            <div class="row" title="${tip.mae}"><span class="k">MAE</span><span class="v ${cls(x.mae)}">${exc(x.mae)}</span></div>
-          </div>`;
-    };
-    const statSub = (r) => {
-      const x = excursionOf(r), tip = tips(x);
-      return `<div class="sub xs">${x.today ? "Today " : ""}${x.trades} trade${x.trades === 1 ? "" : "s"} · <span title="${tip.mfe}">MFE <span class="${cls(x.mfe)}">${exc(x.mfe)}</span></span> · <span title="${tip.mae}">MAE <span class="${cls(x.mae)}">${exc(x.mae)}</span></span></div>`;
-    };
-    const headRows = (row) => {
-      if (METRIC === "wpl") return R.week(row) + R.wRet(row) + R.today(row);
-      if (METRIC === "today") return R.today(row) + R.tRet(row) + R.week(row);
-      return R.ret(row) + R.week(row) + R.today(row);
-    };
-
-    // Drawdown cushion: a bar + "$X to limit", or a BREACHED tag (with the day it
-    // breached) once intraday equity has touched the trailing max-loss line.
-    // Cushion proximity bucket + whole-dollar format, shared by the bar and the note.
-    const ddTone = (dd) => { const f = dd.cushion / dd.mll; return f >= 0.5 ? "safe" : f >= 0.2 ? "warn" : "danger"; };
     const dollars0 = (n) => "$" + Math.round(n).toLocaleString();
-    // Day of week the account breached, e.g. "Monday" (blank if unknown).
-    const ddDay = (dd) => (dd && dd.breach_date ? new Date(dd.breach_date + "T12:00:00Z").toLocaleDateString(undefined, { weekday: "long" }) : "");
+    const ddDay = (dd) => dd?.breach_date ? new Date(dd.breach_date + "T12:00:00Z").toLocaleDateString(undefined, { weekday: "long" }) : "";
 
-    function ddHtml(dd) {
-      if (!dd) return "";
-      if (dd.breached) {
-        const when = ddDay(dd) ? " · " + ddDay(dd) : "";
-        return `<div class="dd"><div class="dd-tag">⚠ BREACHED${when}</div></div>`;
-      }
-      if (dd.cushion == null) return "";
-      const frac = Math.max(0, Math.min(1, dd.cushion / dd.mll));
-      return `<div class="dd ${ddTone(dd)}">
-            <div class="dd-bar"><span style="width:${(frac * 100).toFixed(0)}%"></span></div>
-            <div class="dd-label">${dollars0(dd.cushion)} to limit</div>
-          </div>`;
-    }
-    // Compact cushion note for the list sub-line (only tinted once it gets tight).
-    function ddCushionSub(dd) {
-      if (!dd || dd.cushion == null || dd.breached) return "";
-      const c = { safe: "", warn: "cu-warn", danger: "cu-danger" }[ddTone(dd)];
-      return ` · <span class="${c}">${dollars0(dd.cushion)} left</span>`;
+    function metricLabel(row) {
+      if (METRIC === "wpl") return money(row.week_pnl, {sign:true});
+      if (METRIC === "today") return money(row.today_pnl, {sign:true});
+      return pct(row.return_pct);
     }
 
-    function podCard(row, place) {
-      const tone = MEDAL[place];
-      const lead = place === 1 ? `<div class="lead-pill">LEADING&nbsp; 🔥 <span class="who">${esc(leadWho())}</span></div>` : "";
-      return linked(`
-        <div class="pod pod-${place}${row.drawdown?.breached ? " breached" : ""}">
-          <div class="avatar ${tone}">${place === 1 ? "🏆" : "🤖"}<span class="badge ${tone}">${place}</span></div>
-          <div class="name">${esc(row.name)}</div>
-          <div class="rows">
-            ${headRows(row)}
-            <div class="row"><span class="k">Account</span><span class="v" style="color:var(--muted)">${sizeShort(row.account_size)}</span></div>
-          </div>${statRows(row)}${ddHtml(row.drawdown)}${lead}
-        </div>`, row.url);
-    }
-    const listItem = (row) => {
-      const breached = !!row.drawdown?.breached;
-      // No trades in this window: show "—", not a 0.00% that reads like a result.
-      const idle = !row.traded && !breached;
-      const big = idle ? `<div class="big idle">—</div>`
-        : METRIC === "wpl" ? `<div class="big ${cls(row.week_pnl)}">${money(row.week_pnl, { sign: true })}</div>`
-        : METRIC === "today" ? `<div class="big ${cls(row.today_pnl)}">${money(row.today_pnl, { sign: true })}</div>`
-        : `<div class="big ${cls(row.return_pct)}">${pct(row.return_pct)}</div>`;
-      const tag = breached ? `<span class="tag">BREACHED${ddDay(row.drawdown) ? " · " + ddDay(row.drawdown) : ""}</span>` : "";
-      const sub = idle
-        ? `Hasn't traded ${SCOPE === "overall" ? "this week" : "this day"} yet`
-        : `Wk <span class="${cls(row.week_pnl)}">${money(row.week_pnl, { sign: true })}</span> · Today <span class="${cls(row.today_pnl)}">${money(row.today_pnl, { sign: true })}</span>${ddCushionSub(row.drawdown)}`;
-      return linked(`
-      <div class="item${breached ? " elim" : ""}${idle ? " idle" : ""}">
-        <div class="num">${idle ? "·" : row.rank}</div>
-        <div class="main">
-          <div class="who"><span class="nm">${esc(row.name)}</span>${tag}</div>
-          <div class="sub">${sub}</div>${idle ? "" : statSub(row)}
+    // Keep the canvas and camera across polls, scope changes and the weekend handoff.
+    const arena = document.createElement("section");
+    arena.className = "arena";
+    arena.innerHTML = `<div class="stage"><div class="arena-tools"><h2 class="arena-title"></h2>
+      <div class="camera"><span class="mouse-hint">Hover to ignite · Drag to orbit</span><span class="touch-hint">Hold to ignite</span><button aria-label="Orbit left">‹</button><button aria-label="Orbit right">›</button></div>
+      </div><div class="ship-tag" hidden aria-hidden="true">
+        <div class="ship-readout">
+          <strong class="ship-handle"></strong>
+          <div class="ship-figures">
+            <span><small>Weekly P&amp;L</small><b class="ship-week"></b></span>
+            <span><small class="ship-day-label"></small><b class="ship-day"></b></span>
+          </div>
         </div>
-        ${big}
-      </div>`, row.url);
-    };
+      </div><span class="ring-key" title="A full ring is at least one full maximum loss allowance.">Inner ring · Room to loss limit</span></div><div class="nameplates"></div>`;
+    let engine, loadingArena, arenaRows = [], championArena = false;
+    let dailyField = "today_pnl", dailyLabel = "Today P&L";
+    const tag = arena.querySelector(".ship-tag");
+    function showTrader(index, engaged) {
+      for (const plate of arena.querySelector(".nameplates").children) {
+        plate.classList.toggle("is-active", engaged && Number(plate.dataset.place) === index);
+      }
+      const row = arenaRows[index];
+      tag.hidden = !row;
+      if (!row) return;
+      tag.style.setProperty("--tag-color", `var(--${MEDAL[index + 1]})`);
+      tag.querySelector(".ship-handle").textContent = row.name;
+      tag.querySelector(".ship-day-label").textContent = dailyLabel;
+      for (const [field, value] of [["ship-week", row.week_pnl], ["ship-day", row[dailyField]]]) {
+        const number = tag.querySelector("." + field);
+        number.className = field + " " + cls(value);
+        number.textContent = money(value, {sign:true});
+      }
+    }
+    function mountArena(rows, champion = false, session = SCOPE) {
+      arenaRows = rows;
+      championArena = champion;
+      dailyField = champion || session === "overall" ? "today_pnl" : "pnl";
+      dailyLabel = session === "overall" ? "Today P&L" : `Day ${session} P&L`;
+      $("arenaSlot").replaceWith(arena);
+      arena.classList.toggle("solo", champion);
+      arena.querySelector(".arena-title").textContent = champion ? "Winner’s circle" : "Podium";
+      arena.querySelector(".ring-key").hidden = !(champion ? rows.slice(0,1) : rows).some(r => Number.isFinite(r.drawdown?.cushion) && r.drawdown.mll > 0);
+      arena.querySelector(".nameplates").innerHTML = (champion ? [0] : [1,0,2]).map(i => {
+        const row = rows[i], tag = row?.url ? "a" : "div";
+        const room = row?.drawdown?.cushion;
+        const description = row ? esc(row.name + (Number.isFinite(room) ? " · "+dollars0(room)+" to loss limit" : "")) : "";
+        const spoken = row ? `Place ${i+1}, ${row.name}, weekly P&L ${money(row.week_pnl,{sign:true})}, ${dailyLabel} ${money(row[dailyField],{sign:true})}` : "";
+        const link = row?.url ? ` href="${esc(row.url)}" aria-label="${esc(spoken)}" target="_blank" rel="noreferrer"` : "";
+        return `<${tag} data-place="${i}" title="${description}" class="nameplate ${MEDAL[i+1]}${row ? "" : " vacant"}"${link}>
+          <span class="place" aria-label="Place ${i+1}">${String(i+1).padStart(2,"0")}</span>
+          <span class="driver"><b>${esc(row?.name ?? "Open place")}</b>
+            <small>${row ? (champion ? pct(row.return_pct) : metricLabel(row)) : "—"}</small></span></${tag}>`;
+      }).join("");
+      if (engine) { engine.update(rows, champion); return; }
+      loadingArena ??= import("./src/podium-arena.mjs").then(({createArena}) => {
+        const plates = arena.querySelector(".nameplates");
+        engine = createArena(arena.querySelector(".stage"), i => {
+          plates.querySelector(`a[data-place="${i}"]`)?.click();
+        }, showTrader);
+        // Pointer and keyboard users can also engage a ship from its nameplate.
+        const selectedPlate = () => {
+          const plate = plates.querySelector(".nameplate:not(.vacant):hover") || plates.querySelector(".nameplate:focus-visible");
+          engine.focusPlace(plate ? Number(plate.dataset.place) : undefined);
+        };
+        for (const event of ["pointerover", "pointerout", "focusin", "focusout"]) {
+          plates.addEventListener(event, () => queueMicrotask(selectedPlate));
+        }
+        arena.classList.add("rendered");
+        engine.update(arenaRows, championArena);
+        arena.querySelectorAll(".camera button").forEach((b,i) => {b.onclick=()=>engine.orbit(i ? .09 : -.09);});
+      }).catch(error => { console.warn("3D podium unavailable", error); });
+    }
+
+    function standingsEntry(row, podium, expanded) {
+      const place = podium.indexOf(row)+1;
+      const breached = row.drawdown?.breached, idle = !row.traded && !breached;
+      const x = excursionOf(row), tip = tips(x);
+      const amount = METRIC === "today" ? row.today_pnl : row.week_pnl;
+      const stat = (label, value, tone="", title="") => `<div${title ? ` title="${esc(title)}"` : ""}><dt>${label}</dt><dd class="${tone}">${value}</dd></div>`;
+      const status = breached ? `Breached${ddDay(row.drawdown) ? " · "+ddDay(row.drawdown) : ""}` :
+        row.source === "error" ? "Data unavailable" : idle ? `No trades this ${SCOPE === "overall" ? "week" : "day"}` : "Competing";
+      const key = row.url || row.name;
+      return `<details class="entry" data-entry="${esc(key)}"${expanded.has(key) ? " open" : ""}>
+        <summary class="driver-row"><span class="posnum p${place}">${idle ? "—" : String(row.rank).padStart(2,"0")}</span>
+          <span class="driver-id"><b>${esc(row.name)}</b><small>${row.account_size != null ? sizeShort(row.account_size)+" account · " : ""}${esc(status)}</small></span>
+          <span class="cell ${cls(row.return_pct)}">${idle ? "—" : pct(row.return_pct)}</span>
+          <span class="cell ${cls(amount)}">${idle ? "—" : money(amount,{sign:true})}</span>
+          <span class="cell trades-col">${row.trades ?? "—"}</span><span class="arrow" aria-hidden="true">⌄</span></summary>
+        <dl class="details-stats">
+          ${stat("Weekly P&amp;L",money(row.week_pnl,{sign:true}),cls(row.week_pnl))}
+          ${stat("Weekly return",pct(row.week_return),cls(row.week_return))}
+          ${stat("Today P&amp;L",money(row.today_pnl,{sign:true}),cls(row.today_pnl))}
+          ${stat("Today's return",pct(row.today_return),cls(row.today_return))}
+          ${SCOPE !== "overall" ? stat("Day P&amp;L",money(row.pnl,{sign:true}),cls(row.pnl)) : ""}
+          ${stat(x.today ? "Today's trades" : "Day trades",x.trades)}
+          ${stat(x.today ? "Today's MFE" : "Day MFE",exc(x.mfe),cls(x.mfe),tip.mfe)}
+          ${stat(x.today ? "Today's MAE" : "Day MAE",exc(x.mae),cls(x.mae),tip.mae)}
+          ${row.drawdown?.cushion != null ? stat("Room to limit",breached ? "Breached" : dollars0(row.drawdown.cushion),
+            breached || row.drawdown.cushion < row.drawdown.mll * .2 ? "neg" : row.drawdown.cushion < row.drawdown.mll * .5 ? "warn" : "") : ""}
+        </dl>${row.url ? `<a class="stats-link" href="${esc(row.url)}" target="_blank" rel="noreferrer">Account stats ↗</a>` : ""}</details>`;
+    }
 
     function tabsHtml() {
       const dayTabs = daysOf().map((d) => {
         const active = SCOPE === d.day ? " active" : "";
         const dot = d.state === "live" ? `<span class="dot"></span>` : "";
-        return `<button class="daytab ${d.state}${active}" data-scope="${d.day}"${d.state === "future" ? " disabled" : ""}>${d.day}${dot}</button>`;
+        return `<button class="daytab ${d.state}${active}" aria-label="Day ${d.day}" aria-pressed="${SCOPE === d.day}" data-scope="${d.day}"${d.state === "future" ? " disabled" : ""}><span class="day-long">Day </span>${d.day}${dot}</button>`;
       }).join("");
       const metricBtn = (m, label, title) =>
-        `<button class="scope-pill mini${METRIC === m ? " active" : ""}" data-metric="${m}" title="${title}">${label}</button>`;
+        `<button class="scope-pill mini${METRIC === m ? " active" : ""}" aria-pressed="${METRIC === m}" data-metric="${m}" title="${title}">${label}</button>`;
       return `<div class="scopebar">
-        <button class="scope-pill${SCOPE === "overall" ? " active" : ""}" data-scope="overall">Overall</button>
+        <button class="scope-pill${SCOPE === "overall" ? " active" : ""}" data-scope="overall" aria-pressed="${SCOPE === "overall"}">Overall</button>
         <div class="daytabs">${dayTabs}</div>
       </div>
       <div class="metricbar">
@@ -570,7 +254,6 @@
       return `Board clears in <b>${parts}</b> — joining reopens then`;
     }
 
-    // One-shot confetti; cleared after the last piece lands so it can't linger.
     function fireConfetti() {
       if (confettiFired || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       confettiFired = true;
@@ -605,49 +288,29 @@
       const win = top[0];
       if (!win) return false;
       const runners = top.slice(1);
-      const medal = ["🥈", "🥉"];
-      // Wrap in a link to the competitor's share page when we have one, else a plain
-      // div so the card styling always applies.
-      const wrap = (cls, url, inner) =>
-        url ? `<a class="${cls}" href="${esc(url)}" target="_blank" rel="noreferrer">${inner}</a>` : `<div class="${cls}">${inner}</div>`;
-
       $("app").innerHTML = `
-        <header>
-          <div class="org">🤖 ${esc(ch.org || "Algo Traderz")}</div>
-          <h1>${esc((ch.title || "Bot Challenge")).toUpperCase()}</h1>
-        </header>
-        <section class="celebrate">
-          <div class="kicker">🏆 Champion of the Week</div>
-          <div class="weeklabel">${esc(weekRangeLabel(celeb.sched))}</div>
-          ${wrap("champ-block", win.url, `
-            <div class="trophy-stage">
-              <div class="trophy-halo"></div>
-              <div class="trophy-rays"></div>
-              <div class="trophy-ring"></div>
-              <div class="trophy-emoji">🏆</div>
-            </div>
-            <div class="champ-name">${esc(win.name)}</div>
-            <div class="champ-sub">${sizeShort(win.account_size)} account</div>`)}
-          <div class="champ-stats">
-            <div class="champ-stat"><div class="cv ${cls(win.return_pct)}">${pct(win.return_pct)}</div><div class="ck">Return</div></div>
-            <div class="champ-stat"><div class="cv ${cls(win.week_pnl)}">${money(win.week_pnl, { sign: true })}</div><div class="ck">Weekly P&L</div></div>
-          </div>
-          ${runners.length ? `<div class="runnersup">${runners.map((r, i) => wrap("ru", r.url, `
-            <div class="ru-medal">${medal[i]}</div>
-            <div class="ru-name">${esc(r.name)}</div>
-            <div class="ru-ret ${cls(r.return_pct)}">${pct(r.return_pct)}</div>`)).join("")}</div>` : ""}
+        ${masthead(celeb.sched, "Week complete")}
+        <div id="arenaSlot"></div>
+        <section class="celebrate"><h2>Champion of the week · <span class="champ-name">${esc(win.name)}</span></h2>
+          <div class="champ-stats"><div class="champ-stat"><div class="cv ${cls(win.return_pct)}">${pct(win.return_pct)}</div><div class="ck">Return</div></div>
+          <div class="champ-stat"><div class="cv ${cls(win.week_pnl)}">${money(win.week_pnl,{sign:true})}</div><div class="ck">Weekly P&amp;L</div></div>
+          <div class="champ-stat"><div class="cv">${sizeShort(win.account_size)}</div><div class="ck">Account</div></div></div>
+          ${runners.length ? `<div class="runnersup">${runners.map((r,i) => {
+            const label = `${i===0?"2nd":"3rd"} · ${esc(r.name)} <span class="ru-ret">${pct(r.return_pct)}</span>`;
+            return r.url ? `<a class="ru" href="${esc(r.url)}" target="_blank" rel="noreferrer">${label}</a>` : `<span>${label}</span>`;
+          }).join("")}</div>` : ""}
           <div class="nextweek">${nextOpenLabel(celeb.open)}</div>
-          <button class="see-standings" id="seeStandings">View full standings →</button>
-        </section>
-        <footer>Final standings · Week complete</footer>`;
-
-      $("seeStandings").onclick = () => { SHOW_BOARD = true; draw(); };
+          <div><button class="see-standings" id="seeStandings">View full standings →</button></div>
+        </section>`;
+      mountArena(top, true, celeb.sched.currentDay || "overall");
       fireConfetti();
+      $("seeStandings").onclick = () => { SHOW_BOARD = true; draw(); };
       return true;
     }
 
     function draw() {
       if (!DATA) return;
+      if (SCOPE !== "overall" && (!dayState(SCOPE) || dayState(SCOPE) === "future")) SCOPE = "overall";
       const celeb = celebrationState();
       if (celeb && !SHOW_BOARD && drawWinner(DATA.rows || [], celeb)) return;
       const ch = DATA.challenge || {};
@@ -657,34 +320,26 @@
       // trophy and a LEADING pill on an account that hasn't placed a trade.
       const contenders = rows.filter((r) => r.traded && !r.drawdown?.breached);
       const podium = podiumOf(contenders, ch.podiumMaxPerPerson ?? 1);
-      const onPodium = new Set(podium.map((r) => r.name));
-      const rest = rows.filter((r) => !onPodium.has(r.name));
-      const order = [podium[2], podium[0], podium[1]];
-      const placeOf = [3, 1, 2];
-      // Nobody has actually competed yet (non-breached AND traded) => no podium. A field of
-      // 0.00% rows must never be ranked into a gold/silver/bronze podium: that's a hollow
-      // winner. It happens on a reset weekend, and every week from the Sunday 1pm rollover
-      // until the first trades land. Show a card that says where we are instead.
-      const eligible = rows.filter((r) => !r.drawdown?.breached && (r.days_traded ?? 0) > 0 && Number.isFinite(Number(r.return_pct)));
-      const showInvite = rows.length === 0 || eligible.length === 0;
+      const showInvite = !contenders.length;
       const preOpen = DATA.schedule?.phase === "pre";
       // Pre-open is checked first: everyone is at zero in that window, so a board without
       // results is the new week starting, not a dead challenge nobody has ever entered.
       const card = preOpen
-        ? { emoji: "🏁", title: "New week — everyone starts at zero",
+        ? { title: "New week — everyone starts at zero",
             sub: rows.length === 0
               ? "Run <code>/join &lt;your TopstepX share link&gt;</code> in Discord to enter this week."
               : "Entries carried over from last week. Trading opens at the CME open; results appear once the session gets going. Not in yet? <code>/join</code>." }
         : rows.length === 0
-          ? { emoji: "🤖", title: "No bots on the board yet",
+          ? { title: "No bots on the board yet",
               sub: "Be the first — run <code>/join &lt;your TopstepX share link&gt;</code> in Discord." }
-          : { emoji: "🏁", title: "No results in yet",
-              sub: "The week is live — standings fill in as trades land. Lock in your account with <code>/join</code>." };
+          : rows.every(r => r.drawdown?.breached)
+            ? { title: "No eligible podium finishers", sub: "Every account reached its loss limit this week." }
+            : { title: SCOPE === "overall" ? "Waiting for the first result" : `No eligible results for Day ${SCOPE}`,
+                sub: "A podium place requires a traded account within its loss limit." };
       const inviteCard = `<section class="empty-board">
-          <div class="eb-emoji">${card.emoji}</div>
           <div class="eb-title">${card.title}</div>
           <div class="eb-sub">${card.sub}</div>
-          <a class="btn primary linkbtn" href="${esc(DISCORD_INVITE)}" target="_blank" rel="noreferrer" style="max-width:260px;margin:18px auto 0;">Open Discord →</a>
+          <a class="btn primary linkbtn" href="${esc(DISCORD_INVITE)}" target="_blank" rel="noreferrer" style="margin-top:12px;">Open Discord →</a>
         </section>`;
       const rules = (ch.rules || []).map((r, i) => `<div class="chip${i > 0 ? " warn" : ""}">${esc(r)}</div>`).join("");
       const updated = DATA.generated_at
@@ -694,20 +349,30 @@
       // the board is showing because there's no champion (empty roster / all breached).
       const backBar = (celeb && SHOW_BOARD) ? `<div class="winner-return"><button class="see-standings" id="backWinner">🏆 Back to winner</button></div>` : "";
 
+      const schedule = DATA.schedule || {};
+      const status = SCOPE === "overall"
+        ? preOpen ? "Awaiting open" : schedule.phase === "done" ? "Week complete" : `Day ${schedule.currentDay} of ${schedule.totalDays ?? 5}`
+        : `Day ${SCOPE} · ${dayState(SCOPE) === "live" ? "Live" : "Final"}`;
+      const expanded = new Set(Array.from(document.querySelectorAll("details.entry[open]"), e=>e.dataset.entry));
+      const focused = document.activeElement;
       $("app").innerHTML = `
-        <header>
-          <div class="org">🤖 ${esc(ch.org || "Algo Traderz")}</div>
-          <h1>${esc((ch.title || "Bot Challenge")).toUpperCase()}</h1>
-          <div class="subtitle">${esc(scopeTitle())}</div>
-          ${tabsHtml()}
-          <div class="progress-label">${esc(scopeSubtitle(rows))}</div>
-        </header>
-        ${backBar}
+        ${masthead(schedule,status)}
+        <div class="toolbar">${tabsHtml()}</div>
+        ${backBar}<div id="arenaSlot"></div>
+        <div class="board-title"><h2>Standings</h2><span class="meta">${rows.length} account${rows.length===1?"":"s"}</span></div>
         ${showInvite ? inviteCard : ""}
-        ${!showInvite && podium.length ? `<section class="podium">${order.map((r, i) => (r ? podCard(r, placeOf[i]) : `<div class="pod" style="visibility:hidden"></div>`)).join("")}</section>` : ""}
-        ${!showInvite && rest.length ? `<section class="list">${rest.map(listItem).join("")}</section>` : ""}
-        ${rules ? `<section class="rules">${rules}</section>` : ""}
+        ${rows.length ? `<section class="standings" aria-label="Ranked accounts">
+          <div class="stand-head" aria-hidden="true"><span>Rank</span><span>Competitor</span><span>Return</span><span>${METRIC==="today"?"Today":"Weekly"} P&amp;L</span><span class="trades-col">Trades</span><span></span></div>
+          ${rows.map(r=>standingsEntry(r,podium,expanded)).join("")}</section>` : ""}
+        ${rules ? `<section class="rules" aria-label="Challenge rules">${rules}</section>` : ""}
         <footer>Last updated · ${esc(updated)}</footer>`;
+      mountArena(podium);
+      if (focused?.matches("a.nameplate")) {
+        Array.from(arena.querySelectorAll("a.nameplate")).find(plate => plate.href === focused.href)?.focus({preventScroll:true});
+      }
+      for (const key of ["scope","metric"]) {
+        if (focused?.dataset[key]) $("app").querySelector(`[data-${key}="${CSS.escape(focused.dataset[key])}"]`)?.focus({preventScroll:true});
+      }
 
       $("app").querySelectorAll("[data-scope]").forEach((b) => {
         if (b.disabled) return;
@@ -801,7 +466,7 @@
       }).join("") : `<div class="hint">No one's joined yet — be first with <code>/join</code>.</div>`;
 
       $("panel").innerHTML = `
-        <button class="close" id="closeBtn">×</button>
+        <button class="close" id="closeBtn" aria-label="Close">×</button>
         <h2>Manage your link in Discord</h2>
         <p class="hint">Your entry is tied to your Discord account — no login, and it works from any device. In the server, just run:</p>
         <div class="cmds">
@@ -825,8 +490,17 @@
     function openPanel() {
       renderPanel();
       $("overlay").classList.add("open");
+      $("closeBtn").focus();
     }
-    const closePanel = () => $("overlay").classList.remove("open");
+    const closePanel = () => { $("overlay").classList.remove("open"); $("manageBtn").focus(); };
+    $("overlay").onkeydown = e => {
+      if (e.key === "Escape") closePanel();
+      if (e.key !== "Tab") return;
+      const controls = $("panel").querySelectorAll("button, a[href]");
+      const first = controls[0], last = controls[controls.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
 
     $("manageBtn").onclick = openPanel;
     $("overlay").onclick = (e) => { if (e.target === $("overlay")) closePanel(); };

@@ -6,8 +6,9 @@ static [GitHub Pages](https://pages.github.com/) site.
 - **Rank:** highest **% return on account size** wins (`-$2,559 / $150,000 = -1.71%`).
 - **Week:** every week resets to 0 and follows the futures session clock, **Sunday 3pm →
   Friday 2pm** (5 daily sessions of 3pm → 2pm; the account size is snapped from the balance).
+- **3D podium:** Each qualifying account flies a name-based craft on the podium. The leader’s board name, weekly P&L, and daily P&L float above its canopy. Hover a challenger, focus its nameplate, or hold its ship on a touchscreen to see its figures. When the interaction ends, the card returns to first place. Overall uses today’s P&L. A day tab uses that session’s P&L. On touchscreens, hold a ship to ignite its engines. The leader carries persistent twin amber afterburners. Drag the arena or use the arrow buttons to orbit. Select a craft or its nameplate to open its account stats. The illuminated inner ring shows the remaining loss cushion as a fraction of the account’s maximum loss allowance, capped at one full ring. Expand a standings row for session and drawdown details. The weekend winner gets a solo podium.
 - **Day navigation:** click any day to see that session's standings; the current, unfinished
-  day updates **in motion**. Each card shows **week-to-date** and **today's** P&L, and a session's
+  day updates **in motion**. Each expanded row shows **week-to-date** and **today's** P&L, and a session's
   **trades**, **MFE** and **MAE** (today's on Overall, the day's on a day tab): the highest and lowest the running net P&L reached from that session's open, from the
   account's closed trades in order (realized only: TopstepX's public trades carry no prices, so an
   open position's swing isn't visible).
@@ -19,6 +20,8 @@ static [GitHub Pages](https://pages.github.com/) site.
   (account size, P&L, % return, which day it is) is derived.
 
 ![Bot Challenge standings](preview.png)
+
+The podium loads the bundled Three.js 0.184.0 modules from `src/vendor/three/`. The standings and nameplates also work without WebGL.
 
 ## How it works
 
