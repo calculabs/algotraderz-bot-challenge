@@ -695,13 +695,24 @@ async function discordHealth(request, env, ctx) {
 // Friday's close and Sunday's open — a key that fails to match means 49 champion posts.
 export const announcedKey = (sched) => `announced:${String(sched.weekStart).slice(0, 10)}`;
 
+// Whether standings are a clean snapshot published AFTER this week's close. Both the champion
+// post and the activity record wait for this so a stale pre-close build (e.g. a delayed GitHub
+// Actions cron) can't crown an unfinished week or miss late-session trades.
+const isFinalStandings = (standings, sched) =>
+  !!standings &&
+  standings.week?.start === sched.weekStart &&
+  stamp(standings.generated_at) >= stamp(sched.close) &&
+  !(standings.rows || []).some((r) => r.source === "error");
+
 // Once per week, after Friday's close, crown the champion. Idempotent: a KV marker per
 // week means repeated cron fires (or a redeploy) never double-post.
 async function announceChampion(env, sched) {
   if (sched.phase !== "done") return; // week still running (or pre-season)
   const marker = announcedKey(sched);
   if (await env.ROSTER.get(marker)) return; // already crowned this week
-  const podium = pickPodium(await fetchStandings(env));
+  const standings = await fetchStandings(env);
+  if (!isFinalStandings(standings, sched)) return; // wait for a clean post-close build
+  const podium = pickPodium(standings);
   if (!podium.length) { await env.ROSTER.put(marker, "1"); return; } // nobody to crown; don't retry
   const { ok, configured, why } = await postToChannel(env, { embeds: [championEmbed(podium, env)] });
   // Only mark done on a real post (or when announcements are off), so a fixable failure retries next fire.
@@ -711,18 +722,16 @@ async function announceChampion(env, sched) {
 }
 
 // After Friday's close, record which accounts traded this week, from the first standings the
-// site publishes after the close (its scrape runs every 15 minutes). Sunday's rollover drops
-// the rest. A scrape with any unread account is skipped rather than taken as "no trades" — a
-// TopstepX outage must not prune the field; if no clean post-close scrape lands all weekend,
-// nothing is recorded and nothing is pruned.
+// site publishes after the close. Sunday's rollover drops the rest. A scrape with any unread
+// account is skipped rather than taken as "no trades" — a TopstepX outage must not prune the
+// field; if no clean post-close scrape lands all weekend, nothing is recorded and nothing is pruned.
 async function recordWeekActivity(env, sched) {
   if (sched.phase !== "done") return;
   const key = activeKey(sched.weekStart);
   if ((await env.ROSTER.get(key)) != null) return;
   const standings = await fetchStandings(env);
-  if (!standings || standings.week?.start !== sched.weekStart || stamp(standings.generated_at) < stamp(sched.close)) return;
+  if (!isFinalStandings(standings, sched)) return;
   const rows = standings.rows || [];
-  if (rows.some((r) => r.source === "error")) return;
   const traded = rows.filter((r) => r.account_id != null && (r.days_traded ?? 0) > 0).map((r) => r.account_id);
   await env.ROSTER.put(key, JSON.stringify(traded));
   console.log(`activity: ${traded.length} account(s) traded in week ${key.slice(7)}`);

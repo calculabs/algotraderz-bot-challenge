@@ -5,8 +5,12 @@ on:
   push:
     branches: [main]
   schedule:
-    # Refresh every 15 min. Cron is UTC; the competition runs Sun open -> Fri close.
-    - cron: "*/15 * * * *"
+    # Off-peak minute to avoid GitHub's :00/:15/:30/:45 queue spikes (a */15 cron gets
+    # throttled to ~every 12-15h). Browsers fetch live anyway; this keeps the static
+    # fallback fresh and guarantees a post-close build for Friday's champion announcement.
+    - cron: "17 */2 * * *"
+    # Post-close runs on Friday: 21:05Z (2:05pm PDT) and 22:05Z (2:05pm PST), plus a backup.
+    - cron: "5,25 21,22 * * 5"
 
 permissions:
   contents: read
