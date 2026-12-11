@@ -421,6 +421,22 @@ footer {
   min-width: 0;
   text-decoration: none;
 }
+button.nameplate {
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+button.nameplate::after {
+  content: '';
+  position: absolute;
+  right: 8px;
+  top: 10px;
+  width: 5px;
+  height: 5px;
+  border: solid var(--medal);
+  border-width: 1px 1px 0 0;
+  transform: rotate(45deg);
+}
 .nameplate + .nameplate {
   border-left: 1px solid #38373e;
 }
@@ -456,8 +472,8 @@ footer {
   letter-spacing: 0.025em;
 }
 .nameplate.is-active,
-a.nameplate:hover,
-a.nameplate:focus-visible {
+button.nameplate:hover,
+.nameplate:focus-visible {
   background: linear-gradient(0deg, transparent, color-mix(in srgb, var(--medal) 11%, transparent));
   box-shadow: inset 0 2px color-mix(in srgb, var(--medal) 70%, transparent);
 }
@@ -466,6 +482,100 @@ a.nameplate:focus-visible {
 }
 .arena.solo .nameplates {
   grid-template-columns: 1fr;
+}
+
+html:has(.flight-panel[open]) { overflow: hidden; }
+.flight-panel {
+  --medal: var(--gold);
+  position: fixed;
+  inset: auto 0 max(10px, env(safe-area-inset-bottom));
+  width: min(440px, calc(100% - 20px));
+  max-height: calc(100dvh - 24px);
+  margin: 0 auto;
+  padding: 20px;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at top left, color-mix(in srgb, var(--medal) 14%, transparent), transparent 65%),
+    repeating-linear-gradient(0deg, transparent 0 3px, #ffffff03 3px 4px),
+    #0a1018;
+  border: 1px solid color-mix(in srgb, var(--medal) 42%, #27313b);
+  border-top: 2px solid var(--medal);
+  border-radius: 15px 15px 8px 8px;
+  box-shadow: 0 16px 55px #000c;
+}
+.flight-panel[open] { animation: flight-arrive 200ms ease-out; }
+@media (min-width: 700px) {
+  .flight-panel { inset: 0; margin: auto; }
+}
+.flight-panel::backdrop { background: #03070c99; }
+.flight-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 30px;
+  align-items: center;
+  gap: 10px;
+}
+.flight-rank {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  aspect-ratio: 1;
+  color: var(--medal);
+  font: italic 800 31px/1 var(--display);
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, #101923 82%, transparent 85%),
+    repeating-conic-gradient(from 45deg, var(--medal) 0deg 2deg, transparent 2deg 15deg);
+  border: 1px solid color-mix(in srgb, var(--medal) 65%, transparent);
+}
+.flight-header small, .flight-stats dt, .venture small {
+  font: 10px/1.4 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+.flight-header small { color: var(--medal); }
+.flight-header h2 {
+  margin: 2px 0 0;
+  font: italic 800 28px/1.05 var(--display);
+  overflow-wrap: anywhere;
+}
+.flight-close {
+  align-self: start;
+  justify-self: start;
+  width: 44px;
+  height: 44px;
+  color: #ced6df;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: 24px/1 var(--mono);
+}
+.flight-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0 16px;
+  padding-top: 13px;
+  border-top: 1px solid #ffffff21;
+}
+.flight-stats dt { color: var(--muted); }
+.flight-stats dd { margin: 2px 0 0; font: italic 800 24px/1.1 var(--display); }
+.venture {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto;
+  padding: 10px 16px;
+  text-decoration: none;
+  color: #0a1219;
+  background: linear-gradient(105deg, color-mix(in srgb, var(--medal) 65%, white), var(--medal) 75%);
+  border-radius: 3px 12px 3px 3px;
+}
+.venture strong { font: italic 800 25px/1 var(--display); text-transform: uppercase; }
+.venture small { grid-column: 1; margin-top: 2px; }
+.venture i { grid-column: 2; grid-row: 1 / 3; font: 26px/1 var(--mono); }
+.venture:active { filter: brightness(1.12); }
+@keyframes flight-arrive { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .flight-panel[open] { animation: none; }
 }
 .arena:not(.rendered) .stage {
   height: 50px;
@@ -900,7 +1010,7 @@ footer,
 .stage canvas.over-craft:not(.dragging) {
   cursor: pointer;
 }
-.details-stats .warn {
+.flight-stats .warn, .details-stats .warn {
   color: var(--gold);
 }
 @media (max-width: 520px) {

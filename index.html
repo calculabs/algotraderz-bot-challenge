@@ -18,6 +18,17 @@
   <div class="overlay" id="overlay">
     <div class="panel" id="panel" role="dialog" aria-modal="true" aria-label="Join the challenge"></div>
   </div>
+  <dialog class="flight-panel" id="flightPanel" aria-labelledby="flightName">
+    <header class="flight-header">
+      <div class="flight-rank" aria-hidden="true"></div>
+      <div><small id="flightPlace"></small><h2 id="flightName"></h2></div>
+      <button class="flight-close" type="button" aria-label="Back to podium">×</button>
+    </header>
+    <dl class="flight-stats"></dl>
+    <a class="venture" id="ventureLink" target="_blank" rel="noreferrer">
+      <strong>Venture out</strong><small id="flightDestination"></small><i aria-hidden="true">↗</i>
+    </a>
+  </dialog>
 
   <script type="module">
     import { fetchShareStats, shareOf, shareAccountId, shareLabel } from "./src/share.mjs";
@@ -85,15 +96,44 @@
     // reached, MAE the lowest, both from that session's open. A day tab shows its own session;
     // Overall shows today's. Whole dollars; "—" without a trade list.
     const exc = (n) => (n == null ? "—" : (n > 0 ? "+" : n < 0 ? "-" : "") + "$" + Math.abs(Math.round(n)).toLocaleString());
-    const excursionOf = (r) => SCOPE === "overall"
-      ? { trades: r.today_trades, mfe: r.today_mfe, mae: r.today_mae, today: true, when: "today" }
-      : { trades: r.trades, mfe: r.mfe, mae: r.mae, today: false, when: "this day" };
-    const tips = (x) => ({
-      mfe: `MFE: the highest the running net P&L got ${x.when}, from the open`,
-      mae: `MAE: the lowest the running net P&L got ${x.when}, from the open`
-    });
     const dollars0 = (n) => "$" + Math.round(n).toLocaleString();
     const ddDay = (dd) => dd?.breach_date ? new Date(dd.breach_date + "T12:00:00Z").toLocaleDateString(undefined, { weekday: "long" }) : "";
+
+    function sessionStats(row, session, champion = false) {
+      const today = session === "overall";
+      const current = today || champion;
+      return {
+        period: today ? "Today" : `Day ${session}`,
+        prefix: today ? "Today's" : `Day ${session}`,
+        pnl: current ? row.today_pnl : row.pnl,
+        percent: current ? row.today_return : row.return_pct,
+        trades: current ? row.today_trades : row.trades,
+        mfe: current ? row.today_mfe : row.mfe,
+        mae: current ? row.today_mae : row.mae
+      };
+    }
+
+    function accountStats(row, day, {compact = false, includeToday = false} = {}) {
+      const stat = (label, value, tone = "", title = "") =>
+        `<div${title ? ` title="${esc(title)}"` : ""}><dt>${esc(label)}</dt><dd class="${tone}">${esc(value)}</dd></div>`;
+      const pnl = (period, value) => stat(period + " P&L", money(value, {sign:true}), cls(value));
+      const weeklyPnl = pnl("Weekly", row.week_pnl), dailyPnl = pnl(day.period, day.pnl);
+      if (compact) return weeklyPnl + dailyPnl;
+      const percent = (period, value) => stat(period + " return", pct(value), cls(value));
+      const dd = row.drawdown;
+      const room = dd?.breached ? "Breached" : dd?.cushion == null ? "—" : dollars0(dd.cushion);
+      const roomFraction = dd?.cushion != null && dd.mll > 0 ? dd.cushion / dd.mll : Infinity;
+      const roomTone = dd?.breached || roomFraction < .2 ? "neg" : roomFraction < .5 ? "warn" : "";
+      return [
+        weeklyPnl, percent("Weekly", row.week_return),
+        includeToday ? pnl("Today", row.today_pnl) + percent("Today's", row.today_return) : "",
+        dailyPnl, percent(day.prefix, day.percent),
+        stat(day.prefix + " MFE", exc(day.mfe), cls(day.mfe), "Highest running net P&L since the session opened"),
+        stat(day.prefix + " MAE", exc(day.mae), cls(day.mae), "Lowest running net P&L since the session opened"),
+        stat(day.prefix + " trades", day.trades ?? "—"),
+        stat("Room to limit", room, roomTone)
+      ].join("");
+    }
 
     function metricLabel(row) {
       if (METRIC === "wpl") return money(row.week_pnl, {sign:true});
@@ -116,8 +156,43 @@
         </div>
       </div><span class="ring-key" title="A full ring is at least one full maximum loss allowance.">Inner ring · Room to loss limit</span></div><div class="nameplates"></div>`;
     let engine, loadingArena, arenaRows = [], championArena = false;
-    let dailyField = "today_pnl", dailyLabel = "Today P&L";
+    let arenaSession = "overall";
     const tag = arena.querySelector(".ship-tag");
+    const plates = arena.querySelector(".nameplates");
+    const flight = $("flightPanel"), venture = $("ventureLink");
+    let flightView;
+
+    function fillFlight(index) {
+      const row = arenaRows[index];
+      flight.style.setProperty("--medal", `var(--${MEDAL[index + 1]})`);
+      flight.querySelector(".flight-rank").textContent = String(index + 1).padStart(2, "0");
+      $("flightPlace").textContent = ["First place", "Second place", "Third place"][index];
+      $("flightName").textContent = row.name;
+      const day = sessionStats(row, arenaSession, championArena);
+      flight.querySelector(".flight-stats").innerHTML = accountStats(row, day, {compact: flightView === "summary"});
+      venture.href = row.url;
+      $("flightDestination").textContent = shareOf(row)?.kind === "feed" ? "Account stats" : "TopstepX stats";
+    }
+    function openFlight(index, view) {
+      if (!arenaRows[index]?.url || flight.open) return;
+      flightView = view;
+      fillFlight(index);
+      flight.showModal();
+    }
+    plates.addEventListener("click", event => {
+      const plate = event.target.closest("button.nameplate");
+      if (plate) openFlight(Number(plate.dataset.place), "details");
+    });
+    flight.querySelector(".flight-close").onclick = () => flight.close();
+    flight.addEventListener("click", event => {
+      if (event.target !== flight) return;
+      const rect = flight.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) flight.close();
+    });
+    flight.addEventListener("close", () => {
+      const trigger = Array.from(plates.children).find(plate => plate.dataset.share === venture.getAttribute("href"));
+      trigger?.focus({preventScroll:true});
+    });
     function showTrader(index, engaged) {
       for (const plate of arena.querySelector(".nameplates").children) {
         plate.classList.toggle("is-active", engaged && Number(plate.dataset.place) === index);
@@ -127,8 +202,9 @@
       if (!row) return;
       tag.style.setProperty("--tag-color", `var(--${MEDAL[index + 1]})`);
       tag.querySelector(".ship-handle").textContent = row.name;
-      tag.querySelector(".ship-day-label").textContent = dailyLabel;
-      for (const [field, value] of [["ship-week", row.week_pnl], ["ship-day", row[dailyField]]]) {
+      const day = sessionStats(row, arenaSession, championArena);
+      tag.querySelector(".ship-day-label").textContent = day.period + " P&L";
+      for (const [field, value] of [["ship-week", row.week_pnl], ["ship-day", day.pnl]]) {
         const number = tag.querySelector("." + field);
         number.className = field + " " + cls(value);
         number.textContent = money(value, {sign:true});
@@ -137,29 +213,31 @@
     function mountArena(rows, champion = false, session = SCOPE) {
       arenaRows = rows;
       championArena = champion;
-      dailyField = champion || session === "overall" ? "today_pnl" : "pnl";
-      dailyLabel = session === "overall" ? "Today P&L" : `Day ${session} P&L`;
+      arenaSession = session;
       $("arenaSlot").replaceWith(arena);
       arena.classList.toggle("solo", champion);
       arena.querySelector(".arena-title").textContent = champion ? "Winner’s circle" : "Podium";
       arena.querySelector(".ring-key").hidden = !(champion ? rows.slice(0,1) : rows).some(r => Number.isFinite(r.drawdown?.cushion) && r.drawdown.mll > 0);
-      arena.querySelector(".nameplates").innerHTML = (champion ? [0] : [1,0,2]).map(i => {
-        const row = rows[i], tag = row?.url ? "a" : "div";
+      plates.innerHTML = (champion ? [0] : [1,0,2]).map(i => {
+        const row = rows[i], tag = row?.url ? "button" : "div";
         const room = row?.drawdown?.cushion;
         const description = row ? esc(row.name + (Number.isFinite(room) ? " · "+dollars0(room)+" to loss limit" : "")) : "";
-        const spoken = row ? `Place ${i+1}, ${row.name}, weekly P&L ${money(row.week_pnl,{sign:true})}, ${dailyLabel} ${money(row[dailyField],{sign:true})}` : "";
-        const link = row?.url ? ` href="${esc(row.url)}" aria-label="${esc(spoken)}" target="_blank" rel="noreferrer"` : "";
-        return `<${tag} data-place="${i}" title="${description}" class="nameplate ${MEDAL[i+1]}${row ? "" : " vacant"}"${link}>
+        const day = row && sessionStats(row, session, champion);
+        const spoken = row ? `Place ${i+1}, ${row.name}, weekly P&L ${money(row.week_pnl,{sign:true})}, ${day.period} P&L ${money(day.pnl,{sign:true})}` : "";
+        const action = row?.url ? ` type="button" aria-haspopup="dialog" aria-controls="flightPanel" data-share="${esc(row.url)}" aria-label="${esc(spoken)}"` : "";
+        return `<${tag} data-place="${i}" title="${description}" class="nameplate ${MEDAL[i+1]}${row ? "" : " vacant"}"${action}>
           <span class="place" aria-label="Place ${i+1}">${String(i+1).padStart(2,"0")}</span>
           <span class="driver"><b>${esc(row?.name ?? "Open place")}</b>
             <small>${row ? (champion ? pct(row.return_pct) : metricLabel(row)) : "—"}</small></span></${tag}>`;
       }).join("");
+      if (flight.open) {
+        const index = rows.findIndex(row => row?.url === venture.getAttribute("href"));
+        if (index < 0 || (champion && index !== 0)) flight.close();
+        else fillFlight(index);
+      }
       if (engine) { engine.update(rows, champion); return; }
       loadingArena ??= import("./src/podium-arena.mjs").then(({createArena}) => {
-        const plates = arena.querySelector(".nameplates");
-        engine = createArena(arena.querySelector(".stage"), i => {
-          plates.querySelector(`a[data-place="${i}"]`)?.click();
-        }, showTrader);
+        engine = createArena(arena.querySelector(".stage"), i => openFlight(i, "summary"), showTrader);
         // Pointer and keyboard users can also engage a ship from its nameplate.
         const selectedPlate = () => {
           const plate = plates.querySelector(".nameplate:not(.vacant):hover") || plates.querySelector(".nameplate:focus-visible");
@@ -177,9 +255,7 @@
     function standingsEntry(row, podium, expanded) {
       const place = podium.indexOf(row)+1;
       const breached = row.drawdown?.breached, idle = !row.traded && !breached;
-      const x = excursionOf(row), tip = tips(x);
       const amount = METRIC === "today" ? row.today_pnl : row.week_pnl;
-      const stat = (label, value, tone="", title="") => `<div${title ? ` title="${esc(title)}"` : ""}><dt>${label}</dt><dd class="${tone}">${value}</dd></div>`;
       const status = breached ? `Breached${ddDay(row.drawdown) ? " · "+ddDay(row.drawdown) : ""}` :
         row.source === "error" ? "Data unavailable" : idle ? `No trades this ${SCOPE === "overall" ? "week" : "day"}` : "Competing";
       const key = row.url || row.name;
@@ -189,18 +265,7 @@
           <span class="cell ${cls(row.return_pct)}">${idle ? "—" : pct(row.return_pct)}</span>
           <span class="cell ${cls(amount)}">${idle ? "—" : money(amount,{sign:true})}</span>
           <span class="cell trades-col">${row.trades ?? "—"}</span><span class="arrow" aria-hidden="true">⌄</span></summary>
-        <dl class="details-stats">
-          ${stat("Weekly P&amp;L",money(row.week_pnl,{sign:true}),cls(row.week_pnl))}
-          ${stat("Weekly return",pct(row.week_return),cls(row.week_return))}
-          ${stat("Today P&amp;L",money(row.today_pnl,{sign:true}),cls(row.today_pnl))}
-          ${stat("Today's return",pct(row.today_return),cls(row.today_return))}
-          ${SCOPE !== "overall" ? stat("Day P&amp;L",money(row.pnl,{sign:true}),cls(row.pnl)) : ""}
-          ${stat(x.today ? "Today's trades" : "Day trades",x.trades)}
-          ${stat(x.today ? "Today's MFE" : "Day MFE",exc(x.mfe),cls(x.mfe),tip.mfe)}
-          ${stat(x.today ? "Today's MAE" : "Day MAE",exc(x.mae),cls(x.mae),tip.mae)}
-          ${row.drawdown?.cushion != null ? stat("Room to limit",breached ? "Breached" : dollars0(row.drawdown.cushion),
-            breached || row.drawdown.cushion < row.drawdown.mll * .2 ? "neg" : row.drawdown.cushion < row.drawdown.mll * .5 ? "warn" : "") : ""}
-        </dl>${row.url ? `<a class="stats-link" href="${esc(row.url)}" target="_blank" rel="noreferrer">Account stats ↗</a>` : ""}</details>`;
+        <dl class="details-stats">${accountStats(row, sessionStats(row, SCOPE), {includeToday: SCOPE !== "overall"})}</dl>${row.url ? `<a class="stats-link" href="${esc(row.url)}" target="_blank" rel="noreferrer">Account stats ↗</a>` : ""}</details>`;
     }
 
     function tabsHtml() {
@@ -367,8 +432,8 @@
         ${rules ? `<section class="rules" aria-label="Challenge rules">${rules}</section>` : ""}
         <footer>Last updated · ${esc(updated)}</footer>`;
       mountArena(podium);
-      if (focused?.matches("a.nameplate")) {
-        Array.from(arena.querySelectorAll("a.nameplate")).find(plate => plate.href === focused.href)?.focus({preventScroll:true});
+      if (focused?.matches(".nameplate[data-share]")) {
+        Array.from(plates.children).find(plate => plate.dataset.share === focused.dataset.share)?.focus({preventScroll:true});
       }
       for (const key of ["scope","metric"]) {
         if (focused?.dataset[key]) $("app").querySelector(`[data-${key}="${CSS.escape(focused.dataset[key])}"]`)?.focus({preventScroll:true});

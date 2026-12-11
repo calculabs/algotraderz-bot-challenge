@@ -294,7 +294,7 @@ function disposeGroup(group) {
   group.removeFromParent();
 }
 
-export function createArena(host, openAccount, showTrader) {
+export function createArena(host, openShip, showTrader) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65));
   renderer.setClearColor(0x04070d);
@@ -336,6 +336,7 @@ export function createArena(host, openAccount, showTrader) {
     solo = false,
     yaw = 0,
     drag = null,
+    tappedPlace,
     frame = 0,
     visible = false;
   let lastFrame = 0,
@@ -474,6 +475,7 @@ export function createArena(host, openAccount, showTrader) {
   }
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
+    tappedPlace = undefined;
     drag = { started: performance.now(), id: e.pointerId, x: e.clientX, y: e.clientY, yaw, moved: false };
     setHover(pick(e));
     canvas.setPointerCapture(e.pointerId);
@@ -502,9 +504,13 @@ export function createArena(host, openAccount, showTrader) {
       !drag.moved &&
       (e.pointerType !== 'touch' || performance.now() - drag.started < 420)
     ) {
-      const index = pick(e);
-      if (index !== undefined) openAccount(index);
+      tappedPlace = pick(e);
     }
+  });
+  // Open on click so the tap that selected the ship can't also hit the dialog.
+  canvas.addEventListener('click', () => {
+    if (tappedPlace !== undefined) openShip(tappedPlace);
+    tappedPlace = undefined;
   });
   canvas.addEventListener('pointerleave', () => {
     setHover(undefined);
