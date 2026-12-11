@@ -73,7 +73,6 @@
     // the calendar's 2h rollover lead, so the trophy hands straight off to the zeroed board
     // for the new week (no window where last week's standings reappear).
     const GRACE_MS = 2 * 60 * 60 * 1000;
-    let confettiFired = false;
     let SHOW_BOARD = false; // user clicked "View full standings" — bypass the winner view
     // Preview override: ?winner=1 forces the celebration on, ?winner=0 forces it off.
     const WINNER_OVERRIDE = (() => {
@@ -154,11 +153,13 @@
             <span><small class="ship-day-label"></small><b class="ship-day"></b></span>
           </div>
         </div>
-      </div><span class="ring-key" title="A full ring is at least one full maximum loss allowance.">Inner ring · Room to loss limit</span></div><div class="nameplates"></div>`;
+      </div><span class="ring-key" title="A full ring is at least one full maximum loss allowance.">Inner ring · Room to loss limit</span></div><div class="nameplates"></div><div class="chase" hidden></div>`;
     let engine, loadingArena, arenaRows = [], championArena = false;
     let arenaSession = "overall";
     const tag = arena.querySelector(".ship-tag");
     const plates = arena.querySelector(".nameplates");
+    const chase = arena.querySelector(".chase");
+    const chaseCanvases = () => Array.from(chase.querySelectorAll("canvas"));
     const flight = $("flightPanel"), venture = $("ventureLink");
     let flightView;
 
@@ -183,6 +184,10 @@
       const plate = event.target.closest("button.nameplate");
       if (plate) openFlight(Number(plate.dataset.place), "details");
     });
+    chase.addEventListener("click", event => {
+      const pane = event.target.closest("button.chase-window");
+      if (pane) openFlight(Number(pane.dataset.place), "details");
+    });
     flight.querySelector(".flight-close").onclick = () => flight.close();
     flight.addEventListener("click", event => {
       if (event.target !== flight) return;
@@ -190,7 +195,7 @@
       if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) flight.close();
     });
     flight.addEventListener("close", () => {
-      const trigger = Array.from(plates.children).find(plate => plate.dataset.share === venture.getAttribute("href"));
+      const trigger = Array.from(plates.children).concat(Array.from(chase.children)).find(plate => plate.dataset.share === venture.getAttribute("href"));
       trigger?.focus({preventScroll:true});
     });
     function showTrader(index, engaged) {
@@ -217,7 +222,8 @@
       $("arenaSlot").replaceWith(arena);
       arena.classList.toggle("solo", champion);
       arena.querySelector(".arena-title").textContent = champion ? "Winner’s circle" : "Podium";
-      arena.querySelector(".ring-key").hidden = !(champion ? rows.slice(0,1) : rows).some(r => Number.isFinite(r.drawdown?.cushion) && r.drawdown.mll > 0);
+      // The champion leaves the deck behind, so there's no loss-limit ring to explain.
+      arena.querySelector(".ring-key").hidden = champion || !rows.some(r => Number.isFinite(r.drawdown?.cushion) && r.drawdown.mll > 0);
       plates.innerHTML = (champion ? [0] : [1,0,2]).map(i => {
         const row = rows[i], tag = row?.url ? "button" : "div";
         const room = row?.drawdown?.cushion;
@@ -230,12 +236,35 @@
           <span class="driver"><b>${esc(row?.name ?? "Open place")}</b>
             <small>${row ? (champion ? pct(row.return_pct) : metricLabel(row)) : "—"}</small></span></${tag}>`;
       }).join("");
+      // Beneath the champion, 2nd and 3rd chase on slower lanes in their own windows.
+      // Rebuild only when they change, so a poll keeps the canvases and keyboard focus.
+      const runners = champion ? rows.slice(1, 3).filter(Boolean) : [];
+      const chaseKey = JSON.stringify(runners.map(r => [r.name, r.url, r.return_pct, r.week_pnl, r.today_pnl, session]));
+      if (chase.dataset.key !== chaseKey) {
+        chase.dataset.key = chaseKey;
+        chase.innerHTML = runners.map((row, k) => {
+          const i = k + 1, tag = row.url ? "button" : "div";
+          const action = row.url ? ` type="button" aria-haspopup="dialog" aria-controls="flightPanel" data-share="${esc(row.url)}" aria-label="${esc(`Place ${i+1}, ${row.name}, weekly return ${pct(row.return_pct)}`)}"` : "";
+          const day = sessionStats(row, session, true);
+          const figure = (label, value) => `<span><small>${esc(label)}</small><b class="${cls(value)}">${money(value, {sign:true})}</b></span>`;
+          // Runner cards stay up, like the champion's; the engine pins each above its canopy.
+          return `<${tag} class="chase-window ${MEDAL[i+1]}" data-place="${i}"${action}>
+            <span class="chase-view"><canvas aria-hidden="true"></canvas>
+            <span class="ship-tag" aria-hidden="true" style="--tag-color:var(--${MEDAL[i+1]})"><span class="ship-readout">
+              <strong class="ship-handle">${esc(row.name)}</strong>
+              <span class="ship-figures">${figure("Weekly P&L", row.week_pnl)}${figure(day.period + " P&L", day.pnl)}</span>
+            </span></span></span>
+            <span class="nameplate ${MEDAL[i+1]}"><span class="place">${String(i+1).padStart(2,"0")}</span>
+            <span class="driver"><b>${esc(row.name)}</b><small>${pct(row.return_pct)}</small></span></span></${tag}>`;
+        }).join("");
+      }
+      chase.hidden = !runners.length;
       if (flight.open) {
         const index = rows.findIndex(row => row?.url === venture.getAttribute("href"));
-        if (index < 0 || (champion && index !== 0)) flight.close();
+        if (index < 0) flight.close();
         else fillFlight(index);
       }
-      if (engine) { engine.update(rows, champion); return; }
+      if (engine) { engine.update(rows, champion, chaseCanvases()); return; }
       loadingArena ??= import("./src/podium-arena.mjs").then(({createArena}) => {
         engine = createArena(arena.querySelector(".stage"), i => openFlight(i, "summary"), showTrader);
         // Pointer and keyboard users can also engage a ship from its nameplate.
@@ -247,7 +276,7 @@
           plates.addEventListener(event, () => queueMicrotask(selectedPlate));
         }
         arena.classList.add("rendered");
-        engine.update(arenaRows, championArena);
+        engine.update(arenaRows, championArena, chaseCanvases());
         arena.querySelectorAll(".camera button").forEach((b,i) => {b.onclick=()=>engine.orbit((i ? 1 : -1) * Math.PI / 12);});
       }).catch(error => { console.warn("3D podium unavailable", error); });
     }
@@ -319,27 +348,6 @@
       return `Board clears in <b>${parts}</b> — joining reopens then`;
     }
 
-    function fireConfetti() {
-      if (confettiFired || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      confettiFired = true;
-      const colors = ["#f4c04f", "#ffe08a", "#7fa9ff", "#ffffff", "#34d399"];
-      const N = 90;
-      let html = "";
-      for (let i = 0; i < N; i++) {
-        const left = ((i * 61) % 100);
-        const color = colors[i % colors.length];
-        const delay = ((i * 53) % 2600) / 1000;
-        const dur = 3 + ((i * 17) % 2600) / 1000;
-        const w = 6 + (i % 4) * 2;
-        html += `<i style="left:${left}%;background:${color};width:${w}px;animation-duration:${dur}s;animation-delay:${delay}s"></i>`;
-      }
-      const wrap = document.createElement("div");
-      wrap.className = "confetti";
-      wrap.innerHTML = html;
-      document.body.appendChild(wrap);
-      setTimeout(() => wrap.remove(), 8500);
-    }
-
     // Render the champion view. Winner = top non-breached account by % return
     // (breached accounts are disqualified). Returns false if there's no valid
     // winner, so draw() can fall back to the normal board.
@@ -368,7 +376,6 @@
           <div><button class="see-standings" id="seeStandings">View full standings →</button></div>
         </section>`;
       mountArena(top, true, celeb.sched.currentDay || "overall");
-      fireConfetti();
       $("seeStandings").onclick = () => { SHOW_BOARD = true; draw(); };
       return true;
     }

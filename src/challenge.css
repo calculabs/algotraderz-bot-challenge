@@ -1029,35 +1029,6 @@ footer,
   }
 }
 
-.confetti {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 5;
-  overflow: hidden;
-}
-.confetti i {
-  position: absolute;
-  top: -14px;
-  width: 8px;
-  height: 14px;
-  opacity: 0.9;
-  border-radius: 1px;
-  animation: fall linear forwards;
-}
-@keyframes fall {
-  to {
-    transform: translateY(112vh) rotate(720deg);
-    opacity: 0.15;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .confetti {
-    display: none;
-  }
-}
-
 .ring-key {
   display: none;
   position: absolute;
@@ -1091,4 +1062,72 @@ footer,
     -webkit-touch-callout: none;
     user-select: none;
   }
+}
+
+/* Winner's circle: 2nd and 3rd chase the champion on slower lanes. */
+.chase {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: #252c34;
+  border-top: 1px solid #252c34;
+}
+.chase[hidden],
+.arena:not(.rendered) .chase {
+  display: none;
+}
+.chase-window {
+  --medal: var(--muted);
+  position: relative;
+  display: grid;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: #0b1016;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.chase-window {
+  cursor: pointer;
+}
+.chase-window.silver {
+  --medal: var(--silver);
+}
+.chase-window.bronze {
+  --medal: var(--bronze);
+}
+.chase-view {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+.chase-window canvas {
+  display: block;
+  width: 100%;
+  height: clamp(210px, 24vw, 300px);
+  background: #04070d;
+}
+.chase-window .ship-readout {
+  display: block;
+}
+.chase-window .nameplate {
+  justify-content: flex-start;
+  padding: 10px 14px;
+}
+.chase-window .nameplate .place {
+  font-size: 26px;
+}
+button.chase-window:hover .nameplate,
+.chase-window:focus-visible .nameplate {
+  background: linear-gradient(0deg, transparent, color-mix(in srgb, var(--medal) 11%, transparent));
+  box-shadow: inset 0 2px color-mix(in srgb, var(--medal) 70%, transparent);
+}
+.chase-window:focus-visible {
+  outline: 2px solid var(--medal);
+  outline-offset: -2px;
+}
+/* The windows already name the runners-up, so drop the text line beneath. */
+.arena.rendered:has(.chase:not([hidden])) ~ .celebrate .runnersup {
+  display: none;
 }

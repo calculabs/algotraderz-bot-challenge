@@ -184,16 +184,19 @@ function landscape(scene) {
   });
   scene.add(new THREE.Points(g, starlight));
 
+  // The deck and its tracks drop away when the champion leaves for open space.
+  const ground = new THREE.Group();
+  scene.add(ground);
   const floorMaterial = solid('#090f19', 0.52);
   floorMaterial.envMapIntensity = 0.08;
   floorMaterial.roughness = 0.78;
-  const floor = add(scene, new THREE.PlaneGeometry(170, 112), floorMaterial, 0, -0.06, 7);
+  const floor = add(ground, new THREE.PlaneGeometry(170, 112), floorMaterial, 0, -0.06, 7);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   // Fine orbital tracks on the deck disappear into the dark.
   for (const radius of [8.7, 8.78, 13.4, 18.75, 18.84, 26.6]) {
     const track = add(
-      scene,
+      ground,
       new THREE.RingGeometry(radius, radius + 0.014, 240),
       new THREE.MeshBasicMaterial({ color: '#293d50', transparent: true, opacity: 0.5, depthWrite: false }),
       1.4,
@@ -202,6 +205,110 @@ function landscape(scene) {
     );
     track.rotation.x = -Math.PI / 2;
   }
+  return ground;
+}
+
+// Star streaks rush past the champion along +Z, the way its exhaust points. Each streak
+// wraps from far ahead to behind the camera, so the flight never ends. `travel` is the
+// integrated distance, which lets the warp factor ramp without the field jumping.
+const WARP_SPEED = 64;
+function hyperspace(scene, seed = 9157) {
+  const random = seededRandom(seed);
+  const count = 1500;
+  const positions = [],
+    ends = [],
+    speeds = [],
+    lengths = [],
+    tints = [];
+  const cool = new THREE.Color('#cfe1ff'),
+    warm = new THREE.Color('#ffd29a');
+  for (let i = 0; i < count; i++) {
+    // Keep a clear tube around the hull, then thin out toward the edge of the field.
+    const angle = random() * TAU;
+    const radius = 2.3 + Math.pow(random(), 1.7) * 42;
+    const x = Math.cos(angle) * radius,
+      y = 2.35 + Math.sin(angle) * radius * 0.78;
+    const z = random(),
+      speed = 0.65 + random() * 0.7,
+      length = 3 + random() * 11;
+    const tint = (random() < 0.08 ? warm : cool).clone().multiplyScalar(0.3 + Math.pow(random(), 2) * 0.85);
+    for (const end of [0, 1]) {
+      positions.push(x, y, z);
+      ends.push(end);
+      speeds.push(speed);
+      lengths.push(length);
+      tints.push(tint.r, tint.g, tint.b);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute('aEnd', new THREE.Float32BufferAttribute(ends, 1));
+  g.setAttribute('aSpeed', new THREE.Float32BufferAttribute(speeds, 1));
+  g.setAttribute('aLength', new THREE.Float32BufferAttribute(lengths, 1));
+  g.setAttribute('aTint', new THREE.Float32BufferAttribute(tints, 3));
+  const uniforms = { travel: { value: 0 }, warp: { value: 0 } };
+  const material = new THREE.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float travel,warp;
+      attribute float aEnd,aSpeed,aLength; attribute vec3 aTint;
+      varying vec3 tint; varying float glow;
+      const float AHEAD=-118.,BEHIND=28.;
+      void main(){
+        float span=BEHIND-AHEAD;
+        float head=AHEAD+mod(position.z*span+travel*aSpeed,span);
+        float z=head-aEnd*aLength*(.03+warp);
+        vec4 world=modelMatrix*vec4(position.xy,z,1.);
+        float d=distance(world.xyz,cameraPosition);
+        float arrive=smoothstep(AHEAD,AHEAD+38.,head)*(1.-smoothstep(BEHIND-10.,BEHIND,head));
+        glow=arrive*smoothstep(1.2,5.,d)*exp(-d*.011)*(1.-aEnd)*min(1.,.25+warp);
+        tint=aTint;
+        gl_Position=projectionMatrix*viewMatrix*world;
+      }`,
+    fragmentShader: `varying vec3 tint; varying float glow;
+      void main(){ gl_FragColor=vec4(tint,glow); }`,
+  });
+  const streaks = new THREE.LineSegments(g, material);
+  streaks.frustumCulled = false;
+  streaks.visible = false;
+  scene.add(streaks);
+  return { streaks, uniforms };
+}
+
+// Out in open space a ship holds a straight course and weaves gently in the stream,
+// banking into each drift. A faint rumble rides on top, stronger at a faster warp.
+function cruise(ship, seconds, still, warp, phase = 0, boost = 0) {
+  const t = seconds + phase;
+  const weave = still ? 0 : Math.sin((t * TAU) / 7.4);
+  const swell = still ? 0 : Math.sin((t * TAU) / 5.1 + 0.8);
+  const lean = still ? 0 : Math.cos((t * TAU) / 7.4);
+  const rumble = still ? 0 : 0.006 * Math.min(warp, 1) * Math.sin(t * 71) * Math.sin(t * 23);
+  ship.scale.setScalar(1.24);
+  ship.position.set(0.34 * weave, 2.2 + 0.16 * swell + rumble, -0.18 + 0.2 * Math.min(warp, 1.3));
+  ship.rotation.set(-0.05 - 0.05 * swell - 0.06 * boost, Math.PI - 0.05 * lean, 0.2 * lean + rumble * 4, 'YXZ');
+}
+
+// The runners-up chase in their own windows, on slower lanes than the champion.
+const CHASE_PACE = { 1: 0.5, 2: 0.36 };
+const CHASE_THRUST = { 1: 0.62, 2: 0.5 };
+function chaseLane(row, i, sky, env) {
+  const scene = new THREE.Scene();
+  scene.background = sky;
+  scene.environment = env;
+  scene.add(new THREE.HemisphereLight('#a9c1e4', '#182233', 0.95));
+  const key = new THREE.DirectionalLight('#fff1dc', 2.6);
+  key.position.set(-4, 10, 5);
+  const rim = new THREE.DirectionalLight('#80baff', 3.6);
+  rim.position.set(5, 4, -4);
+  scene.add(key, rim);
+  const lane = hyperspace(scene, 9157 + 811 * i);
+  lane.streaks.visible = true;
+  const { ship, spill, updateEngines } = createCraft(places[i].color, row.name || '', i + 1);
+  disposeGroup(spill);
+  scene.add(ship);
+  return { i, scene, lane, ship, updateEngines, camera: new THREE.PerspectiveCamera(27, 1, 0.1, 150) };
 }
 
 function platform(scene, place, active) {
@@ -310,8 +417,10 @@ export function createArena(host, openShip, showTrader) {
   canvas.setAttribute('aria-hidden', 'true');
   host.prepend(canvas);
   const scene = new THREE.Scene();
-  scene.background = nightSky();
-  scene.environment = hangarLight();
+  const sky = nightSky(),
+    env = hangarLight();
+  scene.background = sky;
+  scene.environment = env;
   scene.fog = new THREE.FogExp2('#040812', 0.034);
   scene.add(new THREE.HemisphereLight('#a9c1e4', '#182233', 0.95));
   const sun = new THREE.DirectionalLight('#fff1dc', 2.85);
@@ -324,7 +433,17 @@ export function createArena(host, openShip, showTrader) {
   const fill = new THREE.DirectionalLight('#80baff', 3.9);
   fill.position.set(5, 4, -4);
   scene.add(fill);
-  landscape(scene);
+  const ground = landscape(scene);
+  const flight = hyperspace(scene);
+  let chase = [],
+    chaseRenderer;
+  const chaseSeen = new Set();
+  const chaseWatch = new IntersectionObserver((list) => {
+    for (const e of list) e.isIntersecting ? chaseSeen.add(e.target) : chaseSeen.delete(e.target);
+    visibility();
+  });
+  const chaseSize = new THREE.Vector2();
+  let warp = 0;
   const camera = new THREE.PerspectiveCamera(27, 1, 0.1, 150);
   const deck = new THREE.Group();
   scene.add(deck);
@@ -380,6 +499,14 @@ export function createArena(host, openShip, showTrader) {
     const dt = Math.min(0.08, Math.max(0, (time - poseTime) / 1000));
     poseTime = time;
     const seconds = motion.matches ? 0 : time / 1000;
+    if (solo) {
+      // Engaging the champion pushes the jump a little harder.
+      const champ = entries[0];
+      const surge = 1 + 0.3 * (champ?.throttle ?? 0) + 0.7 * (champ?.boost ?? 0);
+      warp = motion.matches ? 1 : THREE.MathUtils.damp(warp, surge, warp < 0.9 ? 1.5 : 3, dt);
+      if (!motion.matches) flight.uniforms.travel.value = (flight.uniforms.travel.value + dt * WARP_SPEED * warp) % 1e5;
+      flight.uniforms.warp.value = warp;
+    }
     for (const entry of entries) {
       const { ship, spill, place, i, updateEngines } = entry;
       const target = i === activePlace() ? 1 : 0;
@@ -394,6 +521,11 @@ export function createArena(host, openShip, showTrader) {
       // All noses point downrange (-Z). The outer ships toe in from that shared heading.
       const heading = place.heading;
       const direction = Math.sign(heading);
+      if (solo) {
+        cruise(ship, seconds, motion.matches, warp, 0, boost);
+        updateEngines(0.95 + 0.35 * Math.min(warp, 1) + 0.45 * throttle + boost * 1.2, seconds, 0.4 + 0.3 * throttle);
+        continue;
+      }
       let lift, pitch, roll, advance, idleThrust;
       if (i === 0) {
         // The leader tips its nose up just before rising, then settles back onto thrust.
@@ -430,19 +562,25 @@ export function createArena(host, openShip, showTrader) {
       updateEngines(idleThrust + (1 - idleThrust) * throttle + boost * 1.5, seconds, bank);
     }
     renderer.render(scene, camera);
+    renderChase(seconds, dt);
     // Project the moving canopy after Three has updated its world matrix. The
     // card stays upright in CSS pixels, including on high-DPI touchscreens.
     if (readoutEntry) {
       canopy.set(0, 0.63, -0.12).applyMatrix4(readoutEntry.ship.matrixWorld).project(camera);
-      const x = (canopy.x + 1) * w / 2;
-      const y = (1 - canopy.y) * h / 2;
-      const width = tag.offsetWidth, height = tag.offsetHeight;
-      const left = THREE.MathUtils.clamp(x - width / 2, 8, w - width - 8);
-      const top = Math.max(8, y - height - (w < 520 ? 16 : 30));
-      tag.style.transform = `translate3d(${left.toFixed(1)}px,${top.toFixed(1)}px,0)`;
-      tag.style.setProperty('--pin-x', `${(x - left).toFixed(1)}px`);
-      tag.style.setProperty('--stem', `${Math.max(0, y - top - height).toFixed(1)}px`);
+      pinTag(tag, canopy, w, h);
     }
+  }
+  // Hang a card over a projected canopy. It stays upright in CSS pixels, including on
+  // high-DPI touchscreens, and clamps inside its view.
+  function pinTag(card, point, w, h) {
+    const x = (point.x + 1) * w / 2;
+    const y = (1 - point.y) * h / 2;
+    const width = card.offsetWidth, height = card.offsetHeight;
+    const left = THREE.MathUtils.clamp(x - width / 2, 8, w - width - 8);
+    const top = Math.max(8, y - height - (w < 520 ? 16 : 30));
+    card.style.transform = `translate3d(${left.toFixed(1)}px,${top.toFixed(1)}px,0)`;
+    card.style.setProperty('--pin-x', `${(x - left).toFixed(1)}px`);
+    card.style.setProperty('--stem', `${Math.max(0, y - top - height).toFixed(1)}px`);
   }
   function tick(time) {
     frame = 0;
@@ -452,14 +590,55 @@ export function createArena(host, openShip, showTrader) {
     }
     schedule();
   }
+  // One offscreen renderer draws both chase windows, then copies each frame into its
+  // window's 2D canvas, so the runners-up cost one extra WebGL context, not two.
+  function renderChase(seconds, dt) {
+    if (!chase.length || !chaseSeen.size) return;
+    if (!chaseRenderer) {
+      chaseRenderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
+      chaseRenderer.setClearColor(0x04070d);
+      chaseRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+      chaseRenderer.toneMappingExposure = 1.04;
+    }
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    for (const lane of chase) {
+      const { canvas, ctx, camera: view, i } = lane;
+      if (!ctx || !chaseSeen.has(canvas)) continue;
+      const w = Math.round(canvas.clientWidth * dpr),
+        h = Math.round(canvas.clientHeight * dpr);
+      if (!w || !h) continue;
+      if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+      chaseRenderer.getSize(chaseSize);
+      if (chaseSize.x !== w || chaseSize.y !== h) chaseRenderer.setSize(w, h, false);
+      // The runners punch in with the champion, then settle onto their slower lanes.
+      const pace = CHASE_PACE[i] * Math.min(warp, 1);
+      const uniforms = lane.lane.uniforms;
+      if (!motion.matches) uniforms.travel.value = (uniforms.travel.value + dt * WARP_SPEED * pace) % 1e5;
+      uniforms.warp.value = pace;
+      cruise(lane.ship, seconds, motion.matches, pace, i * 2.3);
+      lane.updateEngines(CHASE_THRUST[i], seconds, 0.4);
+      const aspect = w / h;
+      const distance = Math.max(6.6, 6.4 / (2 * Math.tan(THREE.MathUtils.degToRad(27) / 2) * aspect));
+      view.aspect = aspect;
+      view.updateProjectionMatrix();
+      view.position.set(Math.sin(yaw) * distance, 2.9 + distance * 0.035, Math.cos(yaw) * distance);
+      view.lookAt(0, 2.62, 0);
+      chaseRenderer.render(lane.scene, view);
+      ctx.drawImage(chaseRenderer.domElement, 0, 0, w, h);
+      if (lane.tag) {
+        canopy.set(0, 0.63, -0.12).applyMatrix4(lane.ship.matrixWorld).project(view);
+        pinTag(lane.tag, canopy, canvas.clientWidth, canvas.clientHeight);
+      }
+    }
+  }
   function schedule() {
-    if (!frame && visible && !document.hidden && !motion.matches && entries.length)
+    if (!frame && (visible || chaseSeen.size) && !document.hidden && !motion.matches && entries.length)
       frame = requestAnimationFrame(tick);
   }
   function visibility() {
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
-    if (!document.hidden && visible) {
+    if (!document.hidden && (visible || chaseSeen.size)) {
       render(performance.now());
       schedule();
     }
@@ -569,19 +748,28 @@ export function createArena(host, openShip, showTrader) {
       yaw = (yaw + step) % TAU;
       render(performance.now());
     },
-    update(rows, champion) {
+    update(rows, champion, chaseCanvases = []) {
       const key = JSON.stringify([champion, rows.map((r) => [r.name, r.url])]);
       if (key !== signature) {
         signature = key;
         hovered = plateFocus = undefined;
+        if (solo !== champion) {
+          // Open the flight on a three-quarter view; the podium returns to straight on.
+          yaw = champion ? 0.5 : 0;
+          warp = 0;
+        }
         solo = champion;
+        ground.visible = !solo;
+        flight.streaks.visible = solo;
         for (const obj of [...deck.children]) disposeGroup(obj);
         entries = [];
         hitTargets = [];
         for (const [i, place] of places.entries()) {
           if (solo && i > 0) break;
           const row = rows[i];
-          const { group, gauge, base } = platform(deck, place, !!row);
+          // The champion flies free of the deck, so it gets no platform or loss gauge.
+          const { group, gauge, base } = solo ? { group: new THREE.Group() } : platform(deck, place, !!row);
+          if (solo) deck.add(group);
           if (!row) continue;
           group.userData.place = i;
           const { ship, spill, updateEngines } = createCraft(place.color, row.name || '', i + 1);
@@ -592,8 +780,10 @@ export function createArena(host, openShip, showTrader) {
           hit.scale.set(i === 0 ? 2.2 : 1.82, i === 0 ? 1.18 : 0.85, 1.45);
           hit.position.y = place.height * 0.66 + (i === 0 ? 1.75 : 1.22);
           group.add(hit);
-          hitTargets.push(hit, base);
-          group.add(ship, spill);
+          hitTargets.push(hit, ...(base ? [base] : []));
+          group.add(ship);
+          if (!solo) group.add(spill);
+          else disposeGroup(spill);
           spill.position.y = 0.28 + 0.64 * place.height + 0.015;
           ship.traverse((o) => {
             if (o.isMesh && !o.material.transparent) o.castShadow = true;
@@ -601,9 +791,23 @@ export function createArena(host, openShip, showTrader) {
           entries.push({ ship, spill, place, i, gauge, updateEngines, throttle: 0, boost: 0, linked: !!row.url });
         }
         renderer.shadowMap.needsUpdate = true;
+        for (const lane of chase) disposeGroup(lane.scene);
+        chase = solo ? rows.slice(1, 3).map((row, k) => row && chaseLane(row, k + 1, sky, env)).filter(Boolean) : [];
+      }
+      // The page may rebuild the chase windows, so rebind whenever their canvases change.
+      if (chase.some((lane, k) => lane.canvas !== chaseCanvases[k]) || chaseSeen.size > chaseCanvases.length) {
+        chaseWatch.disconnect();
+        chaseSeen.clear();
+        chase.forEach((lane, k) => {
+          lane.canvas = chaseCanvases[k];
+          lane.ctx = lane.canvas?.getContext('2d');
+          lane.tag = lane.canvas?.parentElement.querySelector('.ship-tag');
+          if (lane.canvas) chaseWatch.observe(lane.canvas);
+        });
       }
       updateReadout();
       for (const { i, gauge } of entries) {
+        if (!gauge) continue;
         const dd = rows[i].drawdown;
         gauge.visible = Number.isFinite(dd?.cushion) && dd.mll > 0;
         if (gauge.visible) {
