@@ -549,6 +549,11 @@ html:has(.flight-panel[open]) { overflow: hidden; }
   background: transparent;
   font: 24px/1 var(--mono);
 }
+.flight-close:focus-visible {
+  outline: none;
+  color: var(--medal);
+  background: color-mix(in srgb, var(--medal) 14%, transparent);
+}
 .flight-stats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
