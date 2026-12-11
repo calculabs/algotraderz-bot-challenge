@@ -248,7 +248,7 @@
         }
         arena.classList.add("rendered");
         engine.update(arenaRows, championArena);
-        arena.querySelectorAll(".camera button").forEach((b,i) => {b.onclick=()=>engine.orbit(i ? .09 : -.09);});
+        arena.querySelectorAll(".camera button").forEach((b,i) => {b.onclick=()=>engine.orbit((i ? 1 : -1) * Math.PI / 12);});
       }).catch(error => { console.warn("3D podium unavailable", error); });
     }
 

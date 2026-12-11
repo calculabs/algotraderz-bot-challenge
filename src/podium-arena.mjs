@@ -7,6 +7,7 @@ const places = [
   { x: 5.12, z: -0.9, height: 0.32, heading: THREE.MathUtils.degToRad(-174), color: '#dc9078' },
 ];
 const TAU = Math.PI * 2;
+const IGNITION_HOLD_MS = 320;
 const RING_SEGMENTS = 96;
 function add(parent, geometry, material, x, y, z) {
   const mesh = new THREE.Mesh(geometry, material);
@@ -100,9 +101,10 @@ function nightSky() {
 
 function landscape(scene) {
   // A thin atmosphere catches the light beyond the terminator. The world stays in
-  // perspective when orbiting; the glow, rings, and stars are all behind the dock.
+  // perspective as the camera orbits inside the surrounding star field.
   const world = new THREE.Group();
-  world.position.set(8.6, 4.35, -28);
+  world.position.set(15.5, 5.2, -59.2);
+  world.scale.setScalar(1.8);
   world.rotation.z = -0.27;
   const atmosphere = new THREE.ShaderMaterial({
     vertexShader: `varying vec3 vNormal, vView;
@@ -156,11 +158,12 @@ function landscape(scene) {
   const positions = [],
     colors = [],
     sizes = [];
-  for (let i = 0; i < 3400; i++) {
-    const x = (random() - 0.5) * 159;
+  for (let i = 0; i < 9000; i++) {
+    const angle = random() * TAU;
+    const radius = 82 + random() * 14;
     const y =
-      i % 3 === 0 ? (random() + random() + random() - 1.5) * 4.7 + 6.5 + 0.127 * x : random() * 39 - 3;
-    positions.push(x, y, -52 - random() * 22);
+      i % 3 === 0 ? (random() + random() + random() - 1.5) * 5.7 + 8 + 11 * Math.sin(angle) : random() * 48 - 3;
+    positions.push(radius * Math.sin(angle), y, -radius * Math.cos(angle));
     const strength = 0.14 + Math.pow(random(), 4) * 0.73;
     colors.push(strength * (0.76 + random() * 0.24), strength * 0.86, strength);
     sizes.push(i % 91 === 0 ? 2.9 : 0.68 + random() * 0.85);
@@ -385,6 +388,9 @@ export function createArena(host, openShip, showTrader) {
         : THREE.MathUtils.damp(entry.throttle, target, target ? 6.2 : 4.8, dt);
       const throttle = entry.throttle;
       const bank = motion.matches ? 0 : throttle;
+      const igniting = drag?.ignited && !drag.moved && hovered === i ? 1 : 0;
+      entry.boost = motion.matches ? igniting : THREE.MathUtils.damp(entry.boost, igniting, igniting ? 8 : 5, dt);
+      const boost = entry.boost;
       // All noses point downrange (-Z). The outer ships toe in from that shared heading.
       const heading = place.heading;
       const direction = Math.sign(heading);
@@ -409,12 +415,19 @@ export function createArena(host, openShip, showTrader) {
         advance = 0.15 + 0.14 * feint + 0.29 * bank;
         idleThrust = 0.06 + 0.17 * feint;
       }
+      // Size the lift in screen pixels so the held hull clears a thumb even on a narrow phone.
+      const depth = distance - place.x * Math.sin(yaw) - place.z * Math.cos(yaw);
+      const unitsPerPixel = 2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / h;
+      lift += boost * Math.min(72, h * 0.27) * unitsPerPixel;
+      pitch -= boost * 0.42;
+      ship.scale.setScalar((i === 0 ? 1.18 : 1.01) * (1 + boost * 0.22));
       ship.position.set(Math.sin(heading) * advance, place.height * 0.66 + lift, Math.cos(heading) * advance);
       const yawOnHover = direction * 0.018;
       ship.rotation.set(pitch, heading + bank * yawOnHover, roll, 'YXZ');
       spill.position.x = -Math.sin(heading) * 0.74;
       spill.position.z = -Math.cos(heading) * 0.42;
-      updateEngines(idleThrust + (1 - idleThrust) * throttle, seconds, bank);
+      spill.scale.setScalar(1 + boost * 0.65);
+      updateEngines(idleThrust + (1 - idleThrust) * throttle + boost * 1.5, seconds, bank);
     }
     renderer.render(scene, camera);
     // Project the moving canopy after Three has updated its world matrix. The
@@ -474,10 +487,17 @@ export function createArena(host, openShip, showTrader) {
     return object?.userData.place;
   }
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
+    if (drag || !e.isPrimary || e.button !== 0) return;
     tappedPlace = undefined;
     drag = { started: performance.now(), id: e.pointerId, x: e.clientX, y: e.clientY, yaw, moved: false };
     setHover(pick(e));
+    if (e.pointerType === 'touch' && hovered !== undefined) {
+      drag.timer = setTimeout(() => {
+        drag.ignited = true;
+        render(performance.now());
+        schedule();
+      }, IGNITION_HOLD_MS);
+    }
     canvas.setPointerCapture(e.pointerId);
     canvas.classList.add('dragging');
   });
@@ -494,15 +514,17 @@ export function createArena(host, openShip, showTrader) {
     if (drag.id !== e.pointerId) return;
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5) drag.moved = true;
     if (!drag.moved) return;
+    clearTimeout(drag.timer);
     setHover(undefined);
-    yaw = THREE.MathUtils.clamp(drag.yaw - ((e.clientX - drag.x) / host.clientWidth) * 1.15, -0.28, 0.28);
+    yaw = (drag.yaw - ((e.clientX - drag.x) / host.clientWidth) * Math.PI) % TAU;
     render(performance.now());
   });
   canvas.addEventListener('pointerup', (e) => {
+    if (drag?.id !== e.pointerId) return;
+    clearTimeout(drag.timer);
     if (
-      drag?.id === e.pointerId &&
       !drag.moved &&
-      (e.pointerType !== 'touch' || performance.now() - drag.started < 420)
+      (e.pointerType !== 'touch' || performance.now() - drag.started < IGNITION_HOLD_MS)
     ) {
       tappedPlace = pick(e);
     }
@@ -517,6 +539,8 @@ export function createArena(host, openShip, showTrader) {
     canvas.classList.remove('over-craft');
   });
   canvas.addEventListener('lostpointercapture', (e) => {
+    if (drag?.id !== e.pointerId) return;
+    clearTimeout(drag.timer);
     if (e.pointerType === 'touch' || drag?.moved) setHover(undefined);
     drag = null;
     canvas.classList.remove('dragging');
@@ -542,7 +566,7 @@ export function createArena(host, openShip, showTrader) {
       schedule();
     },
     orbit(step) {
-      yaw = THREE.MathUtils.clamp(yaw + step, -0.28, 0.28);
+      yaw = (yaw + step) % TAU;
       render(performance.now());
     },
     update(rows, champion) {
@@ -569,13 +593,12 @@ export function createArena(host, openShip, showTrader) {
           hit.position.y = place.height * 0.66 + (i === 0 ? 1.75 : 1.22);
           group.add(hit);
           hitTargets.push(hit, base);
-          ship.scale.setScalar(i === 0 ? 1.18 : 1.01);
           group.add(ship, spill);
           spill.position.y = 0.28 + 0.64 * place.height + 0.015;
           ship.traverse((o) => {
             if (o.isMesh && !o.material.transparent) o.castShadow = true;
           });
-          entries.push({ ship, spill, place, i, gauge, updateEngines, throttle: 0, linked: !!row.url });
+          entries.push({ ship, spill, place, i, gauge, updateEngines, throttle: 0, boost: 0, linked: !!row.url });
         }
         renderer.shadowMap.needsUpdate = true;
       }

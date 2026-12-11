@@ -923,7 +923,7 @@ footer,
     flex-direction: column;
   }
   .stage {
-    height: 249px;
+    height: clamp(286px, 35svh, 330px);
   }
   .ship-tag { max-width: min(215px, calc(100% - 16px)); }
   .ship-readout { padding: 4px 9px 5px; }
@@ -1083,6 +1083,9 @@ footer,
   }
   .camera .touch-hint {
     display: inline;
+  }
+  .stage:has(canvas.dragging) .touch-hint {
+    visibility: hidden;
   }
   .stage canvas {
     -webkit-touch-callout: none;
