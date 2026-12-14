@@ -836,6 +836,38 @@ footer,
 }
 .panel h2 {
   font-size: 25px;
+  margin: 0 0 12px;
+}
+.join-steps,
+.entry-status {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.join-steps {
+  padding-left: 20px;
+}
+.join-steps li {
+  padding-left: 4px;
+  margin-bottom: 7px;
+}
+.join-steps li::marker,
+.panel code {
+  color: var(--orange);
+  font-weight: 600;
+}
+.panel .linkbtn {
+  display: block;
+  text-align: center;
+  padding: 12px;
+}
+.panel .hint + .hint {
+  margin-top: 8px;
+}
+.entry-status {
+  margin: 14px 0 10px;
+  background: var(--surface);
+  border-left: 3px solid var(--orange);
+  padding: 10px 13px;
 }
 .panel .hint,
 .cmd-h,

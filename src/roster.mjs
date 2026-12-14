@@ -39,7 +39,7 @@ export async function fetchBotRoster(endpoint = ROSTER_ENDPOINT) {
 // crowned a different champion on the board than the one already announced in Discord.
 //
 // The rule handles every phase on its own: mid-week the close is still in the future, so
-// everyone is in (a Wednesday late join still counts, history and all); after Friday's
+// everyone the bot admitted is in (the bot checks trades at registration); after Friday's
 // close, weekend joiners drop out of the finished week; once the new week rolls over on
 // Sunday they're in again. Seed entries from participants.json carry no joinedAt and are
 // always eligible.

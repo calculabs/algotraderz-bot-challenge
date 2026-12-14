@@ -21,7 +21,7 @@ SITE_URL = "https://calculabs.github.io/algotraderz-bot-challenge/"
 ADMIN_IDS = "512516249507463169, 813975359485116456"
 
 # Set to "true" to close first joins during the live week.
-# Existing entrants can add another account before it trades this week.
+# Otherwise all slots accept traded accounts until Monday close (2pm PT).
 LOCK_JOIN = "false"
 
 # Channel for the weekly champion announcement. Right-click the channel → Copy

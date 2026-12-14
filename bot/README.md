@@ -14,7 +14,7 @@ Traders manage themselves in the server:
 
 | Command | What it does |
 | --- | --- |
-| `/join <share link>` | Enter up to 3 accounts. During the week, add each extra account before it trades. |
+| `/join [link]` | Enter up to 3 accounts, one public TopstepX Stats link at a time. Omit the link for private instructions. |
 | `/link <share link> [replace]` | Swap an account; `replace` names which one if you have several |
 | `/mylink` | Show the accounts on file for you |
 | `/leave [link]` | Drop out, or drop just the account you link |
@@ -23,19 +23,20 @@ Traders manage themselves in the server:
 
 All replies are **ephemeral** (only the person running the command sees them), so the channel stays clean.
 
-## The week, in three states
+## Registration windows
 
 | When | State | What works |
 | --- | --- | --- |
 | Fri close → **Sun ~1pm PT** | 🧊 **Frozen** | Nothing changes. `/join`, `/link` and `/leave` all refuse. |
 | Sun ~1pm → **3pm PT** (the rollover) | 🧹 **Open** | Entries carried over, idle accounts dropped. Join, add, swap and drop accounts freely. |
-| Sun 3pm → Fri close | 🏁 **Live** | First joins open (unless `LOCK_JOIN`). Use `/join` to add another account with zero trades this week. Traded accounts are set. |
+| Sun 3pm → Mon 2pm PT | 🏁 **Live** | Enter accounts even if they already traded. All P&L since Sunday’s open counts. |
+| Mon 2pm PT → Fri close | 🏁 **Live** | Enter only accounts with zero trades this week, starting with the Monday maintenance break. |
 
-**Entries carry over.** An entry stays on the board week to week. At the Sunday 1pm PT rollover every account that didn't trade in the week just finished drops off, and the bot treats it as gone from that instant: `/roster` stops serving it and the commands don't see it. Which accounts traded is recorded after Friday's close from the first clean post-close `data/leaderboard.json` (`active:<weekStart>` in KV); a scrape with any unread account is skipped, and if none lands all weekend nothing is pruned. A cron then prunes the keys and posts a "new week — entries carried over" notice. The prune is housekeeping, not the gate.
+**Entries carry over.** An entry stays on the board week to week. At the Sunday 1pm PT rollover every account that didn't trade in the week just finished drops off, and the bot treats it as gone from that instant: `/roster` stops serving it and the commands don't see it. Which accounts traded is recorded after Friday's close from the first clean post-close `data/leaderboard.json` (`active:<weekStart>` in KV); a scrape with any unread account is skipped, and if none lands all weekend nothing is pruned. A cron then prunes the keys and posts the weekly joining instructions. The prune is housekeeping, not the gate.
 
-TopstepX scores each account from the Sunday open. If you're already on the board, use `/join` to add a second or third account during the week. The bot checks that the incoming account is public and that its trade list for this week is empty. The same check applies if you later swap another account into that midweek slot.
+The Monday cutoff (5 PM ET) applies to first entries, additional entries and every replacement, including carried-over slots. During the live week the bot verifies public sharing on incoming accounts. From Monday close it also requires an empty weekly trade list and checks daily and current session activity. If verification fails, try again later.
 
-An account already on the board can be swapped (`/link`) or dropped individually (`/leave` with its link) if it has zero trades this week. Dropping out entirely during the live week is always allowed. Rejoining restores every account you left with. First-time entrants can join midweek with their full weekly results by default. Set `LOCK_JOIN = "true"` in `wrangler.toml` to close first joins during the live week.
+Once a listed account trades, it cannot be swapped (`/link`) or dropped individually (`/leave` with its link). Dropping out entirely with `/leave` is allowed during the live week. Rejoining restores the same roster. The optional `LOCK_JOIN = "true"` override closes first joins during the live week. Leave it off for the standard rules.
 
 **The weekend is frozen.** Freezing pins the finished week: the champion announced on Friday still matches the standings on Sunday, because no join, swap or leave can move them in between.
 
@@ -83,6 +84,8 @@ Back in the Developer Portal → **General Information** → **Interactions Endp
 
 ### 5. Register the slash commands
 
+Run this again after deploying changes to `src/register.js`. Discord keeps its own copy of the command definitions. The optional `link` field for `/join` requires this update.
+
 ```bash
 DISCORD_APP_ID=<app id> \
 DISCORD_BOT_TOKEN=<bot token> \
@@ -126,7 +129,7 @@ Have the bot post the winner into a channel after Friday's close:
 
 A cron fires every 10 minutes and self-gates, so it posts the champion **exactly once** after Friday's CME close (idempotent via a per-week KV marker), pulling standings from the published `data/leaderboard.json`. Leave `ANNOUNCE_CHANNEL_ID` blank to keep it off.
 
-The same channel gets the Sunday "entries carried over" notice — the rollover happens whether or not a channel is configured, so a blank `ANNOUNCE_CHANNEL_ID` only costs the heads-up. `curl https://<worker>/health/discord` checks the stored bot token and channel access without posting.
+The same channel gets the Sunday joining instructions — the rollover happens whether or not a channel is configured, so a blank `ANNOUNCE_CHANNEL_ID` only costs the heads-up. `curl https://<worker>/health/discord` checks the stored bot token and channel access without posting.
 
 ### 9. The Sunday rollover
 

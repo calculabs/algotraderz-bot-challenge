@@ -74,21 +74,28 @@ Each competitor is just a **name** (their Discord username) and a public share *
 
 ### Players add themselves in Discord (no login, no maintainer)
 
-Competitors run **`/join <TopstepX share link>`** in the Discord server. A small
-Cloudflare Worker bot ([`bot/`](bot/)) keys each entry to their Discord id and stores it,
+On your TopstepX **Stats** page, enable **Share** and copy the public link. In Discord,
+select **`/join`**, paste the URL into the **link** field and send. Run `/join` without
+a link for private instructions.
+
+A Cloudflare Worker bot ([`bot/`](bot/)) keys each entry to their Discord id and stores it,
 so managing a link works from any device with nothing to install — `/link` to update,
 `/mylink` to check, `/leave` to drop out. Both the live board and the Node scrape merge
 that roster over the `participants.json` seed via `src/roster.mjs` (set `ROSTER_ENDPOINT`
-to the deployed Worker's `/roster` URL). The site's ⚙ **Manage** panel just shows the
-commands + current roster. See [`bot/README.md`](bot/README.md) for setup.
+to the deployed Worker's `/roster` URL). The **Join challenge** panel shows instructions,
+the current entry rules and the roster. See [`bot/README.md`](bot/README.md) for setup.
 
 **Entries carry over.** Once you're in, you stay in from week to week. At the Sunday
 rollover (1pm PT, 2h before the open) an account that didn't trade in the week just finished
 drops off; `/join` brings it back. One person can enter up to 3 accounts, each ranked on its
-own, and hold at most `challenge.podiumMaxPerPerson` podium spots (2 for now). During the live
-week, use `/join` to add another public account before it trades. An account already on the
-board can be swapped or dropped individually only while it has zero trades this week. A late first join is
-still scored on the whole week, since TopstepX reports P&L from the Sunday open.
+own, and hold at most `challenge.podiumMaxPerPerson` podium spots (2 for now).
+
+**Monday close is the deadline for accounts that already traded.** Before Monday at
+5 PM ET (2 PM PT), you can enter any of your three accounts even if it has traded.
+The entire week counts from Sunday’s open. From Monday close until Friday close, only
+accounts with zero trades this week can enter. This applies to first entries, extra
+accounts and replacements. You can swap or individually remove a listed account only
+while it has zero trades this week.
 
 Between Friday's close and the rollover the board is **frozen** — `/join`, `/link` and
 `/leave` all refuse, because the finished week has to keep matching the champion already

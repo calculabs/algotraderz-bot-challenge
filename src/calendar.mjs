@@ -16,6 +16,7 @@
 
 const TZ = "America/Los_Angeles";
 const DAY_MS = 24 * 60 * 60 * 1000;
+const SESSION_MS = 23 * 60 * 60 * 1000;
 const WEEKDAY = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
 // The board rolls over to the new week 2h BEFORE the 3pm open — i.e. Sunday 1pm PT — so
@@ -67,7 +68,8 @@ export function weekSchedule(now = new Date()) {
   if (now.getTime() < weekOpen - ROLLOVER_LEAD_MS) weekOpen -= 7 * DAY_MS;
 
   const totalDays = 5;
-  const closeMs = weekOpen + 4 * DAY_MS + 23 * 60 * 60 * 1000; // Fri 2pm
+  const mondayClose = weekOpen + SESSION_MS;
+  const closeMs = weekOpen + 4 * DAY_MS + SESSION_MS; // Fri 2pm
   const elapsed = now.getTime() - weekOpen;
 
   let currentDay;
@@ -80,7 +82,7 @@ export function weekSchedule(now = new Date()) {
     phase = "done";
   } else {
     currentDay = Math.min(totalDays, Math.floor(elapsed / DAY_MS) + 1);
-    phase = elapsed - (currentDay - 1) * DAY_MS >= 23 * 60 * 60 * 1000 ? "break" : "active";
+    phase = elapsed - (currentDay - 1) * DAY_MS >= SESSION_MS ? "break" : "active";
   }
 
   const days = [];
@@ -99,6 +101,9 @@ export function weekSchedule(now = new Date()) {
     // The bot uses it as the line between a live entry and last week's — anything written
     // before it belongs to a finished week — so it lives here, next to the rollover rule.
     rollover: new Date(weekOpen - ROLLOVER_LEAD_MS).toISOString(),
+    // The first maintenance break already belongs to the restricted entry window.
+    mondayClose: new Date(mondayClose).toISOString(),
+    requiresZeroTrades: now.getTime() >= mondayClose,
     weekEnd: new Date(weekOpen + 7 * DAY_MS).toISOString(),
     close: new Date(closeMs).toISOString(),
     currentDay,

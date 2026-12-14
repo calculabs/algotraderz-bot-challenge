@@ -18,13 +18,13 @@ if (!APP || !TOKEN) {
 }
 
 // Discord option types: 3 = STRING, 6 = USER.
-const linkOption = { name: "link", description: "Your public TopstepX share link", type: 3, required: true };
+const linkOption = { name: "link", description: "Paste your public TopstepX Stats share link, or leave blank for instructions", type: 3, required: false };
 
 const commands = [
-  { name: "join", description: `Join with up to ${MAX_ACCOUNTS_PER_PERSON} accounts. Midweek, add each extra account before it trades.`, options: [linkOption] },
+  { name: "join", description: `Enter up to ${MAX_ACCOUNTS_PER_PERSON} accounts. From Monday close, only accounts with zero trades this week can enter.`, options: [linkOption] },
   {
     name: "link",
-    description: "Swap one of your accounts (untraded ones any time; traded ones before the open)",
+    description: "Swap an untraded account. From Monday close, the new account must also have zero trades this week.",
     options: [
       { name: "link", description: "The new TopstepX share link", type: 3, required: true },
       { name: "replace", description: "The account it replaces, if you have more than one", type: 3, required: false }

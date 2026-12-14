@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import test from "node:test";
-import worker from "../src/index.js";
+import worker, { newWeekEmbed } from "../src/index.js";
 import { weekSchedule } from "../../src/calendar.mjs";
 
 const { publicKey, privateKey } = generateKeyPairSync("ed25519");
 const live = new Date("2026-12-10T16:00:00Z");
 const pre = new Date("2026-12-06T22:00:00Z");
 const closed = new Date("2026-12-11T23:00:00Z");
+const mondayClose = Date.parse("2026-12-07T22:00:00Z");
+const beforeClose = new Date(mondayClose - 1);
 const schedule = weekSchedule(live);
 
 function fixture(t, now = live) {
@@ -56,35 +58,39 @@ function fixture(t, now = live) {
     });
     const response = await worker.fetch(req, env);
     assert.equal(response.status, 200);
-    return (await response.json()).data.content;
+    const { data } = await response.json();
+    assert.equal(data.flags, 64);
+    return data.content;
   }
   const ids = () => env.ROSTER.get("user:trader")?.accounts.map(a => a.accountId) ?? [];
   return { command, env, ids, trades, privateAccounts, tradeRequests };
 }
 
 test("live /join checks the incoming account and preserves the traded account, even with first joins locked", async t => {
-  const { command, env, ids, tradeRequests } = fixture(t);
+  const { command, env, ids, tradeRequests } = fixture(t, beforeClose);
   env.LOCK_JOIN = "true";
   assert.match(await command("join", 1001), /Joining is closed/);
   env.LOCK_JOIN = "false";
   await command("join", 1001);
+  t.mock.timers.setTime(live.getTime());
   const swapReply = await command("link", 2002);
   assert.match(swapReply, /listed account \*\*1001\*\* has traded/);
-  assert.match(swapReply, /add \*\*2002\*\* with `\/join`/);
+  assert.match(swapReply, /add another account with `\/join`/);
   env.LOCK_JOIN = "true";
   assert.match(await command("join", 2002), /Trader #2/);
   assert.match(await command("join", 2002), /already on the board/);
   assert.match(await command("join", 3003), /Trader #3/);
   assert.match(await command("join", 4004), /already have 3/);
   assert.deepEqual(ids(), [1001, 2002, 3003]);
-  assert.deepEqual(tradeRequests, [2002, 3003].map(tradingAccountId => ({
+  assert.deepEqual(tradeRequests, [1001, 2002, 3003].map(tradingAccountId => ({
     tradingAccountId, startTradeDay: schedule.weekStart, endTradeDay: schedule.weekEnd
   })));
 });
 
 test("live addition requires a public share and a successful empty trade list", async t => {
-  const { command, ids, trades, privateAccounts } = fixture(t);
+  const { command, ids, trades, privateAccounts } = fixture(t, beforeClose);
   await command("join", 1001);
+  t.mock.timers.setTime(live.getTime());
   for (const rows of [[{ profitAndLoss: 0 }], new Error("offline"), null, { error: "unavailable" }]) {
     trades.set(2002, rows);
     assert.match(await command("join", 2002), Array.isArray(rows) ? /2002\*\* has already traded/ : /couldn't check TopstepX/);
@@ -96,10 +102,11 @@ test("live addition requires a public share and a successful empty trade list", 
   assert.deepEqual(ids(), [1001]);
 });
 
-test("rejoining restores the roster and swapping cannot bypass the new midweek slot rule", async t => {
-  const { command, ids, trades } = fixture(t);
+test("rejoining restores the roster and swapping cannot bypass Monday close", async t => {
+  const { command, ids, trades } = fixture(t, beforeClose);
   await command("join", 1001);
   await command("join", 2002);
+  t.mock.timers.setTime(live.getTime());
   await command("leave");
   assert.match(await command("join", 3003), /Leaving doesn't reset/);
   assert.deepEqual(ids(), []);
@@ -122,13 +129,92 @@ test("pre-open additions and the weekend freeze skip the live trade check", asyn
   assert.deepEqual(tradeRequests, []);
 });
 
-test("a midweek slot carries over as an ordinary slot the next week", async t => {
-  const { command, ids, trades, tradeRequests } = fixture(t);
-  await command("join", 1001);
+test("all three accounts can enter with trades until the last millisecond of Monday’s session", async t => {
+  const { command, ids, trades, tradeRequests } = fixture(t, beforeClose);
+  for (const id of [1001, 2002, 3003]) {
+    trades.set(id, [{ profitAndLoss: -30 }]);
+    assert.match(await command("join", id), /on the board/);
+  }
+  assert.deepEqual(ids(), [1001, 2002, 3003]);
+  assert.deepEqual(tradeRequests, []);
+  assert.match(await command("join", 4004), /already have 3/);
+  assert.match(await command("link", 4004, 2002), /has traded/);
+  assert.match(await command("leave", 3003), /already traded/);
+  assert.deepEqual(ids(), [1001, 2002, 3003]);
+});
+
+test("Monday break immediately restricts first joins, additional accounts and replacements", async t => {
+  const { command, ids, trades, privateAccounts } = fixture(t, new Date(mondayClose));
+  assert.equal(weekSchedule().phase, "break");
+  trades.set(2002, [{ profitAndLoss: 0 }]);
+  assert.match(await command("join", 1001), /already traded/); // daily activity alone
+  assert.match(await command("join", 2002), /already traded/); // trade rows alone
+  assert.match(await command("link", 2002), /already traded/);
+  trades.set(3003, null);
+  assert.match(await command("join", 3003), /couldn't check/);
+  trades.set(3003, []);
+  privateAccounts.add(3003);
+  assert.match(await command("join", 3003), /public sharing/);
+  assert.deepEqual(ids(), []);
+  privateAccounts.clear();
+  assert.match(await command("join", 3003), /on the board/);
+  assert.match(await command("join", 2002), /already traded/);
+  assert.match(await command("link", 2002), /already traded/);
+  assert.match(await command("join", 4004), /Trader #2/);
+  assert.match(await command("join", 2002), /already traded/);
+  assert.deepEqual(ids(), [3003, 4004]);
+});
+
+test("a Sunday entrant can swap in a traded account before Monday close, then it locks", async t => {
+  const { command, ids, trades } = fixture(t, new Date(schedule.weekStart));
+  await command("join", 2002);
+  trades.set(3003, [{ profitAndLoss: 5 }]);
+  assert.match(await command("link", 3003), /Swapped/);
+  assert.match(await command("link", 4004), /has traded/);
+  assert.match(await command("leave", 3003), /already traded/);
+  assert.deepEqual(ids(), [3003]);
+  await command("leave");
+  assert.deepEqual(ids(), []);
+});
+
+test("carried-over accounts are subject to the same replacement deadline", async t => {
+  const { command, ids, trades } = fixture(t, pre);
   await command("join", 2002);
   t.mock.timers.setTime(live.getTime() + 7 * 86_400_000);
   trades.set(3003, [{ profitAndLoss: 5 }]);
-  assert.match(await command("link", 3003, 2002), /Swapped/);
-  assert.deepEqual(ids(), [1001, 3003]);
-  assert.deepEqual(tradeRequests.map(r => r.tradingAccountId), [2002]);
+  assert.match(await command("link", 3003), /already traded/);
+  assert.deepEqual(ids(), [2002]);
+  assert.match(await command("link", 4004), /Swapped/);
+});
+
+test("the Monday deadline tracks Pacific daylight time and the next Sunday resets eligibility", () => {
+  for (const cutoff of ["2026-03-09T21:00:00.000Z", "2026-11-02T22:00:00.000Z"]) {
+    const ms = Date.parse(cutoff);
+    assert.equal(weekSchedule(new Date(ms - 1)).mondayClose, cutoff);
+    assert.equal(weekSchedule(new Date(ms - 1)).requiresZeroTrades, false);
+    assert.equal(weekSchedule(new Date(ms)).requiresZeroTrades, true);
+    assert.equal(weekSchedule(new Date(ms + 6 * 86400000)).requiresZeroTrades, false);
+  }
+});
+
+test("bare /join and the weekly notice explain the share link and the current deadline", async t => {
+  const { command, ids, env, tradeRequests } = fixture(t, pre);
+  const help = await command("join");
+  const notice = newWeekEmbed(env, weekSchedule()).description;
+  for (const text of [help, notice]) {
+    assert.match(text, /TopstepX/);
+    assert.match(text, /Share/);
+    assert.match(text, /`link` field/);
+    assert.match(text, /Monday/);
+    assert.ok(text.includes(`<t:${mondayClose / 1000}:F>`));
+    assert.match(text, /P&L since Sunday/);
+  }
+  assert.match(notice, /carried over/);
+  t.mock.timers.setTime(mondayClose);
+  assert.match(await command("join"), /zero trades this week/);
+  assert.match(newWeekEmbed(env, weekSchedule(), { late: true }).description, /session has closed/);
+  t.mock.timers.setTime(closed.getTime());
+  assert.match(await command("join"), /frozen/);
+  assert.deepEqual(ids(), []);
+  assert.deepEqual(tradeRequests, []);
 });

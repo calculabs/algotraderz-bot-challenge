@@ -32,7 +32,7 @@
 
   <script type="module">
     import { fetchShareStats, shareOf, shareAccountId, shareLabel } from "./src/share.mjs";
-    import { resolveWeek } from "./src/calendar.mjs";
+    import { resolveWeek, weekSchedule } from "./src/calendar.mjs";
     import { computeMetrics, buildRow, rankByScope, challengeInfo, podiumOf } from "./src/leaderboard.mjs";
     import { fetchBotRoster, mergeRoster, eligibleForWeek, DISCORD_INVITE, MAX_ACCOUNTS_PER_PERSON } from "./src/roster.mjs";
 
@@ -336,16 +336,16 @@
       const fmt = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric" });
       return `Week of ${fmt(days[0].date)} – ${fmt(days[days.length - 1].date)}`;
     }
-    // Counts down to the CLEAR, not the open — GRACE_MS earlier, the same instant this
+    // Counts down to the rollover, not the open — GRACE_MS earlier, the same instant this
     // celebration ends. That's the deadline anyone can act on: the board is frozen until
-    // then (no joins, no swaps, no leaves), and joining reopens the moment it wipes.
+    // then (no joins, no swaps, no leaves), and joining reopens at rollover.
     function nextOpenLabel(open) {
       const ms = open - GRACE_MS - Date.now();
-      if (ms <= 0) return "Board clearing…";
+      if (ms <= 0) return "Board rolling over…";
       const totalMin = Math.floor(ms / 60000);
       const d = Math.floor(totalMin / 1440), h = Math.floor((totalMin % 1440) / 60), m = totalMin % 60;
       const parts = d ? `${d}d ${h}h` : `${h}h ${m}m`;
-      return `Board clears in <b>${parts}</b> — joining reopens then`;
+      return `Board rolls over in <b>${parts}</b> — joining reopens then`;
     }
 
     // Render the champion view. Winner = top non-breached account by % return
@@ -529,28 +529,44 @@
     function renderPanel() {
       const ps = CONFIG.participants || [];
       const podiumCap = challengeInfo(CONFIG.challenge).podiumMaxPerPerson;
+      const sched = weekSchedule();
+      const localClose = new Date(sched.mondayClose).toLocaleString(undefined, {
+        weekday: "short", hour: "numeric", minute: "2-digit", timeZoneName: "short"
+      });
+      const entryStatus = sched.phase === "done"
+        ? "<b>Entries are closed.</b> Joining and changes reopen at Sunday’s rollover, two hours before the open."
+        : sched.requiresZeroTrades
+          ? "<b>You can still join.</b> Monday’s session has closed. Only accounts with zero trades this week can enter before Friday’s close."
+          : `<b>Already traded?</b> Enter before Monday’s close (${esc(localClose)}). After that, only accounts with zero trades this week can enter.`;
       const rosterHtml = ps.length ? ps.map((p) => {
         const share = shareOf(p);
         return `<div class="rrow">
           <span class="rn">${esc(p.name || p.discord || "—")}</span>
           <span class="rm">${share != null ? esc(shareLabel(share)) : "no link"}</span>
         </div>`;
-      }).join("") : `<div class="hint">No one's joined yet — be first with <code>/join</code>.</div>`;
+      }).join("") : `<div class="hint">No entries yet.</div>`;
 
       $("panel").innerHTML = `
         <button class="close" id="closeBtn" aria-label="Close">×</button>
-        <h2>Manage your link in Discord</h2>
-        <p class="hint">Your entry is tied to your Discord account — no login, and it works from any device. In the server, just run:</p>
-        <div class="cmds">
-          <div class="cmd"><code>/join <span class="arg">&lt;your TopstepX share link&gt;</span></code><span class="cmd-h">join, or add another account</span></div>
-          <div class="cmd"><code>/link <span class="arg">&lt;new link&gt;</span></code><span class="cmd-h">swap an account (add <code>replace</code> if you have several)</span></div>
-          <div class="cmd"><code>/mylink</code><span class="cmd-h">see what's on file</span></div>
-          <div class="cmd"><code>/leave</code><span class="cmd-h">drop out (add a link to drop just one account)</span></div>
-        </div>
+        <h2>Join the weekly challenge</h2>
+        <ol class="join-steps">
+          <li>Open your account’s <b>Stats</b> page in TopstepX.</li>
+          <li>Turn on <b>Share</b> and copy the public link.</li>
+          <li>Type <code>/join</code> in Discord and select the command. Paste the URL into the <code>link</code> field and send.</li>
+        </ol>
         <a class="btn primary linkbtn" href="${esc(DISCORD_INVITE)}" target="_blank" rel="noreferrer">Open Discord →</a>
-        <p class="hint" style="margin-top:14px;">Entries <b>carry over</b> from week to week — no need to <code>/join</code> again. At Sunday's rollover, ~2h before the open, an account that didn't trade that week drops off; <code>/join</code> to bring it back. From <b>Friday's close until that rollover</b> the board is frozen: the finished week stays exactly as it was announced.</p>
-        <p class="hint" style="margin-top:14px;">You can enter <b>up to ${MAX_ACCOUNTS_PER_PERSON} accounts</b>. Use <code>/join</code> once per account. During the week, add each extra account <b>before it trades</b>. You can swap or drop an individual account while it has zero trades this week. Each account is ranked on its own, and one person can hold at most ${podiumCap} podium spot${podiumCap === 1 ? "" : "s"}.</p>
-        <p class="hint" style="margin-top:14px;">Your account size, P&amp;L and % return are read live from your public share link — turn on <b>Share</b> on your TopstepX stats page so the bot can see it.</p>
+        <p class="entry-status">${entryStatus}</p>
+        <p class="hint">Use <code>/join</code> once per account, up to <b>${MAX_ACCOUNTS_PER_PERSON}</b> total. Leave the link blank for private help. All P&amp;L since Sunday’s open counts. Each account ranks separately. You can hold up to ${podiumCap} podium spot${podiumCap === 1 ? "" : "s"}.</p>
+        <div class="divider"></div>
+        <h2>Returning traders</h2>
+        <p class="hint">Accounts that traded last week carry over automatically. Inactive ones drop off at Sunday’s rollover. Use <code>/join</code> to bring one back.</p>
+        <div class="cmds">
+          <div class="cmd"><code>/mylink</code><span class="cmd-h">Check your entries</span></div>
+          <div class="cmd"><code>/link</code><span class="cmd-h">Swap an account. Use <code>replace</code> to choose which one.</span></div>
+          <div class="cmd"><code>/leave</code><span class="cmd-h">Include a link to drop one account. Omit it to leave with all accounts.</span></div>
+        </div>
+        <p class="hint">Only accounts with zero trades this week can be swapped or dropped individually. Replacements follow the same entry rules. Leaving and rejoining restores all your accounts.</p>
+        <p class="hint">The board freezes from Friday’s close until Sunday’s rollover. Your public share link shows account size, P&amp;L and return.</p>
 
         <div class="divider"></div>
         <h2 style="font-size:16px; margin-bottom:10px;">On the board now · ${ps.length}</h2>
