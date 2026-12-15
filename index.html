@@ -33,6 +33,7 @@
   <script type="module">
     import { fetchShareStats, shareOf, shareAccountId, shareLabel } from "./src/share.mjs";
     import { resolveWeek, weekSchedule } from "./src/calendar.mjs";
+    import { awaitingTrade, createLaunchBay, remainingFleet } from "./src/launch-bay.mjs";
     import { computeMetrics, buildRow, rankByScope, challengeInfo, podiumOf } from "./src/leaderboard.mjs";
     import { fetchBotRoster, mergeRoster, eligibleForWeek, DISCORD_INVITE, MAX_ACCOUNTS_PER_PERSON } from "./src/roster.mjs";
 
@@ -215,7 +216,49 @@
         number.textContent = money(value, {sign:true});
       }
     }
+    let bay;
+    function releaseBay() {
+      bay?.dispose();
+      bay = null;
+    }
+
+    function mountBay(slot, rows, compact) {
+      if (bay && bay.compact !== compact) releaseBay();
+      if (!bay) bay = createLaunchBay(slot, { ...DATA, rows }, refresh, compact);
+      else {
+        slot.replaceWith(bay.element);
+        bay.setRoster(rows);
+        bay.update(DATA.schedule.phase);
+      }
+    }
+
+    function mountCompetition(podium, waiting, multiple) {
+      if (bay && bay.week !== DATA.week.start) releaseBay();
+      if (waiting) {
+        if (flight.open) flight.close();
+        mountBay($("arenaSlot"), DATA.rows, false);
+        return;
+      }
+      // Only animate a transition seen on this page. A first visit to a week
+      // already in progress goes straight to the actual ranking.
+      const live = DATA.schedule.phase !== "done";
+      if (bay && !bay.compact && podium[0] && live) {
+        const slot = $("arenaSlot");
+        slot.replaceWith(bay.element);
+        if (bay.launch(podium[0], multiple, () => { releaseBay(); draw(); })) return;
+        bay.element.replaceWith(slot);
+      }
+      mountArena(podium);
+      const others = live && podium.length ? remainingFleet(DATA.rows, podium) : [];
+      if (others.length) {
+        const slot = document.createElement("div");
+        arena.after(slot);
+        mountBay(slot, others, true);
+      } else releaseBay();
+    }
+
     function mountArena(rows, champion = false, session = SCOPE) {
+      if (champion) releaseBay();
       arenaRows = rows;
       championArena = champion;
       arenaSession = session;
@@ -392,7 +435,8 @@
       // trophy and a LEADING pill on an account that hasn't placed a trade.
       const contenders = rows.filter((r) => r.traded && !r.drawdown?.breached);
       const podium = podiumOf(contenders, ch.podiumMaxPerPerson ?? 1);
-      const showInvite = !contenders.length;
+      const waiting = awaitingTrade(DATA, SCOPE);
+      const showInvite = !waiting && !contenders.length;
       const preOpen = DATA.schedule?.phase === "pre";
       // Pre-open is checked first: everyone is at zero in that window, so a board without
       // results is the new week starting, not a dead challenge nobody has ever entered.
@@ -438,7 +482,7 @@
           ${rows.map(r=>standingsEntry(r,podium,expanded)).join("")}</section>` : ""}
         ${rules ? `<section class="rules" aria-label="Challenge rules">${rules}</section>` : ""}
         <footer>Last updated · ${esc(updated)}</footer>`;
-      mountArena(podium);
+      mountCompetition(podium, waiting, contenders.length > 1);
       if (focused?.matches(".nameplate[data-share]")) {
         Array.from(plates.children).find(plate => plate.dataset.share === focused.dataset.share)?.focus({preventScroll:true});
       }

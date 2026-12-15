@@ -1163,3 +1163,287 @@ button.chase-window:hover .nameplate,
 .arena.rendered:has(.chase:not([hidden])) ~ .celebrate .runnersup {
   display: none;
 }
+
+/* Opening fleet. Keep the countdown and standings usable without WebGL. */
+.bay-bottom,
+.bay-bottom > div,
+.bay-head > div {
+  display: flex;
+  align-items: center;
+}
+.bay-head > div,
+.bay-bottom,
+.bay-bottom button {
+  font: 600 10px/1.2 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.bay:not(.rendered) .stage {
+  height: 190px;
+}
+.bay:not(.rendered) .bay-head {
+  top: 36%;
+}
+.bay:not(.rendered) :is(.bay-bottom, .idents) {
+  display: none;
+}
+.bay .stage {
+  height: clamp(445px, 46vw, 568px);
+  overflow: hidden;
+}
+.bay .stage::after {
+  background: linear-gradient(#01030d88, transparent 27%, transparent 87%, #03091485);
+  box-shadow: inset 0 0 60px #01040f66;
+}
+.bay-head {
+  position: absolute;
+  top: 4%;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  text-align: center;
+  pointer-events: none;
+  text-shadow:
+    0 2px 10px #000,
+    0 0 28px #061327;
+}
+.bay-head h2 {
+  font: italic 800 clamp(29px, 3.7vw, 49px)/0.98 var(--display);
+  text-transform: uppercase;
+  letter-spacing: -0.015em;
+  color: #fbfbff;
+}
+.bay-head > div {
+  justify-content: center;
+  color: #d1dff3;
+  margin-top: 8px;
+  gap: 9px;
+  letter-spacing: 0.13em;
+}
+.bay-head b {
+  font-size: 13px;
+}
+.bay-head i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #83efc9;
+  box-shadow: 0 0 10px #45ffa6;
+}
+.bay-head .session {
+  color: #94f0c9;
+}
+.bay.pre .bay-head .session {
+  color: #ffb887;
+}
+.bay.pre .bay-head i {
+  background: #ff9955;
+  box-shadow: 0 0 10px #ff9754;
+}
+.bay-bottom {
+  padding: 12px 17px;
+  justify-content: space-between;
+  border-top: 1px solid #2a3644;
+  color: #94a6ba;
+  min-height: 50px;
+  background: #0d121a;
+}
+.bay-bottom > div {
+  gap: 10px;
+}
+.bay-bottom strong {
+  font: 600 13px system-ui;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #e4f5ff;
+}
+.bay-bottom .hint {
+  letter-spacing: 0;
+  font: 12px system-ui;
+  text-transform: none;
+}
+.bay-bottom button {
+  border: none;
+  color: var(--orange);
+  background: none;
+  letter-spacing: 0.04em;
+  padding: 5px 0;
+}
+.radar {
+  width: 16px;
+  height: 16px;
+  border: 1px solid #67d8ed;
+  border-radius: 50%;
+  background: conic-gradient(#79daff, transparent 2%, transparent 67%, #79daff90);
+  animation: radar-turn 3s linear infinite;
+}
+@keyframes radar-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.idents {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.ident {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  text-decoration: none;
+  pointer-events: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  will-change: transform;
+  touch-action: pan-y;
+}
+.ident span {
+  font: 600 12px/1.2 system-ui;
+  white-space: nowrap;
+  color: #dceafd;
+  max-width: 170%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #071121d6;
+  box-shadow: 0 2px 7px #0006;
+  border: 1px solid #6ba7d532;
+  border-radius: 5px;
+  padding: 4px 9px;
+  text-shadow: 0 1px 3px #000;
+  transition:
+    color 0.2s,
+    border-color 0.2s;
+}
+.ident.hot span {
+  color: #e0ffff;
+  border-color: #73ebff;
+  background: #11334ded;
+  box-shadow: 0 0 14px #37adff66;
+}
+.bay .flare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(#eeffff, #87bfff66);
+  opacity: 0;
+  z-index: 3;
+}
+.bay.firing .idents,
+.bay.firing .camera {
+  opacity: 0;
+  transition: opacity 0.28s;
+  pointer-events: none;
+}
+.bay.firing .ident {
+  pointer-events: none;
+}
+.bay.firing .bay-bottom .hint {
+  visibility: hidden;
+}
+@media (max-width: 820px) {
+  .bay-bottom .hint,
+  .bay .camera span {
+    display: none;
+  }
+  .bay .stage {
+    height: 450px;
+  }
+  .ident span {
+    font-size: 10px;
+    padding: 3px 5px;
+  }
+  .bay-head {
+    top: 7%;
+  }
+  .bay-head > div {
+    font-size: 9px;
+    letter-spacing: 0.05em;
+  }
+}
+@media (max-width: 540px) {
+  .bay .stage {
+    height: clamp(382px, 111vw, 460px);
+  }
+  .ident span {
+    max-width: 100%;
+    font-size: clamp(8px, 2.32vw, 11px);
+    padding: 3px 1px;
+    letter-spacing: -0.04em;
+  }
+  .bay-head {
+    top: 9%;
+  }
+  .bay-head h2 {
+    font-size: clamp(25px, 8vw, 38px);
+  }
+  .bay-head > div {
+    font-size: 8px;
+    gap: 6px;
+    margin-top: 7px;
+  }
+  .bay-bottom {
+    padding: 9px;
+    min-height: 46px;
+  }
+  .bay-bottom button {
+    font-size: 9px;
+  }
+  .bay-bottom .tracking {
+    display: none;
+  }
+  .bay-bottom strong {
+    max-width: 150px;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bay-bottom > div {
+    gap: 6px;
+    min-width: 0;
+  }
+}
+@media (max-width: 359px) {
+  .ident span {
+    font-size: 7.6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .radar {
+    animation: none;
+  }
+}
+
+/* After the first result the fleet sits below the podium. */
+.bay.compact {
+  margin-top: 14px;
+}
+.bay.compact .bay-head,
+.bay.compact:not(.rendered) {
+  display: none;
+}
+.fleet-count {
+  color: #a2b6cd;
+  font-size: 10px;
+  letter-spacing: .08em;
+  font-weight: 500;
+}
+.bay.compact .stage {
+  height: clamp(310px, 30vw, 375px);
+}
+.bay.compact .bay-bottom {
+  min-height: 40px;
+  padding-block: 8px;
+}
+@media (max-width: 820px) {
+  .bay.compact .stage { height: clamp(355px, 95vw, 420px); }
+  .bay.compact .arena-title { gap: 5px; letter-spacing: .06em; }
+  .fleet-count { font-size: 9px; }
+}

@@ -404,6 +404,9 @@ function disposeGroup(group) {
   group.removeFromParent();
 }
 
+// Shared studio lighting, geometry and disposal for the opening fleet.
+export { hangarLight, nightSky, landscape, platform, places, seededRandom, disposeGroup };
+
 export function createArena(host, openShip, showTrader) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65));
