@@ -38,6 +38,10 @@ jobs:
           mkdir -p _site/data
           cp index.html share.html participants.json _site/
           cp -r src _site/src
+          # Pages caches each file separately. Give the stylesheet and every
+          # local module (including lazy imports) the same release version.
+          sed -E -i "s#(\./(src/)?[a-zA-Z0-9_-]+\.(mjs|css))#\1?v=$GITHUB_SHA#g" \
+            _site/index.html _site/share.html _site/src/*.mjs
           cp data/leaderboard.json data/leaderboard.csv _site/data/
       - uses: actions/upload-pages-artifact@v5
         with:
