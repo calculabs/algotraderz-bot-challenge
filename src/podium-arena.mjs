@@ -453,7 +453,7 @@ export function createArena(host, openShip, showTrader) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
-  const tag = host.querySelector('.ship-tag');
+  const tags = host.querySelectorAll('.ship-tag');
   const canopy = new THREE.Vector3();
   let hitTargets = [];
   let entries = [],
@@ -467,15 +467,13 @@ export function createArena(host, openShip, showTrader) {
   let lastFrame = 0,
     poseTime = 0,
     hovered,
-    plateFocus,
-    readoutEntry;
+    plateFocus;
   function activePlace() {
     return hovered ?? plateFocus;
   }
   function updateReadout() {
-    const engaged = activePlace();
-    readoutEntry = entries.find(({ i }) => i === (engaged ?? 0));
-    showTrader(readoutEntry?.i, engaged !== undefined);
+    const index = activePlace();
+    showTrader(index, index !== undefined);
   }
   function setHover(index) {
     if (index === hovered) return;
@@ -566,24 +564,37 @@ export function createArena(host, openShip, showTrader) {
     }
     renderer.render(scene, camera);
     renderChase(seconds, dt);
-    // Project the moving canopy after Three has updated its world matrix. The
-    // card stays upright in CSS pixels, including on high-DPI touchscreens.
-    if (readoutEntry) {
-      canopy.set(0, 0.63, -0.12).applyMatrix4(readoutEntry.ship.matrixWorld).project(camera);
-      pinTag(tag, canopy, w, h);
+    // Project the canopies in rank order so the leader keeps its card when
+    // two ships line up during an orbit.
+    const occupied = [];
+    for (const entry of entries) {
+      const card = tags[entry.i];
+      canopy.set(0, 0.63, -0.12).applyMatrix4(entry.ship.matrixWorld).project(camera);
+      const rect = pinTag(card, canopy, w, h, entry.i !== 0);
+      const blocked = occupied.some(r =>
+        r.right + 4 > rect.left && r.left < rect.right + 4 &&
+        r.bottom + 4 > rect.top && r.top < rect.bottom + 4
+      );
+      card.style.visibility = blocked ? 'hidden' : 'visible';
+      if (!blocked) occupied.push(rect);
     }
   }
   // Hang a card over a projected canopy. It stays upright in CSS pixels, including on
   // high-DPI touchscreens, and clamps inside its view.
-  function pinTag(card, point, w, h) {
+  function pinTag(card, point, w, h, side = false) {
     const x = (point.x + 1) * w / 2;
     const y = (1 - point.y) * h / 2;
     const width = card.offsetWidth, height = card.offsetHeight;
-    const left = THREE.MathUtils.clamp(x - width / 2, 8, w - width - 8);
-    const top = Math.max(8, y - height - (w < 520 ? 16 : 30));
+    const margin = !solo && w < 520 ? 3 : 8;
+    const left = THREE.MathUtils.clamp(x - width / 2, margin, w - width - margin);
+    // Stagger the gold card above the blue ones on phones.
+    const gap = solo ? (w < 520 ? 16 : 30)
+      : side ? (w < 520 ? 14 : 25) : (w < 460 ? 60 : 30);
+    const top = Math.max(8, y - height - gap);
     card.style.transform = `translate3d(${left.toFixed(1)}px,${top.toFixed(1)}px,0)`;
     card.style.setProperty('--pin-x', `${(x - left).toFixed(1)}px`);
     card.style.setProperty('--stem', `${Math.max(0, y - top - height).toFixed(1)}px`);
+    return { left, top, right: left + width, bottom: top + height };
   }
   function tick(time) {
     frame = 0;

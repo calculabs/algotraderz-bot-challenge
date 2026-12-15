@@ -158,6 +158,13 @@
     let engine, loadingArena, arenaRows = [], championArena = false;
     let arenaSession = "overall";
     const tag = arena.querySelector(".ship-tag");
+    const tags = [tag];
+    while (tags.length < 3) {
+      const side = tag.cloneNode(true);
+      side.classList.add("challenger");
+      tag.parentNode.append(side);
+      tags.push(side);
+    }
     const plates = arena.querySelector(".nameplates");
     const chase = arena.querySelector(".chase");
     const chaseCanvases = () => Array.from(chase.querySelectorAll("canvas"));
@@ -203,10 +210,13 @@
       for (const plate of arena.querySelector(".nameplates").children) {
         plate.classList.toggle("is-active", engaged && Number(plate.dataset.place) === index);
       }
-      const row = arenaRows[index];
+    }
+    function fillTag(tag, index) {
+      // The winner's circle has separate chase windows for the runners-up.
+      const row = championArena && index > 0 ? null : arenaRows[index];
       tag.hidden = !row;
       if (!row) return;
-      tag.style.setProperty("--tag-color", `var(--${MEDAL[index + 1]})`);
+      if (index === 0) tag.style.setProperty("--tag-color", "var(--gold)");
       tag.querySelector(".ship-handle").textContent = row.name;
       const day = sessionStats(row, arenaSession, championArena);
       tag.querySelector(".ship-day-label").textContent = day.period + " P&L";
@@ -270,6 +280,7 @@
       arenaRows = rows;
       championArena = champion;
       arenaSession = session;
+      tags.forEach(fillTag);
       $("arenaSlot").replaceWith(arena);
       arena.classList.toggle("solo", champion);
       arena.querySelector(".arena-title").textContent = champion ? "Winner’s circle" : "Podium";

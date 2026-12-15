@@ -1461,3 +1461,45 @@ button.chase-window:hover .nameplate,
   .bay.compact .arena-title { gap: 5px; letter-spacing: .06em; }
   .fleet-count { font-size: 9px; }
 }
+.ship-tag.challenger {
+  --tag-color: #5aafff;
+  width: min(144px, 30%);
+}
+.challenger .ship-readout {
+  background: linear-gradient(110deg, #10294aee, #08182af7 84%);
+  border-color: #4489ce91;
+  border-bottom-color: var(--tag-color);
+  padding: 4px 8px 6px;
+}
+.challenger .ship-handle {
+  font-size: 16px;
+  color: #b4ddff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.challenger .ship-figures {
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+}
+.challenger .ship-figures small {
+  color: #94b7d9;
+  font-size: 8px;
+  letter-spacing: .04em;
+}
+.challenger .ship-figures b { font-size: 15px; }
+.challenger .ship-figures .zero { color: #9eb4c9; }
+@media (max-width: 560px) {
+  .challenger .ship-readout { padding: 3px 4px 4px; }
+  .challenger .ship-handle { font-size: clamp(10px, 3.1vw, 16px); }
+  .challenger .ship-figures { gap: 5px; margin-top: 3px; }
+  .challenger .ship-figures small { font-size: clamp(6px, 1.55vw, 7px); letter-spacing: 0; white-space: nowrap; }
+  .challenger .ship-figures b { font-size: clamp(11px, 3vw, 14px); }
+}
+@media (max-width: 480px) {
+  .ship-tag.challenger { width: 31%; }
+}
+@media (min-width: 481px) and (max-width: 560px) {
+  .ship-tag.challenger { width: 29%; }
+}
