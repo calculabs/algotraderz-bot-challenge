@@ -184,6 +184,7 @@ footer {
   flex-wrap: wrap;
   margin-bottom: 14px;
 }
+.toolbar[inert] { opacity: .55; }
 .scopebar,
 .daytabs,
 .metricbar {
@@ -274,6 +275,35 @@ footer {
 .stage canvas.dragging {
   cursor: grabbing;
 }
+/* Keep the responsive scene geometry while the modules and shaders load. */
+.scene-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+  color: #a8bfd6;
+  font: 600 10px/1.5 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .16em;
+  background: radial-gradient(ellipse at 50% 45%, #1c3c604d, transparent 64%);
+}
+.scene-loading::before {
+  content: '';
+  width: 64px;
+  aspect-ratio: 1;
+  border: 1px solid #7dcff56b;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #bceaff 2px, transparent 3px 30%, #94cee83d 31% 32%, transparent 33%),
+    conic-gradient(#9ce5ff, transparent 1% 70%, #5ac7ff55);
+  box-shadow: 0 0 0 6px #5ac7ff0a, 0 0 0 7px #97d7ff21, 0 0 36px #4ea9ff26;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene-loading::before { animation: radar-turn 2s linear infinite; }
+}
+.arena:is(.rendered, .unavailable) .scene-loading { display: none; }
 .ship-tag {
   position: absolute;
   z-index: 1;
@@ -379,13 +409,14 @@ footer {
   transform: skew(-19deg);
 }
 .camera {
-  display: none;
+  display: flex;
+  visibility: hidden;
   gap: 3px;
   align-items: center;
   pointer-events: auto;
 }
 .rendered .camera {
-  display: flex;
+  visibility: visible;
 }
 .camera span {
   font: 10px var(--mono);
@@ -582,7 +613,7 @@ html:has(.flight-panel[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .flight-panel[open] { animation: none; }
 }
-.arena:not(.rendered) .stage {
+.arena.unavailable .stage {
   height: 50px;
   background: #25262e;
 }
@@ -1105,7 +1136,7 @@ footer,
   border-top: 1px solid #252c34;
 }
 .chase[hidden],
-.arena:not(.rendered) .chase {
+.arena.unavailable .chase {
   display: none;
 }
 .chase-window {
@@ -1134,6 +1165,7 @@ button.chase-window {
   display: block;
   overflow: hidden;
 }
+.chase-view .scene-loading::before { width: 38px; }
 .chase-window canvas {
   display: block;
   width: 100%;
@@ -1160,7 +1192,7 @@ button.chase-window:hover .nameplate,
   outline-offset: -2px;
 }
 /* The windows already name the runners-up, so drop the text line beneath. */
-.arena.rendered:has(.chase:not([hidden])) ~ .celebrate .runnersup {
+.arena:not(.unavailable):has(.chase:not([hidden])) ~ .celebrate .runnersup {
   display: none;
 }
 
@@ -1178,13 +1210,16 @@ button.chase-window:hover .nameplate,
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
-.bay:not(.rendered) .stage {
+.bay.unavailable .stage {
   height: 190px;
 }
-.bay:not(.rendered) .bay-head {
+.bay.unavailable .bay-head {
   top: 36%;
 }
 .bay:not(.rendered) :is(.bay-bottom, .idents) {
+  visibility: hidden;
+}
+.bay.unavailable .bay-bottom {
   display: none;
 }
 .bay .stage {
@@ -1440,7 +1475,7 @@ button.chase-window:hover .nameplate,
   margin-top: 14px;
 }
 .bay.compact .bay-head,
-.bay.compact:not(.rendered) {
+.bay.compact.unavailable {
   display: none;
 }
 .fleet-count {

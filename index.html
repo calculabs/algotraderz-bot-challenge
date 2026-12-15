@@ -7,6 +7,8 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23141519'/%3E%3Cpath d='M4 25l4-9h4l-4 9zm7 0l7-16h4l-7 16zm7 0l9-21h4l-9 21z' fill='%23ff985c'/%3E%3C/svg%3E" />
   <meta name="theme-color" content="#101115" />
   <link rel="stylesheet" href="./src/challenge.css" />
+  <link rel="preload" href="./src/fonts/barlow-condensed-extrabold-italic.ttf" as="font" type="font/ttf" crossorigin />
+  <link rel="modulepreload" href="./src/podium-arena.mjs" fetchpriority="low" />
 </head>
 <body>
   <div class="topbar"><nav class="nav" aria-label="Main">
@@ -85,9 +87,9 @@
     const dayState = (n) => daysOf().find((d) => d.day === n)?.state;
 
     function masthead(schedule, status) {
-      const ch = DATA.challenge || {};
+      const ch = DATA?.challenge || {};
       $("brandName").textContent = ch.org || "Algo Traderz";
-      return `<header class="mast"><h1>${esc(ch.title || "Bot Challenge")}</h1>
+      return `<header class="mast"><h1>${esc(ch.title || "Weekly Bot Challenge")}</h1>
         <div class="week-info"><span><i class="signal${schedule.phase === "active" ? " live" : ""}"></i>${esc(status)}</span>
         <span>${esc(weekRangeLabel(schedule))}</span></div></header>`;
     }
@@ -146,7 +148,8 @@
     arena.className = "arena";
     arena.innerHTML = `<div class="stage"><div class="arena-tools"><h2 class="arena-title"></h2>
       <div class="camera"><span class="mouse-hint">Hover to ignite · Drag to orbit</span><span class="touch-hint">Hold to ignite</span><button aria-label="Orbit left">‹</button><button aria-label="Orbit right">›</button></div>
-      </div><div class="ship-tag" hidden aria-hidden="true">
+      </div><span class="scene-loading" role="status">Loading ships</span>
+      <div class="ship-tag" hidden aria-hidden="true">
         <div class="ship-readout">
           <strong class="ship-handle"></strong>
           <div class="ship-figures">
@@ -336,6 +339,7 @@
           // Runner cards stay up, like the champion's; the engine pins each above its canopy.
           return `<${tag} class="chase-window ${MEDAL[i+1]}" data-place="${i}"${action}>
             <span class="chase-view"><canvas aria-hidden="true"></canvas>
+            <span class="scene-loading" aria-hidden="true"></span>
             <span class="ship-tag" aria-hidden="true" style="--tag-color:var(--${MEDAL[i+1]})"><span class="ship-readout">
               <strong class="ship-handle">${esc(row.name)}</strong>
               <span class="ship-figures">${figure("Weekly P&L", row.week_pnl)}${figure(day.period + " P&L", day.pnl)}</span>
@@ -348,6 +352,8 @@
       if (engine) { engine.update(rows, champion, chaseCanvases()); return; }
       loadingArena ??= import("./src/podium-arena.mjs").then(({createArena}) => {
         engine = createArena(arena.querySelector(".stage"), i => openFlight(arenaRows[i], "summary"), showTrader);
+        arena.classList.add("rendered");
+        engine.update(arenaRows, championArena, chaseCanvases());
         // Pointer and keyboard users can also engage a ship from its nameplate.
         const selectedPlate = () => {
           const plate = plates.querySelector(".nameplate:not(.vacant):hover") || plates.querySelector(".nameplate:focus-visible");
@@ -356,10 +362,13 @@
         for (const event of ["pointerover", "pointerout", "focusin", "focusout"]) {
           plates.addEventListener(event, () => queueMicrotask(selectedPlate));
         }
-        arena.classList.add("rendered");
-        engine.update(arenaRows, championArena, chaseCanvases());
         arena.querySelectorAll(".camera button").forEach((b,i) => {b.onclick=()=>engine.orbit((i ? 1 : -1) * Math.PI / 12);});
-      }).catch(error => { console.warn("3D podium unavailable", error); });
+      }).catch(error => {
+        console.warn("3D podium unavailable", error);
+        arena.classList.remove("rendered");
+        arena.classList.add("unavailable");
+        engine = null;
+      });
     }
 
     function standingsEntry(row, podium, expanded) {
@@ -378,8 +387,8 @@
         <dl class="details-stats">${accountStats(row, sessionStats(row, SCOPE), {includeToday: SCOPE !== "overall"})}</dl>${row.url ? `<a class="stats-link" href="${esc(row.url)}" target="_blank" rel="noreferrer">Account stats ↗</a>` : ""}</details>`;
     }
 
-    function tabsHtml() {
-      const dayTabs = daysOf().map((d) => {
+    function tabsHtml(days) {
+      const dayTabs = days.map((d) => {
         const active = SCOPE === d.day ? " active" : "";
         const dot = d.state === "live" ? `<span class="dot"></span>` : "";
         return `<button class="daytab ${d.state}${active}" aria-label="Day ${d.day}" aria-pressed="${SCOPE === d.day}" data-scope="${d.day}"${d.state === "future" ? " disabled" : ""}><span class="day-long">Day </span>${d.day}${dot}</button>`;
@@ -462,6 +471,14 @@
       return true;
     }
 
+    function boardHeader(schedule, loading = false) {
+      const status = SCOPE === "overall"
+        ? schedule.phase === "pre" ? "Awaiting open" : schedule.phase === "done" ? "Week complete" : `Day ${schedule.currentDay} of ${schedule.totalDays ?? 5}`
+        : `Day ${SCOPE} · ${dayState(SCOPE) === "live" ? "Live" : "Final"}`;
+      return `${masthead(schedule, status)}
+        <div class="toolbar"${loading ? " inert" : ""}>${tabsHtml(schedule.days || [])}</div>`;
+    }
+
     function draw() {
       if (!DATA) return;
       if (SCOPE !== "overall" && (!dayState(SCOPE) || dayState(SCOPE) === "future")) SCOPE = "overall";
@@ -504,15 +521,10 @@
       // the board is showing because there's no champion (empty roster / all breached).
       const backBar = (celeb && SHOW_BOARD) ? `<div class="winner-return"><button class="see-standings" id="backWinner">🏆 Back to winner</button></div>` : "";
 
-      const schedule = DATA.schedule || {};
-      const status = SCOPE === "overall"
-        ? preOpen ? "Awaiting open" : schedule.phase === "done" ? "Week complete" : `Day ${schedule.currentDay} of ${schedule.totalDays ?? 5}`
-        : `Day ${SCOPE} · ${dayState(SCOPE) === "live" ? "Live" : "Final"}`;
       const expanded = new Set(Array.from(document.querySelectorAll("details.entry[open]"), e=>e.dataset.entry));
       const focused = document.activeElement;
       $("app").innerHTML = `
-        ${masthead(schedule,status)}
-        <div class="toolbar">${tabsHtml()}</div>
+        ${boardHeader(DATA.schedule)}
         ${backBar}<div id="arenaSlot"></div>
         <div class="board-title"><h2>Standings</h2><span class="meta">${rows.length} account${rows.length===1?"":"s"}</span></div>
         ${showInvite ? inviteCard : ""}
@@ -683,6 +695,13 @@
     /* ---------- init ---------- */
     let refreshTimer = null;
     async function init() {
+      // The clock and controls can paint while the roster and feeds are in flight.
+      const schedule = weekSchedule();
+      $("app").innerHTML = `
+        ${celebrationState() ? masthead(schedule, "Week complete") : boardHeader(schedule, true)}
+        <div class="arena${schedule.phase === "pre" ? " bay" : ""}">
+          <div class="stage"><span class="scene-loading" role="status">Loading standings</span></div>
+        </div>`;
       await refresh(); // loads roster (participants.json + Discord bot) and builds the board
       // Keep the current (unfinished) day's P&L — and any new self-added players — in motion.
       if (refreshTimer) clearInterval(refreshTimer);

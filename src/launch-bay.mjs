@@ -66,6 +66,7 @@ export function createLaunchBay(slot, data, onOpen, compact = false) {
       <div class="camera"><span>Drag to orbit</span><button aria-label="Orbit left">‹</button><button aria-label="Orbit right">›</button></div>
     </div>
     <div class="bay-head"><h2></h2><div><i></i><span class="session"></span><b>·</b><span class="registered"></span></div></div>
+    <span class="scene-loading" role="status">Loading fleet</span>
     <div class="idents"></div><div class="flare"></div>
   </div>
   <div class="bay-bottom">
@@ -140,6 +141,7 @@ export function createLaunchBay(slot, data, onOpen, compact = false) {
       scene?.dispose();
       scene = null;
       element.classList.remove('rendered');
+      element.classList.add('unavailable');
     });
 
   return {
