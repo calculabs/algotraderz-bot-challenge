@@ -20,10 +20,24 @@ export function countdown(ms) {
 // Limit simultaneous detailed 3D models. Distribute accounts evenly so the
 // last group is never a single leftover ship.
 export function fleetGroups(rows) {
+  // Group before paging. Losses and flat results still count as trades.
+  const ordered = [...rows.filter((r) => r.figures), ...rows.filter((r) => !r.figures)];
   const count = Math.ceil(rows.length / 9);
   return Array.from({ length: count }, (_, i) =>
-    rows.slice(Math.round((i * rows.length) / count), Math.round(((i + 1) * rows.length) / count)),
+    ordered.slice(Math.round((i * rows.length) / count), Math.round(((i + 1) * rows.length) / count)),
   );
+}
+
+// Start the untraded ships on their own row, even when the last row of
+// results has space. Keep each row centered in the hangar.
+export function fleetRows(total, scored, wide) {
+  const sizes = [];
+  for (const count of [scored, total - scored]) {
+    if (!count) continue;
+    const columns = wide ? (count <= 4 ? count : Math.ceil(count / 2)) : 3;
+    for (let left = count; left > 0; left -= columns) sizes.push(Math.min(left, columns));
+  }
+  return sizes;
 }
 
 // Filter by account, not owner. One trader can have both a podium ship and
@@ -36,7 +50,7 @@ export function remainingFleet(rows, podium) {
 export function createLaunchBay(slot, data, onOpen, compact = false) {
   const week = data.week.start;
   const opensAt = Date.parse(week);
-  const rosterKey = (rows) => JSON.stringify(rows.map((r) => [r.name, r.url]));
+  const rosterKey = (rows) => JSON.stringify(rows.map((r) => [r.name, r.url, !!r.figures]));
   let key, groups;
   let page = 0,
     scene,
@@ -64,9 +78,13 @@ export function createLaunchBay(slot, data, onOpen, compact = false) {
   const next = element.querySelector('.next-fleet');
   function setRoster(rows) {
     const signature = rosterKey(rows);
-    if (key === signature) return;
-    key = signature;
     groups = fleetGroups(rows);
+    // Values change on a poll even when the same ships remain in the bay.
+    if (key === signature) {
+      scene?.setFigures(groups[page]);
+      return;
+    }
+    key = signature;
     next.hidden = groups.length === 1;
     const count = rows.length;
     element.querySelector('.registered').textContent =

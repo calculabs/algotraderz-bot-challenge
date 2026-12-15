@@ -1321,6 +1321,20 @@ button.chase-window:hover .nameplate,
     color 0.2s,
     border-color 0.2s;
 }
+.ident b {
+  display: block;
+  font-weight: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+.ident small:not([hidden]) {
+  display: block;
+  text-align: center;
+  font: 600 clamp(8px, 2.34vw, 12px)/1.2 system-ui;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
 .ident.hot span {
   color: #e0ffff;
   border-color: #73ebff;

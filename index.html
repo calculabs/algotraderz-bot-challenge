@@ -223,6 +223,14 @@
     }
 
     function mountBay(slot, rows, compact) {
+      // Both figures cover the week, even on a single-day podium.
+      if (compact) rows = rows.map(r => {
+        const week = r.overall;
+        if (!r.days_traded || !week || r.source === "error") return r;
+        return { ...r, figures: {
+          percent: pct(week.return_pct), pnl: money(week.pnl, {sign:true}), tone: cls(week.pnl)
+        }};
+      });
       if (bay && bay.compact !== compact) releaseBay();
       if (!bay) bay = createLaunchBay(slot, { ...DATA, rows }, refresh, compact);
       else {

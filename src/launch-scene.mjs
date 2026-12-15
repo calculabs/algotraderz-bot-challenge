@@ -9,6 +9,7 @@ import {
   seededRandom,
 } from './podium-arena.mjs';
 import { createCraft } from './podium-craft.mjs';
+import { fleetRows } from './launch-bay.mjs';
 
 const { lerp, damp, clamp, smoothstep } = T.MathUtils;
 const TAU = Math.PI * 2;
@@ -251,6 +252,23 @@ export function createScene(bay, initialPhase) {
     disposed = false,
     finishTimer;
   let fleet = [];
+  let wideRows, narrowRows;
+  function setFigures(rows) {
+    const scored = rows.filter((r) => r.figures).length;
+    wideRows = fleetRows(rows.length, scored, true);
+    narrowRows = fleetRows(rows.length, scored, false);
+    fleet.forEach(({ label, name, figures }, i) => {
+      const values = rows[i].figures;
+      figures.hidden = !values;
+      figures.textContent = values ? `${values.percent} · ${values.pnl}` : '';
+      figures.className = values?.tone ?? '';
+      if (label.href) {
+        const stats = values ? `, weekly return ${values.percent}, weekly P&L ${values.pnl}` : '';
+        label.setAttribute('aria-label', name + ' account stats' + stats);
+      }
+    });
+    schedule();
+  }
   function setFleet(rows) {
     for (const { ship, pad, spill } of fleet) {
       disposeGroup(ship);
@@ -277,14 +295,16 @@ export function createScene(bay, initialPhase) {
       dock.add(spill);
       const label = document.createElement(url ? 'a' : 'span');
       label.className = 'ident';
-      const tag = document.createElement('span');
+      const card = document.createElement('span');
+      const tag = document.createElement('b');
+      const figures = document.createElement('small');
       tag.textContent = name;
-      label.appendChild(tag);
+      card.append(tag, figures);
+      label.appendChild(card);
       if (url) {
         label.href = url;
         label.target = '_blank';
         label.rel = 'noreferrer';
-        label.setAttribute('aria-label', name + ' account stats');
         label.draggable = false;
       }
       labels.append(label);
@@ -331,8 +351,9 @@ export function createScene(bay, initialPhase) {
       );
       shade.rotation.x = -Math.PI / 2;
       pad.add(shade);
-      return { ...craft, mat, pad, label, tag, name, i, heat: 0 };
+      return { ...craft, mat, pad, label, tag, figures, name, i, heat: 0 };
     });
+    setFigures(rows);
     paint();
     schedule();
   }
@@ -376,7 +397,7 @@ export function createScene(bay, initialPhase) {
     const az = yaw * (1 - dive) * (1 - 0.76 * narrow) * (wide ? 0.42 : 1);
     const elevation = lerp(0.548, 0.826, narrow),
       distance = lerp(22, 22.8, narrow);
-    const aimY = lerp(1.995, 3.24, narrow);
+    const aimY = lerp(1.995, 3.24, narrow) - (compact ? 0.48 : 0);
     from.set(
       distance * Math.cos(elevation) * Math.sin(az),
       aimY + distance * Math.sin(elevation),
@@ -416,21 +437,25 @@ export function createScene(bay, initialPhase) {
     const caption = firing ? 'Launching' : hover >= 0 ? 'In focus' : 'Tracking';
     if (tracking.textContent !== caption) tracking.textContent = caption;
     // The shorter window below the podium fits two broad rows on desktop.
-    const columns = wide ? (fleet.length <= 4 ? fleet.length : Math.ceil(fleet.length / 2)) : 3;
-    const rowCount = Math.ceil(fleet.length / columns);
+    const sizes = wide ? wideRows : narrowRows;
+    const rowCount = sizes.length;
+    let line = 0, start = 0;
     for (const e of fleet) {
       const { i, ship, pad, label, spill } = e;
-      const line = Math.floor(i / columns);
-      const row = rowCount === 1 ? 1 : rowCount === 2 ? line * 2 : line;
-      const n = Math.min(columns, fleet.length - columns * line);
-      const col = (i % columns) - (n - 1) / 2;
+      if (i === start + sizes[line]) start += sizes[line++];
+      const row = rowCount === 1 ? 1 : Math.round((2 * line) / (rowCount - 1));
+      const n = sizes[line];
+      const col = i - start - (n - 1) / 2;
       const x = wide
         ? (col * dock.scale.x * (row === 0 ? 19 : 16)) / Math.max(3, n)
         : col * lerp([6.17, 5.36, 4.64][row], [3.62, 3.36, 3.03][row], narrow);
       const z = wide
-        ? [-3.9, -0.4, 2.7][row] + 0.1 * col * col
-        : lerp([-5.42, -0.19, 4.41][row], [-3.85, -0.25, 3.05][row], narrow) + 0.2 * col * col;
-      const scale = wide ? (rowCount === 1 ? 1.25 : 1.01) : lerp(0.875, 0.584, narrow) * (1 - 0.028 * row);
+        ? (rowCount === 3 ? [-6.5, -1.1, 3.2] : [-4.5, -0.4, 2.95])[row] + 0.1 * col * col
+        : rowCount === 4
+          ? lerp([-7, -2.5, 1.2, 4.4][line], [-6.6, -2.9, 0.2, 3.05][line], narrow) + 0.2 * col * col
+          : lerp([-5.42, -0.19, 4.41][row], [-3.85, -0.25, 3.05][row], narrow) + 0.2 * col * col;
+      const scale = wide ? [0, 1.25, 1.01, 0.8][rowCount]
+        : lerp(0.875, 0.584, narrow) * (1 - 0.028 * row) * (rowCount === 4 ? 0.85 : 1);
       const hit = reduce.matches ? 0 : Math.exp(-(((z - at + 0.038 * x * x) / 1.13) ** 2));
       const selected = i === chosen;
       const amt = hover === i ? 1.0 : i === focus ? 0.61 : 0;
@@ -505,8 +530,9 @@ export function createScene(bay, initialPhase) {
         if (e.tag.textContent !== labelName) e.tag.textContent = labelName;
         const labelX = lerp(px, w * (0.5 + col * 0.333), smoothstep(narrow, 0.73, 0.98));
         label.style.width = width + 'px';
-        label.style.height = height + 'px';
-        label.style.transform = `translate3d(${clamp(labelX - width / 2, 2, w - width - 2)}px,${Math.min(h - height - 6, py - height * 0.5 + lerp([4, 9, 18][row], 9, narrow))}px,0)`;
+        const cardHeight = height + (e.figures.hidden ? 0 : w < 505 ? 13 : 17);
+        label.style.height = cardHeight + 'px';
+        label.style.transform = `translate3d(${clamp(labelX - width / 2, 2, w - width - 2)}px,${Math.min(h - cardHeight - 6, py - height * 0.5 + lerp([4, 9, 18][row], 9, narrow))}px,0)`;
         label.style.zIndex = String(i === focus ? 4 : 1);
         label.classList.toggle('hot', i === focus || hit > 0.62);
       }
@@ -584,6 +610,7 @@ export function createScene(bay, initialPhase) {
   renderer.setSize(stage.clientWidth, stage.clientHeight, false);
   return {
     setFleet,
+    setFigures,
     setPhase,
     launch,
     canLaunch: () => inView && !document.hidden && !reduce.matches && !renderer.getContext().isContextLost(),
