@@ -70,7 +70,7 @@ export function createLaunchBay(slot, data, onOpen, compact = false) {
   </div>
   <div class="bay-bottom">
     <div><span class="radar"></span><span class="tracking">Fleet ready</span><strong></strong></div>
-    <span class="hint">Hover to ignite · Select a ship for stats</span>
+    <span class="hint">Hover to ignite · Click for full stats</span>
     <button class="next-fleet"></button>
   </div>`;
   const heading = element.querySelector('.bay-head h2'),

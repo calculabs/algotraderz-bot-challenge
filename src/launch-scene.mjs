@@ -262,7 +262,7 @@ export function createScene(bay, initialPhase) {
       figures.hidden = !values;
       figures.textContent = values ? `${values.percent} · ${values.pnl}` : '';
       figures.className = values?.tone ?? '';
-      if (label.href) {
+      if (label.dataset.share) {
         const stats = values ? `, weekly return ${values.percent}, weekly P&L ${values.pnl}` : '';
         label.setAttribute('aria-label', name + ' account stats' + stats);
       }
@@ -293,7 +293,7 @@ export function createScene(bay, initialPhase) {
       const { ship, spill } = craft;
       scene.add(ship);
       dock.add(spill);
-      const label = document.createElement(url ? 'a' : 'span');
+      const label = document.createElement(url ? 'button' : 'span');
       label.className = 'ident';
       const card = document.createElement('span');
       const tag = document.createElement('b');
@@ -302,10 +302,11 @@ export function createScene(bay, initialPhase) {
       card.append(tag, figures);
       label.appendChild(card);
       if (url) {
-        label.href = url;
-        label.target = '_blank';
-        label.rel = 'noreferrer';
-        label.draggable = false;
+        label.type = 'button';
+        label.dataset.account = name;
+        label.dataset.share = url;
+        label.setAttribute('aria-haspopup', 'dialog');
+        label.setAttribute('aria-controls', 'flightPanel');
       }
       labels.append(label);
       label.onpointerenter = label.onfocus = () => {
@@ -317,7 +318,7 @@ export function createScene(bay, initialPhase) {
         schedule();
       };
       label.onclick = (e) => {
-        if (mode === 'launch' || drag?.moved) e.preventDefault();
+        if (mode === 'launch' || (drag?.moved && e.detail)) e.preventDefault();
       };
       const pad = new T.Group();
       dock.add(pad);

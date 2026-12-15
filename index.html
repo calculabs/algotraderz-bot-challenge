@@ -22,7 +22,7 @@
     <header class="flight-header">
       <div class="flight-rank" aria-hidden="true"></div>
       <div><small id="flightPlace"></small><h2 id="flightName"></h2></div>
-      <button class="flight-close" type="button" aria-label="Back to podium">×</button>
+      <button class="flight-close" type="button" aria-label="Close account stats">×</button>
     </header>
     <dl class="flight-stats"></dl>
     <a class="venture" id="ventureLink" target="_blank" rel="noreferrer">
@@ -169,32 +169,53 @@
     const chase = arena.querySelector(".chase");
     const chaseCanvases = () => Array.from(chase.querySelectorAll("canvas"));
     const flight = $("flightPanel"), venture = $("ventureLink");
-    let flightView;
+    let flightSelection, flightRows = [];
 
-    function fillFlight(index) {
-      const row = arenaRows[index];
-      flight.style.setProperty("--medal", `var(--${MEDAL[index + 1]})`);
-      flight.querySelector(".flight-rank").textContent = String(index + 1).padStart(2, "0");
-      $("flightPlace").textContent = ["First place", "Second place", "Third place"][index];
+    function fillFlight(row) {
+      const index = arenaRows.indexOf(row);
+      const onPodium = index >= 0;
+      const rank = onPodium ? index + 1 : row.traded ? row.rank : null;
+      const status = row.source === "error" ? "Data unavailable"
+        : !row.traded ? `No trades this ${SCOPE === "overall" ? "week" : "day"}`
+        : row.account_size ? sizeShort(row.account_size) + " account" : "Competing";
+      flight.style.setProperty("--medal", onPodium ? `var(--${MEDAL[index + 1]})` : "#79d8ff");
+      flight.querySelector(".flight-rank").textContent = rank ? String(rank).padStart(2, "0") : "—";
+      $("flightPlace").textContent = onPodium ? ["First place", "Second place", "Third place"][index] : "Launch Bay · " + status;
       $("flightName").textContent = row.name;
-      const day = sessionStats(row, arenaSession, championArena);
-      flight.querySelector(".flight-stats").innerHTML = accountStats(row, day, {compact: flightView === "summary"});
+      const day = onPodium ? sessionStats(row, arenaSession, championArena) : sessionStats(row, SCOPE);
+      flight.querySelector(".flight-stats").innerHTML = accountStats(row, day, {compact: flightSelection.view === "summary"});
       venture.href = row.url;
       $("flightDestination").textContent = shareOf(row)?.kind === "feed" ? "Account stats" : "TopstepX stats";
     }
-    function openFlight(index, view) {
-      if (!arenaRows[index]?.url || flight.open) return;
-      flightView = view;
-      fillFlight(index);
+    // Fleet order differs from standings and can change between polls. Match
+    // both fields so a link swap never silently redirects an open card.
+    function flightRow(name, url) {
+      return flightRows.find(row => row.name === name && row.url === url);
+    }
+    function syncFlight(rows) {
+      flightRows = rows;
+      if (!flight.open) return;
+      const row = flightRow(flightSelection.name, flightSelection.url);
+      if (!row || row.drawdown?.breached) flight.close();
+      else fillFlight(row);
+    }
+    function openFlight(row, view) {
+      if (!row?.url || flight.open) return;
+      flightSelection = { name: row.name, url: row.url, view };
+      fillFlight(row);
       flight.showModal();
     }
+    $("app").addEventListener("click", event => {
+      const ship = event.target.closest("button.ident");
+      if (ship && !event.defaultPrevented) openFlight(flightRow(ship.dataset.account, ship.dataset.share), "details");
+    });
     plates.addEventListener("click", event => {
       const plate = event.target.closest("button.nameplate");
-      if (plate) openFlight(Number(plate.dataset.place), "details");
+      if (plate) openFlight(arenaRows[Number(plate.dataset.place)], "details");
     });
     chase.addEventListener("click", event => {
       const pane = event.target.closest("button.chase-window");
-      if (pane) openFlight(Number(pane.dataset.place), "details");
+      if (pane) openFlight(arenaRows[Number(pane.dataset.place)], "details");
     });
     flight.querySelector(".flight-close").onclick = () => flight.close();
     flight.addEventListener("click", event => {
@@ -203,7 +224,11 @@
       if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) flight.close();
     });
     flight.addEventListener("close", () => {
-      const trigger = Array.from(plates.children).concat(Array.from(chase.children)).find(plate => plate.dataset.share === venture.getAttribute("href"));
+      if (flight.open) return;
+      const { url } = flightSelection;
+      flightSelection = null;
+      const trigger = Array.from($("app").querySelectorAll("button[data-share]")).find(button => button.dataset.share === url)
+        ?? Array.from($("app").querySelectorAll(".entry")).find(entry => entry.dataset.entry === url)?.querySelector("summary");
       trigger?.focus({preventScroll:true});
     });
     function showTrader(index, engaged) {
@@ -253,14 +278,13 @@
     function mountCompetition(podium, waiting, multiple) {
       if (bay && bay.week !== DATA.week.start) releaseBay();
       if (waiting) {
-        if (flight.open) flight.close();
         mountBay($("arenaSlot"), DATA.rows, false);
         return;
       }
       // Only animate a transition seen on this page. A first visit to a week
       // already in progress goes straight to the actual ranking.
       const live = DATA.schedule.phase !== "done";
-      if (bay && !bay.compact && podium[0] && live) {
+      if (bay && !bay.compact && podium[0] && live && !flight.open) {
         const slot = $("arenaSlot");
         slot.replaceWith(bay.element);
         if (bay.launch(podium[0], multiple, () => { releaseBay(); draw(); })) return;
@@ -321,14 +345,9 @@
         }).join("");
       }
       chase.hidden = !runners.length;
-      if (flight.open) {
-        const index = rows.findIndex(row => row?.url === venture.getAttribute("href"));
-        if (index < 0) flight.close();
-        else fillFlight(index);
-      }
       if (engine) { engine.update(rows, champion, chaseCanvases()); return; }
       loadingArena ??= import("./src/podium-arena.mjs").then(({createArena}) => {
-        engine = createArena(arena.querySelector(".stage"), i => openFlight(i, "summary"), showTrader);
+        engine = createArena(arena.querySelector(".stage"), i => openFlight(arenaRows[i], "summary"), showTrader);
         // Pointer and keyboard users can also engage a ship from its nameplate.
         const selectedPlate = () => {
           const plate = plates.querySelector(".nameplate:not(.vacant):hover") || plates.querySelector(".nameplate:focus-visible");
@@ -438,6 +457,7 @@
           <div><button class="see-standings" id="seeStandings">View full standings →</button></div>
         </section>`;
       mountArena(top, true, celeb.sched.currentDay || "overall");
+      syncFlight(top);
       $("seeStandings").onclick = () => { SHOW_BOARD = true; draw(); };
       return true;
     }
@@ -502,6 +522,7 @@
         ${rules ? `<section class="rules" aria-label="Challenge rules">${rules}</section>` : ""}
         <footer>Last updated · ${esc(updated)}</footer>`;
       mountCompetition(podium, waiting, contenders.length > 1);
+      syncFlight(rows);
       if (focused?.matches(".nameplate[data-share]")) {
         Array.from(plates.children).find(plate => plate.dataset.share === focused.dataset.share)?.focus({preventScroll:true});
       }
@@ -518,7 +539,10 @@
       });
       const bw = $("backWinner"); if (bw) bw.onclick = () => { SHOW_BOARD = false; draw(); };
     }
-    const showEmpty = (msg) => { $("app").innerHTML = `<div class="empty">${msg || "No standings yet."}</div>`; };
+    function showEmpty(msg) {
+      syncFlight([]);
+      $("app").innerHTML = `<div class="empty">${msg || "No standings yet."}</div>`;
+    }
 
     /* ---------- roster: participants.json (seed) + Discord bot (self-serve) ---------- */
     let CONFIG = { challenge: {}, participants: [] };
