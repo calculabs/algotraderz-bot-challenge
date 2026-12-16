@@ -16,7 +16,7 @@
 // A carried account that hasn't traded yet this week can still be swapped or dropped, so
 // nobody is stuck all week on an account they reset over the weekend.
 //
-import { handleHangar } from "./hangar.js";
+import { handleHangar, seedDesigns } from "./hangar.js";
 import { weekSchedule } from "../../src/calendar.mjs";
 import { MAX_ACCOUNTS_PER_PERSON } from "../../src/roster.mjs";
 import { computeMetrics, podiumOf } from "../../src/leaderboard.mjs";
@@ -916,7 +916,8 @@ export default {
 
     if (url.pathname.startsWith("/hangar/")) {
       return handleHangar(request, env, {
-        getState: id => personState(env, { id }, weekSchedule()), saveShip, accountName
+        getState: id => personState(env, { id }, weekSchedule()),
+        getFleet: () => readRoster(env, weekSchedule()), saveShip, accountName
       });
     }
 
@@ -940,7 +941,10 @@ export default {
         // Never expose the historical roster of withdrawn Discord accounts.
         for (const row of roster) row.record = records[recordKey(row)];
         const seeds = Object.fromEntries(Object.entries(records).filter(([key]) => key.startsWith("[null,")));
-        payload = { roster, seeds };
+        let designs = {};
+        try { designs = await seedDesigns(env); }
+        catch (error) { console.warn("seed designs unavailable:", error); }
+        payload = { roster, seeds, designs };
       }
       const res = new Response(JSON.stringify(payload), {
         headers: { ...JSON_HEADERS, ...CORS, "cache-control": "public, max-age=60, s-maxage=60" }

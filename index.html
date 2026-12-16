@@ -184,15 +184,11 @@
     const flight = $("flightPanel"), venture = $("ventureLink");
     let flightSelection, flightRows = [];
     const displayShip = installFlightViewer(flight);
-    const localDesigns = new Map();
-    const resumeHangar = installHangar(() => DATA?.rows?.length ? DATA.rows : CONFIG.participants, (row, ship, local) => {
-      if (local) localDesigns.set(recordKey(row), ship);
-      else {
-        for (const item of [...CONFIG.participants, ...(DATA?.rows || [])]) {
-          if (recordKey(item) === recordKey(row)) item.ship = ship;
-        }
-        rosterAt = Date.now();
+    const hangar = installHangar(() => DATA?.rows, (row, ship) => {
+      for (const item of [...CONFIG.participants, ...(DATA?.rows || [])]) {
+        if (recordKey(item) === recordKey(row)) item.ship = ship;
       }
+      rosterAt = Date.now();
       draw();
     });
 
@@ -207,7 +203,7 @@
       flight.querySelector(".flight-rank").textContent = rank ? String(rank).padStart(2, "0") : "—";
       $("flightPlace").textContent = onPodium ? ["First place", "Second place", "Third place"][index] : row.drawdown?.breached ? "Breached · Powered down" : "Launch Bay · " + status;
       $("flightName").textContent = row.name;
-      displayShip(row);
+      displayShip(hangar.canPreview(row) ? row : null);
       const day = onPodium ? sessionStats(row, arenaSession, championArena) : sessionStats(row, SCOPE);
       flight.querySelector(".flight-stats").innerHTML = accountStats(row, day, {compact: flightSelection.view === "summary"});
       venture.href = row.url;
@@ -401,7 +397,7 @@
       const status = breached ? `Breached${ddDay(row.drawdown) ? " · "+ddDay(row.drawdown) : ""}` :
         row.source === "error" ? "Data unavailable" : idle ? `No trades this ${SCOPE === "overall" ? "week" : "day"}` : "Competing";
       const key = row.url || row.name;
-      const retired = breached && row.url ? `<button type="button" class="retired-ship" aria-haspopup="dialog" data-account="${esc(row.name)}" data-share="${esc(row.url)}">View ship</button>` : "";
+      const retired = breached && row.url ? `<button type="button" class="retired-ship" aria-haspopup="dialog" data-account="${esc(row.name)}" data-share="${esc(row.url)}">View stats</button>` : "";
       return `<details class="entry" data-entry="${esc(key)}"${expanded.has(key) ? " open" : ""}>
         <summary class="driver-row"><span class="posnum p${place}">${idle ? "—" : String(row.rank).padStart(2,"0")}</span>
           <span class="driver-id"><b>${esc(row.name)}</b><small>${row.account_size != null ? sizeShort(row.account_size)+" account · " : ""}${esc(status)}</small></span>
@@ -506,7 +502,6 @@
     function draw() {
       if (!DATA) return;
       $("hangarBtn").disabled = !DATA.rows?.length && !CONFIG.participants.length;
-      for (const row of DATA.rows || []) if (localDesigns.has(recordKey(row))) row.ship = localDesigns.get(recordKey(row));
       if (SCOPE !== "overall" && (!dayState(SCOPE) || dayState(SCOPE) === "future")) SCOPE = "overall";
       const celeb = celebrationState();
       if (celeb && !SHOW_BOARD && drawWinner(DATA.rows || [], celeb)) return;
@@ -733,7 +728,7 @@
           <div class="stage"><span class="scene-loading" role="status">Loading standings</span></div>
         </div>`;
       await refresh(); // loads roster (participants.json + Discord bot) and builds the board
-      await resumeHangar();
+      await hangar.resume();
       // Keep the current (unfinished) day's P&L — and any new self-added players — in motion.
       if (refreshTimer) clearInterval(refreshTimer);
       refreshTimer = setInterval(refresh, 60000);

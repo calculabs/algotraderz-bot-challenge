@@ -21,7 +21,7 @@ export async function hangarRequest(action, body, token) {
   return response.json();
 }
 
-export async function signIn(draft) {
+export async function signIn() {
   const { clientId, redirectUri } = await hangarRequest('config', {});
   if (new URL(redirectUri).origin !== location.origin) throw new Error('Unexpected redirect');
   const verifier = random(), state = random();
@@ -30,8 +30,8 @@ export async function signIn(draft) {
     client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: 'identify',
     state, code_challenge: base64url(new Uint8Array(digest)), code_challenge_method: 'S256',
   });
-  // Only the single-use challenge and unsaved draft survive the round trip.
-  sessionStorage.setItem(pending, JSON.stringify({ state, verifier, draft, at: Date.now() }));
+  // No ship is selected before Discord verifies this account.
+  sessionStorage.setItem(pending, JSON.stringify({ state, verifier, at: Date.now() }));
   location.assign('https://discord.com/oauth2/authorize?' + params);
 }
 
@@ -39,7 +39,6 @@ export async function finishLogin() {
   const params = new URLSearchParams(location.search);
   if (!params.has('code') && !params.has('error')) return;
   history.replaceState(null, '', location.pathname);
-  let draft;
   try {
     const login = JSON.parse(sessionStorage.getItem(pending));
     sessionStorage.removeItem(pending);
@@ -47,12 +46,11 @@ export async function finishLogin() {
         (params.has('iss') && params.get('iss') !== 'https://discord.com')) {
       return { message: 'Sign-in expired or could not be verified. Please sign in again.' };
     }
-    draft = login.draft;
-    if (params.get('error') === 'access_denied') return { draft, message: 'Sign-in canceled. Nothing saved.' };
+    if (params.get('error') === 'access_denied') return { message: 'Sign-in canceled. Nothing saved.' };
     const session = await hangarRequest('login', { code: params.get('code'), verifier: login.verifier });
-    if (!session.accounts.length) return { draft, message: 'Use /join in Discord first, then sign in again.' };
-    return { draft, session };
+    if (!session.accounts.length) return { message: 'Use /join in Discord first, then sign in again.' };
+    return { session };
   } catch {
-    return { draft, message: 'Couldn’t sign in. Try again or use /ship in Discord.' };
+    return { message: 'Couldn’t sign in. Try again or use /ship in Discord.' };
   }
 }

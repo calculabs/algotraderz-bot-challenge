@@ -4,7 +4,6 @@ import test from 'node:test';
 import { finishLogin, signIn } from '../src/hangar-auth.mjs';
 
 const origin = 'https://board.example', pathname = '/challenge/';
-const draft = { key: 'preview', ship: { hull: 'oracle', canopy: 'jade' } };
 
 async function start(t) {
   const storage = new Map(), exchanges = [];
@@ -33,7 +32,7 @@ async function start(t) {
     exchanges.push(JSON.parse(init.body));
     return Response.json({ accounts: [{ slot: 1 }], token: 'session' });
   });
-  await signIn(draft);
+  await signIn();
   assert.equal(authorize.origin + authorize.pathname, 'https://discord.com/oauth2/authorize');
   const params = authorize.searchParams;
   assert.equal(params.get('scope'), 'identify');
@@ -47,10 +46,10 @@ async function start(t) {
   return { storage, exchanges, callback, finish, params };
 }
 
-test('Discord sign-in restores a draft and consumes the matching PKCE verifier once', async t => {
+test('Discord sign-in consumes the matching PKCE verifier once', async t => {
   const { storage, exchanges, finish, params } = await start(t);
   const result = await finish();
-  assert.deepEqual(result.draft, draft);
+  assert.equal(result.draft, undefined);
   assert.equal(result.session.token, 'session');
   assert.equal(storage.size, 0);
   assert.equal(exchanges[0].code, 'code');
@@ -65,7 +64,7 @@ for (const field of ['state', 'iss', 'error']) {
     callback.set(field, field === 'error' ? 'access_denied' : 'invalid');
     const result = await finish();
     assert.equal(result.session, undefined);
-    if (field === 'error') assert.deepEqual(result.draft, draft);
+    assert.equal(result.draft, undefined);
     assert.equal(exchanges.length, 0);
   });
 }

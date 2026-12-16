@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import worker from "../src/index.js";
-import { designOf } from "../../src/fleet.mjs";
+import { designOf, recordKey } from "../../src/fleet.mjs";
 
 const alice = "111111111111111111", bob = "222222222222222222";
 const origin = "https://board.example";
+const manager = "444444444444444444";
 const login = { code: "test-code", verifier: "a".repeat(43) };
 const ship = { ...designOf({}), primary: "obsidian", canopy: "garnet", engine: "rose", lights: "ice" };
 const save = { slot: 2, url: "second", ship };
@@ -19,6 +20,7 @@ function fixture(t, owner = alice) {
     ["user:" + bob, JSON.stringify({ discordId: bob, name: "Bob", accounts: [{ slot: 2, url: "bob", accountId: 4 }] })]
   ]);
   const env = {
+    HANGAR_OWNER_ID: manager, ADMIN_IDS: manager + ", " + alice,
     SITE_URL: origin + "/board/", DISCORD_APP_ID: "1234",
     ROSTER: {
       get: key => key.startsWith("active:") ? [1, 2, 4] : JSON.parse(store.get(key) ?? "null"),
@@ -102,4 +104,38 @@ test("Discord users without entries receive no write session", async t => {
   const { post, store } = fixture(t, "333333333333333333");
   assert.deepEqual(await (await post("login", login)).json(), { accounts: [] });
   assert.equal(store.size, 2);
+});
+
+test("organizer alone cannot list or target other ships, including seeded entries", async t => {
+  const { post, store } = fixture(t);
+  const { token, accounts, fleet } = await (await post("login", { ...login, fleet: true })).json();
+  assert.equal(fleet, false);
+  assert.deepEqual(accounts.map(a => a.owner), [alice, alice]);
+  const before = [...store];
+  for (const target of [bob, null, manager]) {
+    assert.equal((await post("save", { ...save, target, url: "bob" }, token)).status, 403);
+  }
+  assert.deepEqual([...store], before);
+});
+
+test("sole fleet owner can edit current ships across players and save the seeded ship independently", async t => {
+  const { post, env, user, store } = fixture(t, manager);
+  const { token, accounts, fleet } = await (await post("login", login)).json();
+  assert.equal(fleet, true);
+  assert.deepEqual(accounts.map(a => a.name), ["zandobot", "Alice", "Alice #2", "Bob #2"]);
+  const seed = accounts[0];
+  assert.equal(seed.owner, null);
+  assert.equal((await post("save", { ...save, target: bob }, token)).status, 409);
+  assert.equal((await post("save", { ...save, target: alice, slot: 3, url: "inactive" }, token)).status, 409);
+  assert.equal((await post("save", { ...save, target: bob, url: "bob" }, token)).status, 200);
+  assert.deepEqual(env.ROSTER.get("user:" + bob).accounts[0].ship, ship);
+  assert.deepEqual(env.ROSTER.get("user:" + alice), user);
+  const fixed = { target: null, slot: 0, url: seed.url, ship };
+  assert.equal((await post("save", { ...fixed, url: "fake" }, token)).status, 409);
+  assert.equal((await post("save", fixed, token)).status, 200);
+  assert.deepEqual(env.ROSTER.get("fleet:seed-designs")[recordKey(seed)], ship);
+  assert.equal(store.has("user:null"), false);
+  assert.deepEqual((await (await post("login", login)).json()).accounts[0].ship, ship);
+  env.HANGAR_OWNER_ID = "";
+  assert.equal((await post("save", fixed, token)).status, 403);
 });

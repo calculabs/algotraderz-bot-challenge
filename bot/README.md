@@ -26,7 +26,9 @@ All replies are **ephemeral** (only the person running the command sees them), s
 
 ## Ship designs
 
-After joining, open Hangar and choose **Sign in with Discord**. Choose an account and click **Save design**, or use `/ship` directly in Discord. Both paths store the design on the same account in Cloudflare KV. Seed entries without a Discord owner are preview-only.
+After joining, open Hangar and choose **Sign in with Discord**. Choose an account and click **Save design**, or use `/ship` directly in Discord. Both paths store the design on the same account in Cloudflare KV. The public board displays ships and stats. The Hangar and individual 3D previews require Discord sign-in and only show the player’s own entries.
+
+Set `HANGAR_OWNER_ID` to one verified Discord user ID to grant fleet-wide access in the Hangar. The Worker checks this ID separately from `ADMIN_IDS` on every targeted save. The fleet owner can also customize the fixed ships in `participants.json` through the Hangar. Their designs live in `fleet:seed-designs` in KV. Redeploy the Worker when changing the fixed roster. The `/ship` command always addresses the caller’s own slots.
 
 In the Discord Developer Portal, register the exact `SITE_URL` including its trailing slash under OAuth2 → Redirects. Set `DISCORD_APP_ID` in `wrangler.toml` to that application’s public ID. The site uses the authorization code flow with S256 PKCE and the `identify` scope. The Worker exchanges the code and discards the Discord tokens after reading the user ID. The page keeps a one-hour Hangar session in memory. KV stores its digest, owner and expiration under `hangar:`. Sign out drops the session. Each save rechecks the owner’s current slot and share link and accepts only the six design fields.
 

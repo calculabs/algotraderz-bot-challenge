@@ -1,6 +1,32 @@
 // Discord authorizes identity only. Exchange the one-use code here, discard the
 // Discord credentials, and give the page an opaque, short-lived paint session.
-import { designOf, options } from "../../src/fleet.mjs";
+import { designOf, options, recordKey } from "../../src/fleet.mjs";
+
+import participants from "../../participants.json" with { type: "json" };
+
+const seeds = (participants.participants ?? participants).filter(p => !p.owner && p.url);
+const seedKey = "fleet:seed-designs";
+export async function seedDesigns(env) {
+  const stored = await env.ROSTER.get(seedKey, "json");
+  return Object.fromEntries(seeds.map(recordKey).filter(k => stored?.[k]).map(k => [k, stored[k]]));
+}
+
+// This permission is independent of /remove and /announce privileges.
+const managesFleet = (env, id) => !!id && id === env.HANGAR_OWNER_ID;
+
+async function editableAccounts(env, owner, { getState, getFleet, accountName }) {
+  if (managesFleet(env, owner)) {
+    const [fleet, designs] = await Promise.all([getFleet(), seedDesigns(env)]);
+    const fixed = seeds.map(p => ({ ...p, owner: null, slot: 0, ship: designs[recordKey(p)] ?? p.ship }));
+    return [...fixed, ...fleet].map(a => ({
+      name: a.name, owner: a.owner, slot: a.slot, url: a.url, ship: designOf(a)
+    }));
+  }
+  const { entry } = await getState(owner);
+  return (entry?.accounts ?? []).map(a => ({
+    name: accountName(entry.name, a.slot), owner, slot: a.slot, url: a.url, ship: designOf(a)
+  }));
+}
 
 const TTL = 3600;
 const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
@@ -36,7 +62,7 @@ function validShip(ship) {
     Object.entries(options).every(([k, choices]) => typeof ship[k] === "string" && Object.hasOwn(choices, ship[k]));
 }
 
-export async function handleHangar(request, env, { getState, saveShip, accountName }) {
+export async function handleHangar(request, env, services) {
   const origin = env.SITE_URL && new URL(env.SITE_URL).origin;
   if (!origin || request.headers.get("Origin") !== origin) return new Response(null, { status: 403 });
   const headers = {
@@ -59,15 +85,12 @@ export async function handleHangar(request, env, { getState, saveShip, accountNa
     if (action === "login") {
       const owner = await identify(env, body);
       if (!owner) return reply(401);
-      const { entry } = await getState(owner);
-      if (!entry) return reply(200, { accounts: [] });
-      const accounts = entry.accounts.map(a => ({
-        name: accountName(entry.name, a.slot), owner, slot: a.slot, url: a.url, ship: designOf(a)
-      }));
+      const accounts = await editableAccounts(env, owner, services);
+      if (!accounts.length) return reply(200, { accounts: [] });
       const token = hex(crypto.getRandomValues(new Uint8Array(32)));
       await env.ROSTER.put(await sessionKey(token), JSON.stringify({ owner, expires: Date.now() + TTL * 1000 }),
         { expirationTtl: TTL });
-      return reply(200, { token, accounts });
+      return reply(200, { token, accounts, fleet: managesFleet(env, owner), ttl: TTL });
     }
     if (action !== "save" && action !== "logout") return reply(404);
     const token = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.get("Authorization"))?.[1];
@@ -80,15 +103,27 @@ export async function handleHangar(request, env, { getState, saveShip, accountNa
       return reply(200);
     }
 
-    // Only the session identifies the owner. Check the current slot AND link so
-    // a stale open tab cannot repaint a replacement account after /link.
+    // The only user who may specify a target is the configured fleet owner.
+    // Recheck the privilege and live slot/link on every write.
     const { slot, url, ship } = body;
-    if (Object.keys(body).length !== 3 || !Number.isInteger(slot) || typeof url !== "string" ||
-        !validShip(ship)) return reply(400);
-    const { entry, found } = await getState(session.owner);
-    const account = entry?.accounts.find(a => a.slot === slot && a.url === url);
-    if (!account) return reply(409);
-    await saveShip(env, found, account, ship);
+    const targeted = Object.hasOwn(body, "target");
+    if (targeted && !managesFleet(env, session.owner)) return reply(403);
+    if (Object.keys(body).length !== (targeted ? 4 : 3) || !Number.isInteger(slot) ||
+        typeof url !== "string" || !validShip(ship)) return reply(400);
+    const target = targeted ? body.target : session.owner;
+    if (target === null) {
+      const seed = seeds.find(a => a.url === url);
+      if (slot !== 0 || !seed) return reply(409);
+      const designs = await seedDesigns(env);
+      designs[recordKey(seed)] = ship;
+      await env.ROSTER.put(seedKey, JSON.stringify(designs));
+    } else {
+      if (typeof target !== "string" || !/^\d{15,20}$/.test(target)) return reply(400);
+      const { entry, found } = await services.getState(target);
+      const account = entry?.accounts.find(a => a.slot === slot && a.url === url);
+      if (!account || found.discordId !== target) return reply(409);
+      await services.saveShip(env, found, account, ship);
+    }
     return reply(200, { ship });
   } catch {
     // Never log authorization codes, tokens or exchange responses.

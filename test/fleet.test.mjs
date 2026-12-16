@@ -76,9 +76,10 @@ test('roster accepts current and legacy bot responses and decorates seeded feeds
   let data = [entry];
   t.mock.method(globalThis, 'fetch', async () => Response.json(data));
   assert.equal((await fetchRoster([seed])).length, 2);
-  data = { roster: [entry], seeds: { [recordKey(seed)]: { wins: 3 } } };
+  data = { roster: [entry], designs: { [recordKey(seed)]: { hull: 'oracle' } }, seeds: { [recordKey(seed)]: { wins: 3 } } };
   const [feed, account] = await fetchRoster([seed]);
   assert.equal(feed.record.wins, 3);
+  assert.equal(feed.ship.hull, 'oracle');
   assert.equal(account.ship.hull, 'phantom');
   assert.equal(account.slot, 2);
 });

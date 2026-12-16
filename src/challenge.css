@@ -1560,6 +1560,12 @@ html:has(#hangar[open]) { overflow:hidden }
   color:var(--ink);
   box-shadow:0 28px 100px #000a;
 }
+#hangar.locked {width:min(418px,calc(100% - 24px))}
+#hangar [hidden],.display-case[hidden] {display:none}
+.hangar-login {padding:24px;font:15px/1.5 system-ui}
+.hangar-login small {display:block;color:#afbdd0;font-size:12px}
+.sign-in {width:100%;border:0;border-radius:8px;margin:18px 0 14px;padding:13px;color:white;background:#4752c4;font:650 15px system-ui}
+.sign-in:hover {background:#545fdd}
 #hangar::backdrop {background:#02060bd9;backdrop-filter:blur(6px)}
 #hangar header {
   background:#101721;

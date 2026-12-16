@@ -29,6 +29,11 @@ export function installFlightViewer(dialog) {
     if (active === host && !dialog.open) hideModel();
   });
   return (row) => {
+    dialog.querySelector('.display-case').hidden = !row;
+    if (!row) {
+      if (active === host) hideModel();
+      return;
+    }
     const design = designOf(row);
     dialog.querySelector('.class-label').textContent = hulls[design.hull][0];
     const r = row.record;
@@ -74,9 +79,14 @@ export function installHangar(getRows, apply) {
       .join('')}</div></div>`;
   dialog.innerHTML = `
     <header><h2 id="hangarTitle">Ship hangar</h2>
-    <select aria-label="Preview account" class="pilot"></select>
+    <select aria-label="Your account" class="pilot" hidden></select>
     <button class="flight-close" aria-label="Close hangar">×</button></header>
-    <div class="workbench">
+    <div class="hangar-login">
+      <p role="status"></p>
+      <button class="sign-in">Sign in with Discord</button>
+      <small>New here? Enter an account with <code>/join</code> in Discord.</small>
+    </div>
+    <div class="workbench" hidden>
       <div class="showroom">
         <div class="model-title"><small></small><h3></h3></div>
         <div class="ship-view"></div>
@@ -105,21 +115,22 @@ export function installHangar(getRows, apply) {
         <button class="apply"></button></div>
         <div class="account-tools" ${local ? 'hidden' : ''}>
           <button class="copy">Copy /ship command</button>
-          <button class="logout" hidden>Sign out</button>
+          <button class="logout">Sign out</button>
         </div>
         <p class="save-note" role="status"></p>
       </div>
     </div>`;
-  let row, design, rows, session;
-  let dirty = false;
-  const submit = q('.apply'), note = q('.save-note'), logout = q('.logout');
+  // Local files get a standalone model, never a copy of another entry.
+  let session = local ? { accounts: [{ name: 'Demo ship', url: 'demo' }] } : null;
+  let row, design, rows, expiry;
+  const drafts = new Map();
+  const submit = q('.apply'), note = q('.save-note'), gate = q('.hangar-login');
+  const bench = q('.workbench'), connect = q('.sign-in');
   function controls() {
-    submit.textContent = local ? 'Apply locally' : session ? 'Save design' : 'Sign in with Discord';
-    logout.hidden = !session;
-    pilot.setAttribute('aria-label', session ? 'Your account' : 'Preview account');
-    note.textContent = local ? 'Test flights are simulated. Only the design applies.'
-      : session ? 'Saving to ' + row.name + ' · Slot ' + row.slot + '. Only the design changes.'
-      : 'Preview any ship. Sign in to save to your own account.';
+    submit.textContent = local ? 'Keep demo design' : 'Save design';
+    q('.copy').hidden = !!session.fleet;
+    note.textContent = local ? 'Local demo only. No leaderboard account is connected.'
+      : 'Saving to ' + row.name + (row.slot ? ' · Slot ' + row.slot : '') + '. Only the design changes.';
   }
   const effect = q('#effect'),
     pilot = q('.pilot');
@@ -165,105 +176,112 @@ export function installHangar(getRows, apply) {
   }
   function select() {
     row = rows[pilot.selectedIndex];
-    design = designOf(row);
-    dirty = false;
+    design = drafts.get(recordKey(row)) ?? designOf(row);
     effect.value = 'live';
     render();
   }
-  function open(draft) {
-    const all = getRows() || [];
-    rows = session
-      ? session.accounts.map((a) => ({ ...all.find((r) => recordKey(r) === recordKey(a)), ...a }))
-      : all;
-    if (!rows.length) {
-      dialog.close();
-      return;
+  function open(message) {
+    gate.hidden = !!session;
+    bench.hidden = !session;
+    pilot.hidden = !session || local;
+    dialog.classList.toggle('locked', !session);
+    if (!session) {
+      gate.querySelector('p').textContent = message || 'Sign in to preview and customize your ships.';
+    } else {
+      // The public roster can enrich a permitted ship's stats, never grant access.
+      const all = getRows() || [];
+      rows = session.accounts.map((a) => ({ ...all.find((r) => recordKey(r) === recordKey(a)), ...a }));
+      const selected = pilot.value;
+      pilot.setAttribute('aria-label', session.fleet ? 'Fleet account' : 'Your account');
+      pilot.replaceChildren(...rows.map((r) => {
+        const label = r.slot ? r.name + ' · Slot ' + r.slot : r.name;
+        return new Option(label, recordKey(r), false, recordKey(r) === selected);
+      }));
     }
-    const selected = draft?.key ?? pilot.value;
-    pilot.replaceChildren(...rows.map((r) => {
-      const label = session ? r.name + ' · Slot ' + r.slot : r.name;
-      return new Option(label, recordKey(r), false, recordKey(r) === selected);
-    }));
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
-    if (draft?.ship) {
-      row = rows[pilot.selectedIndex];
-      effect.value = 'live';
-      design = designOf({ ship: draft.ship });
-      dirty = true;
-      render();
-    } else select();
+    if (session) select();
   }
   button.onclick = () => open();
-  // An unsaved design goes with the player until saved or reset. Switching
-  // preview subjects while signed out still loads each public ship.
-  pilot.onchange = () => {
-    if (!session || !dirty) return select();
-    row = rows[pilot.selectedIndex];
-    render();
-  };
+  pilot.onchange = select;
   effect.onchange = render;
-  q('.reset').onclick = select;
+  q('.reset').onclick = () => {
+    drafts.delete(recordKey(row));
+    select();
+  };
   dialog.addEventListener('click', (e) => {
     const b = e.target.closest('button');
+    if (b?.classList.contains('flight-close')) dialog.close();
+    if (!session) return;
     if (b?.dataset.turn) viewer?.turn((Number(b.dataset.turn) * Math.PI) / 4);
     if (b?.dataset.key) {
-      dirty = true;
       design[b.dataset.key] = b.dataset.value;
+      drafts.set(recordKey(row), design);
       render();
     }
-    if (b?.classList.contains('flight-close')) dialog.close();
   });
-  function draft() {
-    return { key: recordKey(row), ship: dirty ? { ...design } : null };
-  }
   function signOut(message) {
     const previous = session;
-    session = null;
-    open(draft());
-    note.textContent = message;
-    if (previous) hangarRequest('logout', {}, previous.token).catch(() => {});
-  }
-  logout.onclick = () => signOut('Signed out of Hangar.');
-  submit.onclick = async () => {
-    if (local) {
-      apply(row, { ...design }, true);
-      dialog.close();
-      return;
+    clearTimeout(expiry);
+    session = row = design = rows = null;
+    drafts.clear();
+    pilot.replaceChildren();
+    note.textContent = '';
+    if (active === q('.ship-view')) hideModel();
+    if (dialog.open) open(message);
+    else {
+      bench.hidden = pilot.hidden = true;
+      if (document.querySelector('#flightPanel[open]')) document.querySelector('#flightPanel').close();
     }
-    button.disabled = true;
-    dialog.querySelector('.workbench').inert = true;
-    pilot.disabled = true;
-    note.textContent = session ? 'Saving…' : 'Connecting to Discord…';
+    if (previous?.token) hangarRequest('logout', {}, previous.token).catch(() => {});
+  }
+  q('.logout').onclick = () => signOut('Signed out of Hangar.');
+  connect.onclick = async () => {
+    connect.disabled = true;
+    gate.querySelector('p').textContent = 'Connecting to Discord…';
     try {
-      if (!session) return await signIn(draft());
-      const { slot, url } = row;
-      const { ship } = await hangarRequest('save', { slot, url, ship: design }, session.token);
-      session.accounts.find((a) => a.slot === slot).ship = ship;
-      row.ship = ship;
-      dirty = false;
-      apply(row, ship, false);
-      note.textContent = 'Saved to ' + row.name + '. Other viewers will see it after refresh.';
+      await signIn();
+    } catch {
+      gate.querySelector('p').textContent = 'Couldn’t connect to Discord. Try again or use /ship.';
+    } finally {
+      connect.disabled = false;
+    }
+  };
+  submit.onclick = async () => {
+    if (!session) return;
+    const current = session;
+    const account = current.accounts.find(a => recordKey(a) === recordKey(row));
+    button.disabled = bench.inert = pilot.disabled = true;
+    note.textContent = 'Saving…';
+    try {
+      const { slot, url, owner } = account;
+      const body = { slot, url, ship: design };
+      if (current.fleet) body.target = owner;
+      const { ship } = local ? { ship: { ...design } } : await hangarRequest('save', body, current.token);
+      if (current !== session) return;
+      account.ship = row.ship = ship;
+      drafts.delete(recordKey(row));
+      if (!local) apply(row, ship);
+      note.textContent = local ? 'Demo design kept on this page.'
+        : 'Saved to ' + row.name + '. Other viewers will see it after refresh.';
     } catch (error) {
-      if (session && [401, 409].includes(error.status)) {
-        signOut(error.status === 409 ? 'Your entry changed. Sign in again to choose an account.'
-          : 'Session expired. Sign in again to save this design.');
+      if (current !== session) return;
+      if ([401, 403, 409].includes(error.status)) {
+        signOut(error.status === 409 ? 'This entry changed. Sign in again to choose an account.'
+          : 'Session expired. Sign in again to continue.');
       } else {
-        note.textContent = session ? 'Couldn’t save. Try again or use /ship in Discord.'
-          : 'Couldn’t connect to Discord. Try again or use /ship.';
+        note.textContent = 'Couldn’t save. Please try again.';
       }
     } finally {
-      button.disabled = false;
-      dialog.querySelector('.workbench').inert = false;
-      pilot.disabled = false;
+      button.disabled = bench.inert = pilot.disabled = false;
     }
   };
   q('.copy').onclick = async () => {
-    const cmd = '/ship slot:' + (row.slot || 1) + ' ' +
+    const cmd = '/ship slot:' + row.slot + ' ' +
       Object.keys(options).map((k) => k + ':' + design[k]).join(' ');
     try {
       await navigator.clipboard.writeText(cmd);
-      note.textContent = 'Copied. Choose your own slot when you use /ship in Discord.';
+      note.textContent = 'Copied. Use /ship in Discord to apply this design.';
     } catch {
       note.textContent = cmd;
     }
@@ -271,11 +289,14 @@ export function installHangar(getRows, apply) {
   dialog.onclose = () => {
     if (active === q('.ship-view')) hideModel();
   };
-  return async () => {
-    const result = await login;
-    if (!result) return;
-    session = result.session;
-    open(result.draft);
-    if (result.message) note.textContent = result.message;
+  return {
+    canPreview: (r) => !!session?.accounts.some(a => recordKey(a) === recordKey(r)),
+    async resume() {
+      const result = await login;
+      if (!result) return;
+      session = result.session;
+      if (session) expiry = setTimeout(() => signOut('Session expired. Sign in again.'), (session.ttl || 3600) * 1000);
+      open(result.message);
+    },
   };
 }

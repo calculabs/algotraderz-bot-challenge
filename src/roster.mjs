@@ -32,7 +32,9 @@ export async function fetchRoster(seed, endpoint = ROSTER_ENDPOINT) {
     const entries = (Array.isArray(data) ? data : data.roster || [])
       .map((e) => ({ name: e.name, url: e.url, ship: e.ship, slot: e.slot, record: e.record, joinedAt: e.joinedAt ?? null, owner: e.owner ?? null }))
       .filter((e) => e.name && e.url);
-    return mergeRoster(seed.map(p => ({...p, record: data.seeds?.[recordKey(p)]})), entries);
+    return mergeRoster(seed.map(p => ({
+      ...p, ship: data.designs?.[recordKey(p)] ?? p.ship, record: data.seeds?.[recordKey(p)]
+    })), entries);
   } catch {
     return mergeRoster(seed);
   }
