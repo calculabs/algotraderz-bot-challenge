@@ -195,6 +195,7 @@ export function buildRow(participant, accountId, metrics, { source, shared = nul
     // Who entered it: the Discord id for bot entries (one person can enter several accounts),
     // null for seed entries, which each stand alone.
     owner: participant.owner ?? null,
+    ship: participant.ship, slot: participant.slot, record: participant.record,
     account_id: accountId ?? null,
     url: participant.url ?? (accountId != null ? `https://topstepx.com/share/stats?share=${accountId}` : null),
     source,
@@ -219,6 +220,7 @@ export function flattenScope(row, scope, currentDay = 0) {
     rank: null,
     name: row.name,
     owner: row.owner ?? null,
+    ship: row.ship, slot: row.slot, record: row.record, flight: row.flight,
     account_id: row.account_id,
     url: row.url,
     account_size: row.account_size,

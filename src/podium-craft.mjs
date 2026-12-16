@@ -1,3 +1,4 @@
+import { designOf, options, lights, jets } from './fleet.mjs';
 import * as THREE from './vendor/three/three.module.min.js';
 
 const TAU = Math.PI * 2;
@@ -20,14 +21,15 @@ function part(parent, geometry, material, x = 0, y = 0, z = 0) {
 // Loft elliptical sections [z, half-width, bottom, top, lateral offset]. Narrow patches
 // use the same surface as the hull, so pinstripes and canopy seals follow its curvature.
 function skin(sections, from = 0, to = TAU, lift = 0) {
-  const along = (sections.length - 1) * 8;
-  const around = Math.max(4, Math.ceil((48 * (to - from)) / TAU));
+  const steps = 5;
+  const along = (sections.length - 1) * steps;
+  const around = Math.max(4, Math.ceil((32 * (to - from)) / TAU));
   const positions = [],
     indices = [],
     uvs = [];
   for (let j = 0; j <= along; j++) {
-    const k = Math.min(sections.length - 2, Math.floor(j / 8)),
-      t = j / 8 - k;
+    const k = Math.min(sections.length - 2, Math.floor(j / steps)),
+      t = j / steps - k;
     const a = sections[k],
       b = sections[k + 1];
     const prev = sections[Math.max(0, k - 1)],
@@ -153,7 +155,7 @@ function ignitionHalo(material) {
       gl_Position=projectionMatrix*center;}`,
     fragmentShader: `varying vec2 p;uniform vec3 tint;uniform float power;
       void main(){float r=dot(p,p);float haze=exp(-r*28.)*(1.-smoothstep(.13,.25,r));
-      gl_FragColor=vec4(tint*haze+vec3(1.,.94,.84)*exp(-r*210.),.13+.65*power);}`,
+      gl_FragColor=vec4(tint*haze+vec3(1.,.94,.84)*exp(-r*210.),min(1.,power*30.)*(.13+.65*power));}`,
   });
 }
 
@@ -176,23 +178,263 @@ function raceMark(place, color) {
   return new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
 }
 
-export function createCraft(color, identity, place) {
+// Mirrored, curved wings use the same loft as the fuselage. Stripe offsets are
+// angles around each section, so paint and running lights follow the wing camber.
+function airframe(wing, model, body, alloy, lower, lamp) {
+  function foil(points, stripe, width) {
+    part(wing, skin(points), lower);
+    part(wing, skin(points, -0.14, Math.PI + 0.14, 0.005), body);
+    part(wing, skin(points, stripe, stripe + width, 0.012), alloy);
+    part(wing, skin(points, stripe + width + 0.09, stripe + width + 0.135, 0.014), lamp);
+  }
+  if (model === 'interceptor') {
+    // Short swept roots split into upturned and downturned forward blades.
+    foil(
+      [
+        [-1.22, 0.008, 0.08, 0.09, 1.36],
+        [-0.95, 0.4, -0.07, 0.2, 1.07],
+        [-0.53, 0.63, -0.08, 0.2, 0.84],
+        [-0.18, 0.51, -0.06, 0.13, 0.68],
+        [0.54, 0.16, 0.015, 0.11, 0.46],
+        [0.83, 0.007, 0.05, 0.063, 0.29],
+      ],
+      0.93,
+      0.34,
+    );
+    for (const side of [-1, 1]) {
+      const blade = [
+        [-1.05, 0.01, 0.01, 0.02, 1.37],
+        [-0.71, 0.17, -0.085, 0.085, 1.33],
+        [-0.27, 0.162, -0.073, 0.073, 1.38],
+        [0.19, 0.11, -0.05, 0.05, 1.47],
+        [0.81, 0.006, -0.005, 0.005, 1.59],
+      ];
+      const rise = [0, 0.06, 0.31, 0.47, 0.63];
+      blade.forEach((s, i) => {
+        const y = 0.08 + side * rise[i];
+        s[2] += y;
+        s[3] += y;
+      });
+      foil(blade, 0.54, 0.79);
+    }
+  } else if (model === 'vanguard') {
+    // A long, swept crescent with raked tips and a second, smaller pair of foreplanes.
+    foil(
+      [
+        [-1.97, 0.006, 0.68, 0.7, 1.94],
+        [-1.6, 0.11, 0.28, 0.57, 1.82],
+        [-1.17, 0.24, 0.08, 0.36, 1.54],
+        [-0.76, 0.41, -0.04, 0.21, 1.19],
+        [-0.46, 0.58, -0.095, 0.17, 0.84],
+        [0.18, 0.415, -0.075, 0.19, 0.685],
+        [0.91, 0.18, 0.014, 0.15, 0.432],
+        [1.31, 0.005, 0.061, 0.075, 0.21],
+      ],
+      0.88,
+      0.46,
+    );
+    foil(
+      [
+        [0.31, 0.009, 0.19, 0.205, 0.92],
+        [0.55, 0.212, 0.09, 0.225, 0.646],
+        [0.95, 0.209, 0.05, 0.16, 0.455],
+        [1.49, 0.006, 0.06, 0.074, 0.159],
+      ],
+      0.56,
+      0.69,
+    );
+  } else if (model === 'titan') {
+    // Broad shoulders connect the keel to a second pair of outboard engines.
+    foil(
+      [
+        [-1.34, 0.018, 0.052, 0.07, 0.74],
+        [-1.14, 0.61, -0.17, 0.27, 0.85],
+        [-0.63, 0.772, -0.18, 0.29, 0.89],
+        [0.33, 0.782, -0.19, 0.3, 0.86],
+        [0.84, 0.6, -0.106, 0.216, 0.73],
+        [1.14, 0.012, 0.072, 0.086, 0.47],
+      ],
+      1.93,
+      0.42,
+    );
+    foil(
+      [
+        [-1.13, 0.214, -0.169, 0.268, 1.414],
+        [-0.79, 0.33, -0.258, 0.431, 1.421],
+        [-0.15, 0.354, -0.26, 0.49, 1.414],
+        [0.529, 0.308, -0.19, 0.415, 1.369],
+        [0.942, 0.168, -0.079, 0.239, 1.264],
+        [1.184, 0.005, 0.014, 0.028, 1.119],
+      ],
+      0.62,
+      0.74,
+    );
+    foil(
+      [
+        [-1.01, 0.03, 0.26, 0.28, 1.47],
+        [-0.78, 0.166, 0.34, 0.57, 1.433],
+        [-0.31, 0.19, 0.36, 0.616, 1.411],
+        [0.308, 0.14, 0.31, 0.497, 1.357],
+        [0.79, 0.005, 0.282, 0.292, 1.244],
+      ],
+      1.38,
+      0.32,
+    );
+  } else if (model === 'spectre') {
+    // A single bridge over the two engine pods, then two forward racing sponsons.
+    foil(
+      [
+        [-1.18, 0.02, 0.01, 0.03, 0.53],
+        [-0.86, 0.54, -0.11, 0.21, 0.81],
+        [-0.31, 0.62, -0.08, 0.17, 0.81],
+        [0.12, 0.55, -0.04, 0.14, 0.71],
+        [0.61, 0.39, -0.03, 0.092, 0.57],
+        [1.13, 0.012, 0.01, 0.024, 0.29],
+      ],
+      0.78,
+      0.35,
+    );
+    foil(
+      [
+        [-1.32, 0.008, 0.12, 0.14, 1.35],
+        [-0.94, 0.145, 0.02, 0.34, 1.28],
+        [-0.26, 0.23, -0.1, 0.28, 1.2],
+        [0.44, 0.21, -0.11, 0.19, 1.14],
+        [1.25, 0.14, -0.06, 0.12, 1.02],
+        [1.96, 0.062, 0.03, 0.14, 0.87],
+        [2.33, 0.004, 0.18, 0.192, 0.76],
+      ],
+      0.54,
+      0.55,
+    );
+    foil(
+      [
+        [-1.64, 0.004, 0.57, 0.59, 1.52],
+        [-1.33, 0.046, 0.24, 0.65, 1.42],
+        [-0.96, 0.065, 0.12, 0.48, 1.32],
+        [-0.45, 0.004, 0.12, 0.14, 1.24],
+      ],
+      1.03,
+      1.18,
+    );
+  } else if (model === 'oracle') {
+    foil(
+      [
+        [-1.02, 0.015, 0.04, 0.06, 0.46],
+        [-0.73, 0.34, -0.11, 0.16, 0.6],
+        [-0.09, 0.7, -0.15, 0.14, 0.8],
+        [0.33, 0.6, -0.09, 0.12, 0.83],
+        [0.83, 0.28, -0.04, 0.134, 0.72],
+        [1.1, 0.008, 0.04, 0.06, 0.63],
+      ],
+      2.08,
+      0.3,
+    );
+    foil(
+      [
+        [-0.93, 0.005, 0.42, 0.44, 1.54],
+        [-0.56, 0.158, 0.07, 0.49, 1.48],
+        [0.06, 0.235, -0.16, 0.26, 1.39],
+        [0.7, 0.176, -0.17, 0.13, 1.21],
+        [1.28, 0.087, -0.06, 0.07, 0.92],
+        [1.59, 0.004, 0.04, 0.06, 0.61],
+      ],
+      0.84,
+      0.46,
+    );
+    // A partly open, tilted induction hoop, supported at both wing roots.
+    const support = new THREE.Group();
+    wing.add(support);
+    support.position.set(0, 0.06, -0.33);
+    support.rotation.x = -0.43;
+    const arc = (r, d, start, end, material, z = 0) => {
+      const hoop = part(
+        support,
+        new THREE.TorusGeometry(r, d, 10, Math.ceil((end - start) * 20), end - start),
+        material,
+        0,
+        0,
+        z,
+      );
+      hoop.rotation.z = start;
+    };
+    arc(1.105, 0.097, -0.91, 1.47, body);
+    arc(1.105, 0.061, 1.45, Math.PI / 2, alloy);
+    arc(1.105, 0.042, -1.13, -0.9, alloy);
+    arc(0.998, 0.016, -1.11, Math.PI / 2, lamp);
+    arc(1.108, 0.022, 0.27, 1.38, lamp, 0.092);
+    arc(1.108, 0.022, 0.27, 1.38, lamp, -0.092);
+    for (const a of [0.38, 1.39, -0.86]) {
+      const cap = part(
+        support,
+        new THREE.SphereGeometry(0.107, 24, 12),
+        alloy,
+        1.104 * Math.cos(a),
+        1.104 * Math.sin(a),
+        0,
+      );
+      cap.scale.set(1, 1.65, 1);
+      cap.rotation.z = a;
+    }
+  } else if (model === 'phantom') {
+    // Low swept wings. Slightly raised tips and a concave trailing edge.
+    foil(
+      [
+        [-1.76, 0.007, 0.39, 0.405, 2.09],
+        [-1.35, 0.211, 0.18, 0.33, 1.93],
+        [-0.95, 0.39, 0.025, 0.22, 1.68],
+        [-0.55, 0.61, -0.088, 0.185, 1.235],
+        [-0.25, 0.78, -0.096, 0.18, 0.824],
+        [0.21, 0.625, -0.069, 0.158, 0.676],
+        [0.81, 0.322, -0.04, 0.138, 0.436],
+        [1.44, 0.024, 0.021, 0.055, 0.18],
+      ],
+      0.48,
+      0.38,
+    );
+    foil(
+      [
+        [-1.34, 0.01, 0.03, 0.05, 0.65],
+        [-1.05, 0.32, -0.15, 0.18, 0.64],
+        [-0.72, 0.59, -0.18, 0.21, 0.75],
+        [-0.3, 0.63, -0.14, 0.229, 0.73],
+        [0.34, 0.37, -0.08, 0.158, 0.51],
+        [0.85, 0.007, 0.08, 0.102, 0.31],
+      ],
+      1.03,
+      0.26,
+    );
+  }
+}
+
+const profile = {
+  // nose, turbine position, pod nose, turbine width, fin height, hull beam
+  interceptor: [1.51, 0.73, 1.02, 0.92, 0.72, 0.95],
+  vanguard: [2.41, 0.69, 0.71, 1, 0.95, 1],
+  phantom: [1.7, 0.58, 0.36, 0.9, 0.16, 1.13],
+  titan: [1.41, 0.81, 0.96, 1.33, 0.62, 1.31],
+  spectre: [2.59, 0.79, 0.81, 1.36, 0.45, 0.76],
+  oracle: [1.77, 0.61, 0.88, 0.98, 0.36, 1.04],
+};
+
+export function createCraft(row, place = 0) {
+  const design = designOf(row);
+  const [nose, podX, podNose, radius, finHeight, beam] = profile[design.hull];
   const leader = place === 1;
   const ship = new THREE.Group(),
     engines = [],
     fins = [];
-  let seed = 0;
-  for (const ch of identity) seed = (Math.imul(seed, 31) + ch.codePointAt(0)) >>> 0;
-  const fork = seed % 4 === 0,
-    manta = seed % 4 === 3;
-  const span = manta ? 1.36 : fork ? 1.0 : 1.13,
-    nose = fork ? 1.24 : manta ? 1.57 : 1.94;
-  const body = paint(leader ? '#89877e' : manta ? '#70777e' : '#8d9ba9', 0.83, 0.27, 0.6);
-  const lower = paint('#192331', 0.72, 0.28, 0.32);
-  const alloy = paint(leader ? '#efba71' : color, 0.75, 0.22, 0.57);
-  const trim = paint('#bcc7ce', 0.9, 0.21);
-  const glass = paint('#173545', 0.58, 0.105, 1);
-  const lamp = new THREE.MeshBasicMaterial({ color: leader ? '#ffe9ab' : '#b5eeff', toneMapped: false });
+  const color = options.accent[design.accent],
+    lightColor = lights[design.lights],
+    jetColor = jets[design.engine];
+  const body = paint(options.primary[design.primary], 0.61, 0.26, 0.55);
+  const lower = paint('#172032', 0.72, 0.29, 0.32);
+  const alloy = paint(color, 0.46, 0.23, 0.55);
+  const trim = paint(row.record?.best >= 2 ? '#ffbe48' : '#c3d1de', 0.85, 0.21);
+  const glass = paint(options.canopy[design.canopy], 0.52, 0.105, 1);
+  const lamp = new THREE.MeshBasicMaterial({ color: lightColor, toneMapped: false });
+  const nozzle = new THREE.MeshBasicMaterial({ color: jetColor, toneMapped: false });
+  const gold = row.record?.wins && paint('#ffbf40', 0.54, 0.2, 0.6);
   const hull = [
     [-1.48, 0.025, -0.05, 0.07],
     [-1.25, 0.31, -0.16, 0.26],
@@ -202,6 +444,7 @@ export function createCraft(color, identity, place) {
     [nose * 0.84, 0.13, -0.073, 0.094],
     [nose, 0.006, -0.003, 0.012],
   ];
+  for (const section of hull) section[1] *= beam;
   const canopy = [
     [-1.02, 0.009, 0.29, 0.31],
     [-0.75, 0.23, 0.28, 0.46],
@@ -220,24 +463,56 @@ export function createCraft(color, identity, place) {
   // A dorsal stripe on the elongated nose is inlaid into the upper skin.
   part(ship, skin(hull, 1.47, 1.66, 0.01), alloy);
 
-  const insignia = raceMark(place, color);
-  const jetColor = leader ? '#ff9e38' : fork ? '#62dfff' : manta ? '#aaa0ff' : '#83c7ff';
+  function addEngine(parent, x, phase, z = 0) {
+    const mount = new THREE.Group();
+    mount.position.set(x, 0, z);
+    parent.add(mount);
+    // Turned-metal exhaust bell, retaining collars and a recessed emitter.
+    const bell = part(
+      mount,
+      new THREE.LatheGeometry(
+        [
+          [0.106, -0.135],
+          [0.151, -0.14],
+          [0.176, -0.11],
+          [0.187, -0.07],
+          [0.182, -0.034],
+          [0.172, 0.012],
+          [0.162, 0.1],
+          [0.131, 0.133],
+        ].map(([r, y]) => new THREE.Vector2(r, y)),
+        48,
+      ),
+      trim,
+      0,
+      0.041,
+      -1.42,
+    );
+    bell.rotation.x = Math.PI / 2;
+    const throat = part(mount, new THREE.CircleGeometry(0.151, 48), lower, 0, 0.041, -1.55);
+    throat.rotation.y = Math.PI;
+    part(mount, new THREE.TorusGeometry(0.135, 0.014, 10, 48), nozzle, 0, 0.041, -1.56);
+    const jet = exhaustMaterial(jetColor, leader, phase * 0.9);
+    const plasma = part(mount, new THREE.PlaneGeometry(1, 1), jet, 0, 0.041, -1.565);
+    const halo = part(mount, new THREE.PlaneGeometry(1, 1), ignitionHalo(jet), 0, 0.041, -1.575);
+    for (const effect of [plasma, halo]) {
+      effect.frustumCulled = false;
+      effect.renderOrder = 3;
+      effect.raycast = () => {};
+    }
+    engines.push(jet.uniforms);
+  }
+
+  const insignia = place && raceMark(place, color);
   for (const sign of [-1, 1]) {
     const wing = new THREE.Group();
     wing.scale.x = sign;
     ship.add(wing);
-    const foil = [
-      [-1.42, 0.018, 0.04, 0.064, span],
-      [-1.2, 0.29, -0.05, 0.14, span * 0.8],
-      [-0.76, 0.51, -0.1, 0.18, span * 0.69],
-      [-0.06, 0.36, -0.07, 0.16, 0.61],
-      [0.62, 0.16, -0.024, 0.111, 0.39],
-      [0.94, 0.008, 0.03, 0.04, 0.27],
-    ];
-    part(wing, skin(foil), body);
-    part(wing, skin(foil, 0.25, 0.45, 0.008), alloy);
-    const podX = fork ? 0.83 : 0.72;
-    const podNose = fork ? 1.55 : 0.53;
+    airframe(wing, design.hull, body, alloy, lower, lamp);
+    const turbine = new THREE.Group();
+    turbine.scale.set(radius, radius, 1);
+    turbine.position.x = podX * (1 - radius);
+    wing.add(turbine);
     const pod = [
       [-1.44, 0.17, -0.115, 0.19, podX],
       [-1.24, 0.235, -0.19, 0.27, podX],
@@ -246,17 +521,23 @@ export function createCraft(color, identity, place) {
       [podNose * 0.55, 0.135, -0.06, 0.15, podX],
       [podNose, 0.006, 0.024, 0.04, podX],
     ];
-    part(wing, skin(pod), lower);
-    part(wing, skin(pod, 0.25, Math.PI - 0.25, 0.005), alloy);
-    part(wing, skin(pod, 1.2, 1.88, 0.009), body);
-    const emblem = skin(pod, 0.06, 1.3, 0.013);
-    const uv = emblem.attributes.uv;
-    if (sign > 0) for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
-    part(wing, emblem, insignia);
+    part(turbine, skin(pod), lower);
+    part(turbine, skin(pod, 0.25, Math.PI - 0.25, 0.005), body);
+    part(turbine, skin(pod, 1.2, 1.88, 0.009), alloy);
+    if (gold)
+      for (let j = 0; j < Math.min(4, row.record.wins); j++) {
+        part(turbine, new THREE.TorusGeometry(0.254, 0.022, 6, 36), gold, podX, 0.05, -0.91 + j * 0.086);
+      }
+    if (insignia) {
+      const emblem = skin(pod, 0.06, 1.3, 0.013);
+      const uv = emblem.attributes.uv;
+      if (sign > 0) for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
+      part(turbine, emblem, insignia);
+    }
     // Heat bands break up the polished nacelle just ahead of the exhaust bell.
     for (const offset of [0, 0.067, 0.137]) {
       const band = part(
-        wing,
+        turbine,
         new THREE.TorusGeometry(0.202, 0.011, 6, 48),
         lower,
         podX,
@@ -269,14 +550,15 @@ export function createCraft(color, identity, place) {
     // Swept stabilizers emerge from the nacelle in a continuous curve.
     const fin = [
       [-1.46, 0.008, 0.38, 0.395, podX + 0.16],
-      [-1.31, 0.036, 0.145, manta ? 0.45 : 0.64, podX + 0.12],
-      [-1.05, 0.058, 0.12, manta ? 0.43 : 0.54, podX + 0.07],
+      [-1.31, 0.036, 0.145, 0.64, podX + 0.12],
+      [-1.05, 0.058, 0.12, 0.54, podX + 0.07],
       [-0.76, 0.064, 0.14, 0.32, podX + 0.035],
       [-0.48, 0.009, 0.18, 0.194, podX],
     ];
     const hinge = new THREE.Group();
     hinge.position.set(podX, 0.14, -0.85);
-    wing.add(hinge);
+    turbine.add(hinge);
+    hinge.scale.y = finHeight;
     part(hinge, skin(fin).translate(-podX, -0.14, 0.85), lower);
     part(hinge, skin(fin, 0.8, 2.36, 0.004).translate(-podX, -0.14, 0.85), alloy);
     fins.push(hinge);
@@ -293,7 +575,7 @@ export function createCraft(color, identity, place) {
     );
     for (let i = 0; i < 4; i++) {
       const vent = part(
-        wing,
+        turbine,
         new THREE.SphereGeometry(1, 16, 8),
         lower,
         podX,
@@ -304,40 +586,10 @@ export function createCraft(color, identity, place) {
       vent.rotation.y = -0.24;
     }
 
-    // Turned-metal exhaust bell, retaining collars and a recessed emitter.
-    const bell = part(
-      wing,
-      new THREE.LatheGeometry(
-        [
-          [0.106, -0.135],
-          [0.151, -0.14],
-          [0.176, -0.11],
-          [0.187, -0.07],
-          [0.182, -0.034],
-          [0.172, 0.012],
-          [0.162, 0.1],
-          [0.131, 0.133],
-        ].map(([r, y]) => new THREE.Vector2(r, y)),
-        48,
-      ),
-      trim,
-      podX,
-      0.041,
-      -1.42,
-    );
-    bell.rotation.x = Math.PI / 2;
-    const throat = part(wing, new THREE.CircleGeometry(0.151, 48), lower, podX, 0.041, -1.55);
-    throat.rotation.y = Math.PI;
-    part(wing, new THREE.TorusGeometry(0.135, 0.014, 10, 48), lamp, podX, 0.041, -1.56);
-    const jet = exhaustMaterial(jetColor, leader, sign * 0.9);
-    const plasma = part(wing, new THREE.PlaneGeometry(1, 1), jet, podX, 0.041, -1.565);
-    const halo = part(wing, new THREE.PlaneGeometry(1, 1), ignitionHalo(jet), podX, 0.041, -1.575);
-    for (const effect of [plasma, halo]) {
-      effect.frustumCulled = false;
-      effect.renderOrder = 3;
-      effect.raycast = () => {};
+    addEngine(turbine, podX, sign);
+    if (design.hull === 'titan') {
+      addEngine(wing, 1.414, sign * 2, 0.29);
     }
-    engines.push(jet.uniforms);
   }
   // Light lands under the hull and brightens as its engines spool up.
   const wash = new THREE.ShaderMaterial({
@@ -352,14 +604,73 @@ export function createCraft(color, identity, place) {
   const spill = new THREE.Mesh(new THREE.PlaneGeometry(3.45, 2.8), wash);
   spill.rotation.x = -Math.PI / 2;
   spill.raycast = () => {};
+  // A broken shell shows the last quarter of the available loss cushion.
+  const shield = part(
+    ship,
+    new THREE.SphereGeometry(1, 32, 16),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { room: { value: 1 } },
+      vertexShader: `varying vec3 v,n,p;void main(){p=position;vec4 mv=modelViewMatrix*vec4(position,1.);
+      v=-mv.xyz;n=normalMatrix*normal;gl_Position=projectionMatrix*mv;}`,
+      fragmentShader: `varying vec3 v,n,p;uniform float room;
+      void main(){float rim=pow(1.-abs(dot(normalize(v),normalize(n))),2.);
+      float a=fract(atan(p.x,p.z)*1.91+.04*p.y);
+      gl_FragColor=vec4(1.,.24,.08,step(a,.16+room*2.9)*rim*.75);}`,
+    }),
+  );
+  shield.scale.set(
+    design.hull === 'phantom' || design.hull === 'vanguard' ? 2.56 : 2.05,
+    design.hull === 'oracle' ? 1.43 : 1.04,
+    Math.max(2.35, nose + 0.2),
+  );
+  shield.raycast = () => {};
+  const normal = new THREE.Color(jetColor),
+    amber = new THREE.Color('#ff771c');
+  let current;
+  function setTelemetry(next) {
+    current = next;
+    const dd = next.drawdown;
+    const room = dd?.mll && dd.cushion != null ? dd.cushion / dd.mll : 1;
+    shield.visible = !dd?.breached && room < 0.25;
+    shield.material.uniforms.room.value = Math.max(0, room);
+    lamp.color.set(dd?.breached ? '#28313b' : lightColor);
+    nozzle.color.set(dd?.breached ? '#28313b' : jetColor);
+  }
+  setTelemetry(row);
   const updateEngines = (amount, seconds, bank) => {
     for (const fin of fins) fin.rotation.z = -0.14 - bank * 0.69;
-    const throttle = (leader ? 0.76 : 0.035) + amount * (leader ? 0.72 : 0.94);
+    const off = current.drawdown?.breached;
+    const ret = current.week_return ?? current.overall?.return_pct ?? 0;
+    const flicker =
+      ret < 0 && seconds ? 0.52 + 0.14 * Math.sin(seconds * 7) + 0.08 * Math.cos(seconds * 13) : 0;
+    const elapsed = Date.now();
+    const burst = (stamp) =>
+      seconds && stamp ? THREE.MathUtils.clamp(1 - (elapsed - stamp) / 1800, 0, 1) : 0;
+    const throttle = off
+      ? 0
+      : (leader ? 0.64 : 0.062) +
+        amount * (leader ? 0.72 : 0.94) +
+        Math.min(0.54, Math.max(0, ret) * 0.38) +
+        burst(current.flight?.ignition) * 0.85 +
+        flicker * 0.13;
+    const pulse = off ? 0 : Math.sin(Math.PI * burst(current.flight?.pulse));
+    body.emissive.copy(normal).multiplyScalar(pulse * 0.82);
     for (const uniforms of engines) {
+      uniforms.tint.value.copy(normal).lerp(amber, flicker);
       uniforms.power.value = throttle;
       uniforms.time.value = seconds;
     }
     wash.uniforms.power.value = throttle;
   };
-  return { ship, spill, updateEngines };
+  // Keep the swept tips inside the podium and the halo above the deck.
+  // Both scenes use the same fit when handing off the first launch.
+  const fit = {
+    scale: design.hull === 'phantom' ? 0.85 : design.hull === 'vanguard' ? 0.89 : 1,
+    clearance: design.hull === 'oracle' ? (leader ? 0.14 : 0.34) : 0,
+    tagHeight: design.hull === 'oracle' ? 1.16 : 0.63,
+  };
+  return { ship, spill, fit, updateEngines, setTelemetry };
 }

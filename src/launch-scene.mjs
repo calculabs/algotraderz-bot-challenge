@@ -258,6 +258,8 @@ export function createScene(bay, initialPhase) {
     wideRows = fleetRows(rows.length, scored, true);
     narrowRows = fleetRows(rows.length, scored, false);
     fleet.forEach(({ label, name, figures }, i) => {
+      fleet[i].setTelemetry(rows[i]);
+      fleet[i].row = rows[i];
       const values = rows[i].figures;
       figures.hidden = !values;
       figures.textContent = values ? `${values.percent} · ${values.pnl}` : '';
@@ -278,18 +280,7 @@ export function createScene(bay, initialPhase) {
     labels.replaceChildren();
     hover = -1;
     fleet = rows.map(({ name, url }, i) => {
-      const color = [
-        '#ac95ff',
-        '#83c5ff',
-        '#79e6fa',
-        '#8bf9d8',
-        '#ffa657',
-        '#ff8764',
-        '#60b6ed',
-        '#9fa5ff',
-        '#ffc07a',
-      ][i % 9];
-      const craft = createCraft(color, name, 11 + i);
+      const craft = createCraft(rows[i]);
       const { ship, spill } = craft;
       scene.add(ship);
       dock.add(spill);
@@ -463,7 +454,7 @@ export function createScene(bay, initialPhase) {
       e.heat = reduce.matches ? amt : damp(e.heat, amt, 5, dt);
       const power = e.heat + hit * 0.4;
       const pulse = reduce.matches ? 0 : Math.sin(t * 2.35 + 2.4 * i);
-      const resting = 1.1 + 0.08 * pulse + 0.25 * e.heat;
+      const resting = 1.1 + 0.08 * pulse + 0.25 * e.heat + e.fit.clearance * scale;
       const lane = yaw * 0.08 + col * 0.18;
       pad.position.set(x / dock.scale.x, 0.014, z / dock.scale.z);
       pad.scale.set(scale / dock.scale.x, scale, scale / dock.scale.z);
@@ -491,11 +482,11 @@ export function createScene(bay, initialPhase) {
           pitch -= 0.38 * lift * (1 - cut);
           thrust += 1.85 * lift;
           const sec = ((now / 1000) * TAU) / 5.6;
-          sy = lerp(sy, places[0].height * 0.66 + 1.55 + 0.23 * Math.sin(sec), settle);
+          sy = lerp(sy, places[0].height * 0.66 + 1.55 + champion.fit.clearance + 0.23 * Math.sin(sec), settle);
           pitch = lerp(pitch, -0.3 - 0.105 * Math.sin(sec + 0.52), settle);
           sz = lerp(sz, 0.18 - 0.05 * Math.sin(sec), settle);
           roll = lerp(roll, 0.025, settle);
-          s = lerp(s, 1.18, settle) + 0.18 * b;
+          s = lerp(s, 1.18 * champion.fit.scale, settle) + 0.18 * b;
           thrust = lerp(thrust, 0.88, settle);
         } else {
           sy -= 5 * dive;
@@ -557,7 +548,7 @@ export function createScene(bay, initialPhase) {
   }
   function launch(index, finish) {
     chosen = index;
-    champion = createCraft(places[0].color, fleet[index].name, 1);
+    champion = createCraft(fleet[index].row, 1);
     scene.add(champion.ship, theater);
     disposeGroup(champion.spill);
     landscape(theater);

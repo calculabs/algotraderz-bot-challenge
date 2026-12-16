@@ -1,3 +1,4 @@
+import { craftKey } from './fleet.mjs';
 import * as THREE from './vendor/three/three.module.min.js';
 import { createCraft } from './podium-craft.mjs';
 
@@ -305,10 +306,10 @@ function chaseLane(row, i, sky, env) {
   scene.add(key, rim);
   const lane = hyperspace(scene, 9157 + 811 * i);
   lane.streaks.visible = true;
-  const { ship, spill, updateEngines } = createCraft(places[i].color, row.name || '', i + 1);
+  const { ship, spill, fit, updateEngines, setTelemetry } = createCraft(row, i + 1);
   disposeGroup(spill);
   scene.add(ship);
-  return { i, scene, lane, ship, updateEngines, camera: new THREE.PerspectiveCamera(27, 1, 0.1, 150) };
+  return { i, scene, lane, ship, fit, updateEngines, setTelemetry, camera: new THREE.PerspectiveCamera(27, 1, 0.1, 150) };
 }
 
 function platform(scene, place, active) {
@@ -553,8 +554,8 @@ export function createArena(host, openShip, showTrader) {
       const unitsPerPixel = 2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / h;
       lift += boost * Math.min(72, h * 0.27) * unitsPerPixel;
       pitch -= boost * 0.42;
-      ship.scale.setScalar((i === 0 ? 1.18 : 1.01) * (1 + boost * 0.22));
-      ship.position.set(Math.sin(heading) * advance, place.height * 0.66 + lift, Math.cos(heading) * advance);
+      ship.scale.setScalar(entry.fit.scale * (i === 0 ? 1.18 : 1.01) * (1 + boost * 0.22));
+      ship.position.set(Math.sin(heading) * advance, place.height * 0.66 + lift + entry.fit.clearance, Math.cos(heading) * advance);
       const yawOnHover = direction * 0.018;
       ship.rotation.set(pitch, heading + bank * yawOnHover, roll, 'YXZ');
       spill.position.x = -Math.sin(heading) * 0.74;
@@ -569,7 +570,7 @@ export function createArena(host, openShip, showTrader) {
     const occupied = [];
     for (const entry of entries) {
       const card = tags[entry.i];
-      canopy.set(0, 0.63, -0.12).applyMatrix4(entry.ship.matrixWorld).project(camera);
+      canopy.set(0, entry.fit.tagHeight, -0.12).applyMatrix4(entry.ship.matrixWorld).project(camera);
       const rect = pinTag(card, canopy, w, h, entry.i !== 0);
       const blocked = occupied.some(r =>
         r.right + 4 > rect.left && r.left < rect.right + 4 &&
@@ -590,7 +591,8 @@ export function createArena(host, openShip, showTrader) {
     // Stagger the gold card above the blue ones on phones.
     const gap = solo ? (w < 520 ? 16 : 30)
       : side ? (w < 520 ? 14 : 25) : (w < 460 ? 60 : 30);
-    const top = Math.max(8, y - height - gap);
+    // Tall hulls can push the leader card into the orbit hint on phones.
+    const top = Math.max(!solo && w < 640 ? 42 : 8, y - height - gap);
     card.style.transform = `translate3d(${left.toFixed(1)}px,${top.toFixed(1)}px,0)`;
     card.style.setProperty('--pin-x', `${(x - left).toFixed(1)}px`);
     card.style.setProperty('--stem', `${Math.max(0, y - top - height).toFixed(1)}px`);
@@ -640,7 +642,7 @@ export function createArena(host, openShip, showTrader) {
       chaseRenderer.render(lane.scene, view);
       ctx.drawImage(chaseRenderer.domElement, 0, 0, w, h);
       if (lane.tag) {
-        canopy.set(0, 0.63, -0.12).applyMatrix4(lane.ship.matrixWorld).project(view);
+        canopy.set(0, lane.fit.tagHeight, -0.12).applyMatrix4(lane.ship.matrixWorld).project(view);
         pinTag(lane.tag, canopy, canvas.clientWidth, canvas.clientHeight);
       }
     }
@@ -763,7 +765,7 @@ export function createArena(host, openShip, showTrader) {
       render(performance.now());
     },
     update(rows, champion, chaseCanvases = []) {
-      const key = JSON.stringify([champion, rows.map((r) => [r.name, r.url])]);
+      const key = JSON.stringify([champion, rows.map(craftKey)]);
       if (key !== signature) {
         signature = key;
         hovered = plateFocus = undefined;
@@ -786,7 +788,7 @@ export function createArena(host, openShip, showTrader) {
           if (solo) deck.add(group);
           if (!row) continue;
           group.userData.place = i;
-          const { ship, spill, updateEngines } = createCraft(place.color, row.name || '', i + 1);
+          const { ship, spill, fit, updateEngines, setTelemetry } = createCraft(row, i + 1);
           // The same pick volume spans the resting and banked poses, so lifting a ship
           // cannot move its click target away from a stationary pointer.
           const hit = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshBasicMaterial());
@@ -802,7 +804,7 @@ export function createArena(host, openShip, showTrader) {
           ship.traverse((o) => {
             if (o.isMesh && !o.material.transparent) o.castShadow = true;
           });
-          entries.push({ ship, spill, place, i, gauge, updateEngines, throttle: 0, boost: 0, linked: !!row.url });
+          entries.push({ ship, spill, fit, place, i, gauge, updateEngines, setTelemetry, throttle: 0, boost: 0, linked: !!row.url });
         }
         renderer.shadowMap.needsUpdate = true;
         for (const lane of chase) disposeGroup(lane.scene);
@@ -820,7 +822,9 @@ export function createArena(host, openShip, showTrader) {
         });
       }
       updateReadout();
-      for (const { i, gauge } of entries) {
+      for (const lane of chase) lane.setTelemetry(rows[lane.i]);
+      for (const { i, gauge, setTelemetry } of entries) {
+        setTelemetry(rows[i]);
         if (!gauge) continue;
         const dd = rows[i].drawdown;
         gauge.visible = Number.isFinite(dd?.cushion) && dd.mll > 0;

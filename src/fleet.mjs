@@ -1,0 +1,135 @@
+// The bot, hangar and all renderers share this catalogue. A class is a pilot's
+// cosmetic choice, never a deduction about their actual trading strategy.
+export const hulls = {
+  interceptor: ['Interceptor', 'Scalper', 'Compact hull with forked, forward-swept wingtips.'],
+  vanguard: ['Vanguard', 'Trend follower', 'A long nose, small forewings and upswept crescent tips.'],
+  phantom: ['Phantom', 'Mean reversion', 'Low manta wings with curved edges and raised tips.'],
+  titan: ['Titan', 'Position trader', 'Broad armored shoulders and four engines.'],
+  spectre: ['Spectre', 'Breakout', 'Three racing points with twin outer fins.'],
+  oracle: ['Oracle', 'Adaptive', 'A tilted induction halo between curved sensor blades.'],
+};
+export const paints = {
+  pearl: '#d4d6d5',
+  graphite: '#39414e',
+  cobalt: '#48648c',
+  ice: '#91b4c6',
+  lagoon: '#4f8983',
+  iris: '#857ca5',
+  rose: '#a86471',
+  ember: '#bc704d',
+  solar: '#c5a370',
+};
+// The second row mirrors the neutral, cool and warm families above it.
+const darkPaints = {
+  gunmetal: '#414448',
+  obsidian: '#17191f',
+  midnight: '#16294c',
+  petrol: '#1c414e',
+  spruce: '#183c34',
+  plum: '#392947',
+  oxblood: '#551f2c',
+  bronze: '#5a3625',
+  olive: '#404128',
+};
+const canopyTints = {
+  silver: '#99a7b7',
+  smoke: '#242329',
+  sapphire: '#224e9b',
+  ocean: '#103849',
+  jade: '#197362',
+  violet: '#674696',
+  garnet: '#932f51',
+  copper: '#b15c31',
+  amber: '#ca943c',
+};
+export const jets = {
+  ice: '#99c9e3',
+  lagoon: '#79c2b3',
+  iris: '#ac9acc',
+  rose: '#d38b9a',
+  solar: '#e3ac75',
+};
+export const lights = { pearl: paints.pearl, graphite: paints.graphite, ...jets };
+export const options = {
+  hull: hulls,
+  primary: { ...paints, ...darkPaints },
+  accent: paints,
+  canopy: canopyTints,
+  lights,
+  engine: jets,
+};
+export const titleCase = (s) => s[0].toUpperCase() + s.slice(1);
+
+export function designOf(row) {
+  let hash = 0;
+  for (const c of row.url || row.name || '') hash = (Math.imul(hash, 31) + c.codePointAt(0)) >>> 0;
+  const classes = Object.keys(hulls);
+  const hull = classes[(hash >>> 10) % classes.length];
+  const [primary, accent, engine] = {
+    interceptor: ['pearl', 'ice', 'ice'],
+    vanguard: ['pearl', 'ember', 'solar'],
+    phantom: ['graphite', 'iris', 'iris'],
+    titan: ['ember', 'graphite', 'solar'],
+    spectre: ['cobalt', 'solar', 'ice'],
+    oracle: ['lagoon', 'pearl', 'lagoon'],
+  }[hull];
+  const design = { hull, primary, accent, canopy: 'ocean', engine };
+  for (const key of Object.keys(options)) {
+    const value = row.ship?.[key];
+    if (typeof value === 'string' && Object.hasOwn(options[key], value)) design[key] = value;
+  }
+  // Older designs used the engine tint on the hull. Preserve that initial look
+  // before the editor or /ship changes either channel independently.
+  design.lights ??= design.engine;
+  return design;
+}
+
+export const craftKey = (row) => [row.name, row.url, row.ship, row.record?.wins, row.record?.best];
+export const recordKey = (row) => JSON.stringify([row.owner ?? null, row.url]);
+
+// Only compare successive, valid weekly observations. Day tabs and ranking
+// changes reuse the event timestamp so switching views cannot replay a trade.
+export function trackFlights(data, previous, now = Date.now()) {
+  const prior = new Map(
+    previous?.week.start === data.week.start ? previous.rows.map((r) => [recordKey(r), r.flight]) : [],
+  );
+  for (const row of data.rows) {
+    const old = prior.get(recordKey(row));
+    if (row.source === 'error') {
+      row.flight = old;
+      continue;
+    }
+    const { trades, pnl, mfe } = row.overall;
+    const peak = Math.max(0, old?.peak ?? 0, mfe ?? pnl, pnl);
+    const newTrade = old && trades > old.trades;
+    row.flight = {
+      trades,
+      peak,
+      ignition: newTrade ? now : old?.ignition,
+      pulse: newTrade && peak > old.peak ? now : old?.pulse,
+    };
+  }
+}
+
+// One record per account, idempotent across Friday cron retries. The maximum
+// streak unlocks the paint permanently, even after the streak ends.
+export function awardWeek(records, rows, winner, week) {
+  const next = { ...records };
+  for (const row of rows) {
+    if (!row.url || !row.overall?.trades || row.source === 'error') continue;
+    const key = recordKey(row),
+      last = next[key];
+    if (last?.week >= week) continue;
+    const won = row === winner;
+    const days = (Date.parse(week) - Date.parse(last?.week)) / 86400000;
+    const streak = won ? 1 + (Math.round(days) === 7 ? last.streak : 0) : 0;
+    next[key] = {
+      week,
+      weeks: (last?.weeks ?? 0) + 1,
+      wins: (last?.wins ?? 0) + Number(won),
+      streak,
+      best: Math.max(last?.best ?? 0, streak),
+    };
+  }
+  return next;
+}

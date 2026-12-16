@@ -1,8 +1,7 @@
 // Cloudflare Worker — Discord slash-command bot for the Algo Traderz weekly bot
-// challenge. Discord is the identity, so there's no login, no anonymous auth, and
-// no per-browser token to lose: each competitor is keyed by their Discord user id.
+// challenge. Each competitor is keyed by their Discord user id.
 //
-// This one Worker serves three things:
+//   POST /hangar/*   optional Discord sign-in and cosmetic saves
 //   POST /           Discord interactions endpoint (the slash commands)
 //   GET  /roster     public JSON the leaderboard site reads (CORS: *)
 //   GET|POST /feed/<id>  stats feeds for accounts TopstepX can't share (see "performance feeds")
@@ -17,14 +16,13 @@
 // A carried account that hasn't traded yet this week can still be swapped or dropped, so
 // nobody is stuck all week on an account they reset over the weekend.
 //
-// The Worker needs no bot token (it only verifies request signatures with the app's
-// public key and replies inline). The token is used solely by register.js, run once
-// from your laptop to publish the command list.
-
+import { handleHangar } from "./hangar.js";
 import { weekSchedule } from "../../src/calendar.mjs";
 import { MAX_ACCOUNTS_PER_PERSON } from "../../src/roster.mjs";
 import { computeMetrics, podiumOf } from "../../src/leaderboard.mjs";
 import { fetchTradeRows, fetchWeekActivity } from "../../src/topstep-api.mjs";
+
+import { options, designOf, recordKey, awardWeek } from "../../src/fleet.mjs";
 
 const JSON_HEADERS = { "content-type": "application/json" };
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type" };
@@ -147,7 +145,7 @@ async function readRoster(env, sched) {
   const active = await readActive(env, sched);
   return all
     .flatMap((e) => liveAccounts(e, sched, active).map((a) => ({
-      name: accountName(e.name, a.slot), url: a.url, accountId: a.accountId, joinedAt: a.joinedAt, owner: e.discordId
+      name: accountName(e.name, a.slot), slot: a.slot, ship: a.ship, url: a.url, accountId: a.accountId, joinedAt: a.joinedAt, owner: e.discordId
     })));
 }
 
@@ -362,6 +360,17 @@ async function personState(env, u, sched) {
   return { entry, found, left, tomb };
 }
 
+// Both Discord and the Hangar update the same slot without changing eligibility,
+// entry timestamps, inactive accounts or the competitor's display name.
+async function saveShip(env, found, account, ship) {
+  const current = designOf(account);
+  if (Object.keys(options).every(key => current[key] === ship[key])) return false;
+  account.ship = ship;
+  await env.ROSTER.put(rosterKey(found.discordId), JSON.stringify(found));
+  await rebuildRoster(env);
+  return true;
+}
+
 async function saveAccounts(env, u, state, accounts) {
   await env.ROSTER.put(rosterKey(u.id), JSON.stringify({
     discordId: u.id, name: displayName(u), accounts, updatedAt: new Date().toISOString()
@@ -457,6 +466,24 @@ async function swapAccount(interaction, env) {
 }
 
 const COMMANDS = {
+  async ship(interaction, env) {
+    const u = userOf(interaction);
+    const {entry, found} = await personState(env, u, weekSchedule());
+    if (!entry) return reply("Enter an account with `/join` before customizing a ship.");
+    const slot = optionValue(interaction, "slot") ?? (entry.accounts.length === 1 ? entry.accounts[0].slot : null);
+    const account = entry.accounts.find(a => a.slot === slot);
+    if (!account) return reply("Choose your account with `slot`:\n" + entry.accounts.map(a => `**${a.slot}** · ${accountName(entry.name, a.slot)}`).join("\n"));
+    const ship = designOf(account);
+    for (const [key, choices] of Object.entries(options)) {
+      const value = optionValue(interaction, key);
+      if (value === undefined) continue;
+      if (typeof value !== "string" || !Object.hasOwn(choices, value)) return reply("Choose a listed " + key + ".");
+      ship[key] = value;
+    }
+    const changed = await saveShip(env, found, account, ship);
+    return reply(`**${accountName(entry.name, slot)}** · ${ship.hull} · ${ship.primary} / ${ship.accent} · ${ship.canopy} canopy · ${ship.lights} running lights · ${ship.engine} engines\n` +
+      (changed ? "Saved. Allow a few minutes for the board to refresh." : "Use `/ship` to change the hull, primary, accent, canopy, running lights or engine color."));
+  },
   join: joinAccount,
   link: swapAccount,
 
@@ -716,11 +743,11 @@ const isFinalStandings = (standings, sched) =>
 
 // Once per week, after Friday's close, crown the champion. Idempotent: a KV marker per
 // week means repeated cron fires (or a redeploy) never double-post.
-async function announceChampion(env, sched) {
+async function announceChampion(env, sched, snapshot) {
   if (sched.phase !== "done") return; // week still running (or pre-season)
   const marker = announcedKey(sched);
   if (await env.ROSTER.get(marker)) return; // already crowned this week
-  const standings = await fetchStandings(env);
+  const standings = await snapshot();
   if (!isFinalStandings(standings, sched)) return; // wait for a clean post-close build
   const podium = pickPodium(standings);
   if (!podium.length) { await env.ROSTER.put(marker, "1"); return; } // nobody to crown; don't retry
@@ -735,16 +762,28 @@ async function announceChampion(env, sched) {
 // site publishes after the close. Sunday's rollover drops the rest. A scrape with any unread
 // account is skipped rather than taken as "no trades" — a TopstepX outage must not prune the
 // field; if no clean post-close scrape lands all weekend, nothing is recorded and nothing is pruned.
-async function recordWeekActivity(env, sched) {
+async function recordWeekActivity(env, sched, snapshot) {
   if (sched.phase !== "done") return;
   const key = activeKey(sched.weekStart);
   if ((await env.ROSTER.get(key)) != null) return;
-  const standings = await fetchStandings(env);
+  const standings = await snapshot();
   if (!isFinalStandings(standings, sched)) return;
   const rows = standings.rows || [];
   const traded = rows.filter((r) => r.account_id != null && (r.days_traded ?? 0) > 0).map((r) => r.account_id);
   await env.ROSTER.put(key, JSON.stringify(traded));
   console.log(`activity: ${traded.length} account(s) traded in week ${key.slice(7)}`);
+}
+
+// Independent of roster pruning and Discord delivery. Retry safely on the
+// next fire if a KV operation fails, using the same final snapshot as scoring.
+async function recordHonors(env, sched, snapshot) {
+  if (sched.phase !== "done") return;
+  const archive = await env.ROSTER.get("fleet:records", "json");
+  if (archive?.week >= sched.weekStart) return;
+  const standings = await snapshot();
+  if (!isFinalStandings(standings, sched)) return;
+  const records = awardWeek(archive?.records ?? {}, standings.rows || [], pickPodium(standings)[0], sched.weekStart);
+  await env.ROSTER.put("fleet:records", JSON.stringify({week: sched.weekStart, records}));
 }
 
 // ---- Sunday rollover: prune + notice ----
@@ -859,18 +898,27 @@ export default {
     // Phase-exclusive: the champion post and the week's activity record run after Friday's
     // close ("done"), the rollover prune and notice any time after Sunday's rollover ("pre"
     // or live). All self-gate on KV markers, so every cron fire runs them; the steady-state
-    // cost of a fire is 2 reads.
+    // cost is two reads during trading and three after close.
     // One schedule per fire: it's the costly call here (Intl) and the 10 ms free-plan CPU
     // budget applies to cron fires too. Failures are logged rather than swallowed — enable
     // observability in wrangler.toml to see them in the dashboard.
     const sched = weekSchedule(new Date());
-    ctx.waitUntil(announceChampion(env, sched).catch((e) => console.error("announce failed:", e)));
-    ctx.waitUntil(recordWeekActivity(env, sched).catch((e) => console.error("activity record failed:", e)));
+    let final;
+    const snapshot = () => final ??= fetchStandings(env);
+    ctx.waitUntil(recordHonors(env, sched, snapshot).catch(e => console.error("ship records failed:", e)));
+    ctx.waitUntil(announceChampion(env, sched, snapshot).catch((e) => console.error("announce failed:", e)));
+    ctx.waitUntil(recordWeekActivity(env, sched, snapshot).catch((e) => console.error("activity record failed:", e)));
     ctx.waitUntil(rollOverWeek(env, sched).catch((e) => console.error("rollover failed:", e)));
   },
 
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    if (url.pathname.startsWith("/hangar/")) {
+      return handleHangar(request, env, {
+        getState: id => personState(env, { id }, weekSchedule()), saveShip, accountName
+      });
+    }
 
     // CORS preflight for the site's roster fetch.
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -884,7 +932,17 @@ export default {
       const hit = await cache.match(request);
       if (hit) return hit;
       const roster = await readRoster(env, weekSchedule(new Date()));
-      const res = new Response(JSON.stringify(roster), {
+      let payload = roster;
+      if (url.searchParams.get("fleet") === "1") {
+        let records = {};
+        try { records = (await env.ROSTER.get("fleet:records", "json"))?.records ?? {}; }
+        catch (error) { console.warn("ship records unavailable:", error); }
+        // Never expose the historical roster of withdrawn Discord accounts.
+        for (const row of roster) row.record = records[recordKey(row)];
+        const seeds = Object.fromEntries(Object.entries(records).filter(([key]) => key.startsWith("[null,")));
+        payload = { roster, seeds };
+      }
+      const res = new Response(JSON.stringify(payload), {
         headers: { ...JSON_HEADERS, ...CORS, "cache-control": "public, max-age=60, s-maxage=60" }
       });
       ctx.waitUntil(cache.put(request, res.clone()));

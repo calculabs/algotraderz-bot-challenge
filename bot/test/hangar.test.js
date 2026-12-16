@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import worker from "../src/index.js";
+import { designOf } from "../../src/fleet.mjs";
+
+const alice = "111111111111111111", bob = "222222222222222222";
+const origin = "https://board.example";
+const login = { code: "test-code", verifier: "a".repeat(43) };
+const ship = { ...designOf({}), primary: "obsidian", canopy: "garnet", engine: "rose", lights: "ice" };
+const save = { slot: 2, url: "second", ship };
+
+function fixture(t, owner = alice) {
+  const user = { discordId: alice, name: "Alice", updatedAt: "original", accounts: [
+    { slot: 1, url: "first", accountId: 1 }, { slot: 2, url: "second", accountId: 2 },
+    { slot: 3, url: "inactive", accountId: 3 }
+  ] };
+  const store = new Map([
+    ["user:" + alice, JSON.stringify(user)],
+    ["user:" + bob, JSON.stringify({ discordId: bob, name: "Bob", accounts: [{ slot: 2, url: "bob", accountId: 4 }] })]
+  ]);
+  const env = {
+    SITE_URL: origin + "/board/", DISCORD_APP_ID: "1234",
+    ROSTER: {
+      get: key => key.startsWith("active:") ? [1, 2, 4] : JSON.parse(store.get(key) ?? "null"),
+      put(key, value, opts) {
+        if (key.startsWith("hangar:")) assert.equal(opts.expirationTtl, 3600);
+        store.set(key, value);
+      },
+      delete: key => store.delete(key),
+      list: ({ prefix }) => ({ keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })) })
+    }
+  };
+  t.mock.method(globalThis, "fetch", async (url, opts) => {
+    if (url === "https://discord.com/api/v10/oauth2/token") {
+      if (opts.body.get("code") !== login.code) return new Response(null, { status: 400 });
+      assert.deepEqual(Object.fromEntries(opts.body), {
+        grant_type: "authorization_code", client_id: env.DISCORD_APP_ID,
+        redirect_uri: env.SITE_URL, code: login.code, code_verifier: login.verifier
+      });
+      return Response.json({ access_token: "private-token", refresh_token: "private-refresh", scope: "identify" });
+    }
+    assert.equal(url, "https://discord.com/api/v10/users/@me");
+    assert.equal(opts.headers.Authorization, "Bearer private-token");
+    return Response.json({ id: owner });
+  });
+  function post(path, body = {}, token, from = origin, method = "POST") {
+    return worker.fetch(new Request("https://worker.example/hangar/" + path, {
+      method, headers: { Origin: from, "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify(body)
+    }), env);
+  }
+  return { post, store, env, user };
+}
+
+test("Hangar uses restricted CORS and never trusts a supplied Discord id", async t => {
+  const { post, store } = fixture(t);
+  const preflight = await post("save", {}, null, origin, "OPTIONS");
+  assert.equal(preflight.headers.get("access-control-allow-origin"), origin);
+  assert.equal((await post("login", login, null, "https://elsewhere.example")).status, 403);
+  assert.equal((await post("login", { ...login, verifier: "" })).status, 401);
+  assert.equal((await post("login", { ...login, code: "wrong" })).status, 401);
+  assert.equal((await post("save", save, "a".repeat(64))).status, 401);
+  const response = await post("login", { ...login, owner: bob });
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  const result = await response.json();
+  assert.deepEqual(result.accounts.map(a => a.name), ["Alice", "Alice #2"]);
+  assert.match(result.token, /^[0-9a-f]{64}$/);
+  assert.ok(!JSON.stringify(result).includes("private-"));
+  assert.ok(!JSON.stringify([...store]).includes(result.token));
+});
+
+test("only a current owned slot may save, with all six valid design fields and no stats", async t => {
+  const { post, env, user, store } = fixture(t);
+  const { token } = await (await post("login", login)).json();
+  const before = [...store];
+  for (const bad of [{ ...save, owner: bob }, { ...save, ship: { ...ship, trades: 7 } },
+    { ...save, ship: { ...ship, primary: "constructor" } }, { ...save, ship: { hull: "oracle" } }]) {
+    assert.equal((await post("save", bad, token)).status, 400);
+  }
+  for (const bad of [{ ...save, url: "bob" }, { ...save, url: "old-link" }, { ...save, slot: 3, url: "inactive" }]) {
+    assert.equal((await post("save", bad, token)).status, 409);
+  }
+  assert.deepEqual([...store], before);
+  assert.equal((await post("save", save, token)).status, 200);
+  user.accounts[1].ship = ship;
+  assert.deepEqual(env.ROSTER.get("user:" + alice), user);
+  assert.deepEqual(env.ROSTER.get("roster:all")[0], user);
+  assert.equal((await post("logout", {}, token)).status, 200);
+  assert.equal((await post("save", save, token)).status, 401);
+});
+
+test("an expired session fails even before KV cleanup", async t => {
+  const { post } = fixture(t);
+  const { token } = await (await post("login", login)).json();
+  const now = Date.now();
+  t.mock.method(Date, "now", () => now + 3600001);
+  assert.equal((await post("save", save, token)).status, 401);
+});
+
+test("Discord users without entries receive no write session", async t => {
+  const { post, store } = fixture(t, "333333333333333333");
+  assert.deepEqual(await (await post("login", login)).json(), { accounts: [] });
+  assert.equal(store.size, 2);
+});

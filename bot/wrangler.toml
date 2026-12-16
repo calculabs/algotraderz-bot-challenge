@@ -13,6 +13,9 @@ kv_namespaces = [
 # secret — it only verifies inbound request signatures.
 DISCORD_PUBLIC_KEY = "dc720a3c014be705579bfea87a40a5408a95bccb799a3b0b916aa6bcf9768083"
 
+# Public OAuth client id. Register SITE_URL verbatim as a redirect in Discord.
+DISCORD_APP_ID = "1525605285723508788"
+
 # Where /leaderboard points.
 SITE_URL = "https://calculabs.github.io/algotraderz-bot-challenge/"
 

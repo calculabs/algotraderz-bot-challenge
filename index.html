@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
+  <meta name="referrer" content="no-referrer" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Weekly Bot Challenge · Standings</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23141519'/%3E%3Cpath d='M4 25l4-9h4l-4 9zm7 0l7-16h4l-7 16zm7 0l9-21h4l-9 21z' fill='%23ff985c'/%3E%3C/svg%3E" />
@@ -13,19 +14,26 @@
 <body>
   <div class="topbar"><nav class="nav" aria-label="Main">
     <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span id="brandName">Algo Traderz</span></a>
-    <button class="join" id="manageBtn">＋ Join challenge</button>
+    <div class="nav-actions">
+      <button class="join" id="hangarBtn" disabled><svg viewBox="0 0 40 32" aria-hidden="true"><path fill="currentColor" d="M20 1 24 12 35 26 39 29 26 24 23 26 20 23 17 26 14 24 1 29 5 26 16 12Z"/></svg>Hangar</button>
+      <button class="join" id="manageBtn">＋ Join challenge</button>
+    </div>
   </nav></div>
   <main class="page" id="app"><div class="empty">Loading standings…</div></main>
 
   <div class="overlay" id="overlay">
     <div class="panel" id="panel" role="dialog" aria-modal="true" aria-label="Join the challenge"></div>
   </div>
+  <dialog id="hangar" aria-labelledby="hangarTitle"></dialog>
   <dialog class="flight-panel" id="flightPanel" aria-labelledby="flightName">
     <header class="flight-header">
       <div class="flight-rank" aria-hidden="true"></div>
       <div><small id="flightPlace"></small><h2 id="flightName"></h2></div>
       <button class="flight-close" type="button" aria-label="Close account stats">×</button>
     </header>
+    <div class="display-case"><div class="ship-view"></div>
+      <div class="model-info"><strong class="class-label"></strong><span class="honors"></span></div>
+    </div>
     <dl class="flight-stats"></dl>
     <a class="venture" id="ventureLink" target="_blank" rel="noreferrer">
       <strong>Venture out</strong><small id="flightDestination"></small><i aria-hidden="true">↗</i>
@@ -37,7 +45,9 @@
     import { resolveWeek, weekSchedule } from "./src/calendar.mjs";
     import { awaitingTrade, createLaunchBay, remainingFleet } from "./src/launch-bay.mjs";
     import { computeMetrics, buildRow, rankByScope, challengeInfo, podiumOf } from "./src/leaderboard.mjs";
-    import { fetchBotRoster, mergeRoster, eligibleForWeek, DISCORD_INVITE, MAX_ACCOUNTS_PER_PERSON } from "./src/roster.mjs";
+    import { installHangar, installFlightViewer } from "./src/hangar.mjs";
+    import { trackFlights, recordKey } from "./src/fleet.mjs";
+    import { fetchRoster, eligibleForWeek, DISCORD_INVITE, MAX_ACCOUNTS_PER_PERSON } from "./src/roster.mjs";
 
     const $ = (id) => document.getElementById(id);
 
@@ -173,18 +183,31 @@
     const chaseCanvases = () => Array.from(chase.querySelectorAll("canvas"));
     const flight = $("flightPanel"), venture = $("ventureLink");
     let flightSelection, flightRows = [];
+    const displayShip = installFlightViewer(flight);
+    const localDesigns = new Map();
+    const resumeHangar = installHangar(() => DATA?.rows?.length ? DATA.rows : CONFIG.participants, (row, ship, local) => {
+      if (local) localDesigns.set(recordKey(row), ship);
+      else {
+        for (const item of [...CONFIG.participants, ...(DATA?.rows || [])]) {
+          if (recordKey(item) === recordKey(row)) item.ship = ship;
+        }
+        rosterAt = Date.now();
+      }
+      draw();
+    });
 
     function fillFlight(row) {
       const index = arenaRows.indexOf(row);
       const onPodium = index >= 0;
-      const rank = onPodium ? index + 1 : row.traded ? row.rank : null;
+      const rank = onPodium ? index + 1 : row.traded && !row.drawdown?.breached ? row.rank : null;
       const status = row.source === "error" ? "Data unavailable"
         : !row.traded ? `No trades this ${SCOPE === "overall" ? "week" : "day"}`
         : row.account_size ? sizeShort(row.account_size) + " account" : "Competing";
       flight.style.setProperty("--medal", onPodium ? `var(--${MEDAL[index + 1]})` : "#79d8ff");
       flight.querySelector(".flight-rank").textContent = rank ? String(rank).padStart(2, "0") : "—";
-      $("flightPlace").textContent = onPodium ? ["First place", "Second place", "Third place"][index] : "Launch Bay · " + status;
+      $("flightPlace").textContent = onPodium ? ["First place", "Second place", "Third place"][index] : row.drawdown?.breached ? "Breached · Powered down" : "Launch Bay · " + status;
       $("flightName").textContent = row.name;
+      displayShip(row);
       const day = onPodium ? sessionStats(row, arenaSession, championArena) : sessionStats(row, SCOPE);
       flight.querySelector(".flight-stats").innerHTML = accountStats(row, day, {compact: flightSelection.view === "summary"});
       venture.href = row.url;
@@ -199,7 +222,7 @@
       flightRows = rows;
       if (!flight.open) return;
       const row = flightRow(flightSelection.name, flightSelection.url);
-      if (!row || row.drawdown?.breached) flight.close();
+      if (!row) flight.close();
       else fillFlight(row);
     }
     function openFlight(row, view) {
@@ -209,7 +232,7 @@
       flight.showModal();
     }
     $("app").addEventListener("click", event => {
-      const ship = event.target.closest("button.ident");
+      const ship = event.target.closest("button.ident, button.retired-ship");
       if (ship && !event.defaultPrevented) openFlight(flightRow(ship.dataset.account, ship.dataset.share), "details");
     });
     plates.addEventListener("click", event => {
@@ -378,13 +401,14 @@
       const status = breached ? `Breached${ddDay(row.drawdown) ? " · "+ddDay(row.drawdown) : ""}` :
         row.source === "error" ? "Data unavailable" : idle ? `No trades this ${SCOPE === "overall" ? "week" : "day"}` : "Competing";
       const key = row.url || row.name;
+      const retired = breached && row.url ? `<button type="button" class="retired-ship" aria-haspopup="dialog" data-account="${esc(row.name)}" data-share="${esc(row.url)}">View ship</button>` : "";
       return `<details class="entry" data-entry="${esc(key)}"${expanded.has(key) ? " open" : ""}>
         <summary class="driver-row"><span class="posnum p${place}">${idle ? "—" : String(row.rank).padStart(2,"0")}</span>
           <span class="driver-id"><b>${esc(row.name)}</b><small>${row.account_size != null ? sizeShort(row.account_size)+" account · " : ""}${esc(status)}</small></span>
           <span class="cell ${cls(row.return_pct)}">${idle ? "—" : pct(row.return_pct)}</span>
           <span class="cell ${cls(amount)}">${idle ? "—" : money(amount,{sign:true})}</span>
           <span class="cell trades-col">${row.trades ?? "—"}</span><span class="arrow" aria-hidden="true">⌄</span></summary>
-        <dl class="details-stats">${accountStats(row, sessionStats(row, SCOPE), {includeToday: SCOPE !== "overall"})}</dl>${row.url ? `<a class="stats-link" href="${esc(row.url)}" target="_blank" rel="noreferrer">Account stats ↗</a>` : ""}</details>`;
+        <dl class="details-stats">${accountStats(row, sessionStats(row, SCOPE), {includeToday: SCOPE !== "overall"})}</dl>${row.url ? `<a class="stats-link" href="${esc(row.url)}" target="_blank" rel="noreferrer">Account stats ↗</a>` : ""}${retired}</details>`;
     }
 
     function tabsHtml(days) {
@@ -481,6 +505,8 @@
 
     function draw() {
       if (!DATA) return;
+      $("hangarBtn").disabled = !DATA.rows?.length && !CONFIG.participants.length;
+      for (const row of DATA.rows || []) if (localDesigns.has(recordKey(row))) row.ship = localDesigns.get(recordKey(row));
       if (SCOPE !== "overall" && (!dayState(SCOPE) || dayState(SCOPE) === "future")) SCOPE = "overall";
       const celeb = celebrationState();
       if (celeb && !SHOW_BOARD && drawWinner(DATA.rows || [], celeb)) return;
@@ -552,6 +578,7 @@
       const bw = $("backWinner"); if (bw) bw.onclick = () => { SHOW_BOARD = false; draw(); };
     }
     function showEmpty(msg) {
+      $("hangarBtn").disabled = true;
       syncFlight([]);
       $("app").innerHTML = `<div class="empty">${msg || "No standings yet."}</div>`;
     }
@@ -570,8 +597,7 @@
           base = Array.isArray(j) ? j : j.participants ?? [];
         }
       } catch {}
-      const extra = await fetchBotRoster(); // players who ran /join in Discord
-      return { challenge, participants: mergeRoster(base, extra) };
+      return { challenge, participants: await fetchRoster(base) };
     }
 
     /* ---------- build the board live from config (with snapshot fallback) ---------- */
@@ -616,7 +642,9 @@
         }
         // An empty roster is a valid state now (fresh week, nobody's joined yet) — build
         // it live so the board shows the invite empty-state, not a stale snapshot.
-        DATA = await buildLive(CONFIG);
+        const next = await buildLive(CONFIG);
+        trackFlights(next, DATA);
+        DATA = next;
         draw();
       } catch (e) {
         try { DATA = await (await fetch("./data/leaderboard.json", { cache: "no-store" })).json(); draw(); }
@@ -657,6 +685,8 @@
         <p class="entry-status">${entryStatus}</p>
         <p class="hint">Use <code>/join</code> once per account, up to <b>${MAX_ACCOUNTS_PER_PERSON}</b> total. Leave the link blank for private help. All P&amp;L since Sunday’s open counts. Each account ranks separately. You can hold up to ${podiumCap} podium spot${podiumCap === 1 ? "" : "s"}.</p>
         <div class="divider"></div>
+        <h2>Customize your ship</h2>
+        <p class="hint">Open Hangar, sign in with Discord, choose your account and select <strong>Save design</strong>. You can also use <code>/ship</code> in Discord.</p>
         <h2>Returning traders</h2>
         <p class="hint">Accounts that traded last week carry over automatically. Inactive ones drop off at Sunday’s rollover. Use <code>/join</code> to bring one back.</p>
         <div class="cmds">
@@ -703,6 +733,7 @@
           <div class="stage"><span class="scene-loading" role="status">Loading standings</span></div>
         </div>`;
       await refresh(); // loads roster (participants.json + Discord bot) and builds the board
+      await resumeHangar();
       // Keep the current (unfinished) day's P&L — and any new self-added players — in motion.
       if (refreshTimer) clearInterval(refreshTimer);
       refreshTimer = setInterval(refresh, 60000);

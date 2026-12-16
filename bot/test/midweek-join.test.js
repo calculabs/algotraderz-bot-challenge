@@ -47,9 +47,10 @@ function fixture(t, now = live) {
         throw Error(`Unexpected endpoint ${url.pathname}`);
     }
   });
-  async function command(name, link, replace) {
+  async function command(name, link, replace, customization) {
     const options = Object.entries({ link, replace }).filter(([, id]) => id != null)
       .map(([name, id]) => ({ name, value: `https://topstepx.com/share/stats?share=${id}` }));
+    for (const [name,value] of Object.entries(customization ?? {})) options.push({name,value});
     const body = JSON.stringify({ type: 2, user: { id: "trader", username: "Trader" }, data: { name, options } });
     const stamp = String(Date.now() / 1000);
     const signature = sign(null, Buffer.from(stamp + body), privateKey).toString("hex");
@@ -217,4 +218,33 @@ test("bare /join and the weekly notice explain the share link and the current de
   assert.match(await command("join"), /frozen/);
   assert.deepEqual(ids(), []);
   assert.deepEqual(tradeRequests, []);
+});
+
+test("signed /ship edits only the caller's selected slot without changing entry data", async t => {
+  const {command, env, tradeRequests}=fixture(t,beforeClose);
+  const ship=options=>command('ship',null,null,options);
+  assert.match(await ship({hull:'oracle'}),/join/);
+  await command('join',1001);
+  await command('join',2002);
+  const before=env.ROSTER.get('user:trader');
+  const designs={slot:2,hull:'oracle',primary:'midnight',accent:'rose',canopy:'amber',lights:'ice',engine:'iris'};
+  assert.match(await ship({hull:'phantom'}),/Choose your account/);
+  assert.match(await ship({slot:3,hull:'phantom'}),/Choose your account/);
+  assert.match(await ship({slot:2,hull:'__proto__'}),/Choose a listed/);
+  assert.deepEqual(env.ROSTER.get('user:trader'),before);
+  assert.match(await ship(designs),/Saved/);
+  const after=env.ROSTER.get('user:trader');
+  const {slot,...paint}=designs;
+  assert.deepEqual(after.accounts[1].ship,paint);
+  assert.deepEqual(env.ROSTER.get('roster:all')[0],after);
+  delete after.accounts[1].ship;
+  assert.deepEqual(after,before);
+  assert.match(await ship({slot:2}),/oracle.*midnight.*amber canopy.*ice running lights.*iris engines/);
+  assert.match(await ship({slot:2,lights:'invalid'}),/Choose a listed/);
+  assert.match(await ship({slot:2,lights:'graphite'}),/Saved/);
+  assert.deepEqual(env.ROSTER.get('user:trader').accounts[1].ship,{...paint,lights:'graphite'});
+  assert.match(await ship({slot:2,canopy:'invalid'}),/Choose a listed/);
+  assert.match(await ship({slot:2,canopy:'smoke'}),/Saved/);
+  assert.match(await ship({slot:2,engine:'solar'}),/midnight.*smoke canopy.*graphite running lights.*solar engines/);
+  assert.equal(tradeRequests.length,0);
 });

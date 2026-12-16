@@ -3,7 +3,7 @@ import path from "path";
 import { fetchShareStats, shareOf, shareAccountId } from "./share.mjs";
 import { resolveWeek } from "./calendar.mjs";
 import { computeMetrics, buildRow, rankByScope, challengeInfo, toCsv } from "./leaderboard.mjs";
-import { fetchBotRoster, mergeRoster, eligibleForWeek } from "./roster.mjs";
+import { fetchRoster, eligibleForWeek } from "./roster.mjs";
 
 const configPath = process.argv[2] || "participants.json";
 if (!fs.existsSync(configPath)) {
@@ -15,7 +15,7 @@ const raw = JSON.parse(fs.readFileSync(configPath, "utf8"));
 const challenge = Array.isArray(raw) ? {} : raw.challenge ?? {};
 const seed = Array.isArray(raw) ? raw : raw.participants ?? [];
 // Merge the committed seed roster with self-serve entries from the Discord bot.
-const roster = mergeRoster(seed, await fetchBotRoster());
+const roster = await fetchRoster(seed);
 
 const now = new Date();
 // Competition week can be pinned in config; otherwise use the live futures week.

@@ -1,3 +1,5 @@
+import { recordKey } from "./fleet.mjs";
+
 // Self-serve roster, owned by the Discord bot (a Cloudflare Worker) and read here.
 // The bot keys each competitor by Discord id and exposes the roster as public JSON
 // at <worker>/roster. The site merges those entries over the committed
@@ -18,18 +20,21 @@ export const DISCORD_INVITE = "https://discord.gg/rS75G8mbg";
 
 // Fetch the bot-owned roster: one row per entered account ([{ name, url, joinedAt, owner }],
 // owner = the Discord id that entered it; a person's extra accounts are named "alice #2").
-// Returns [] on any error so the board degrades gracefully to participants.json.
-export async function fetchBotRoster(endpoint = ROSTER_ENDPOINT) {
-  if (!endpoint) return [];
+// Older Workers return the array directly. Only the fleet response includes seed records.
+export async function fetchRoster(seed, endpoint = ROSTER_ENDPOINT) {
+  if (!endpoint) return mergeRoster(seed);
   try {
-    const res = await fetch(endpoint, { cache: "no-store" });
-    if (!res.ok) return [];
+    const url = new URL(endpoint);
+    url.searchParams.set("fleet", "1");
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) return mergeRoster(seed);
     const data = await res.json();
-    return (Array.isArray(data) ? data : [])
-      .map((e) => ({ name: e.name, url: e.url, joinedAt: e.joinedAt ?? null, owner: e.owner ?? null }))
+    const entries = (Array.isArray(data) ? data : data.roster || [])
+      .map((e) => ({ name: e.name, url: e.url, ship: e.ship, slot: e.slot, record: e.record, joinedAt: e.joinedAt ?? null, owner: e.owner ?? null }))
       .filter((e) => e.name && e.url);
+    return mergeRoster(seed.map(p => ({...p, record: data.seeds?.[recordKey(p)]})), entries);
   } catch {
-    return [];
+    return mergeRoster(seed);
   }
 }
 

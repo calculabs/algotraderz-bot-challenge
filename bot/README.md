@@ -2,7 +2,7 @@
 
 A Discord slash-command bot that owns the weekly challenge roster — **who's competing and their TopstepX share link** — keyed by Discord user id. It runs as a single **Cloudflare Worker** (free tier, no server, no card) and stores the roster in **Cloudflare KV**.
 
-Discord is the identity, so there's no login, no anonymous auth, and nothing to lose when a trader clears cookies or switches devices — the exact fragility this replaces.
+Discord identifies each competitor. The public board works signed out. Optional Hangar sign-in lets a competitor customize their own ships from the website.
 
 ```
 Discord  →  Cloudflare Worker (this)  →  KV roster
@@ -16,12 +16,21 @@ Traders manage themselves in the server:
 | --- | --- |
 | `/join [link]` | Enter up to 3 accounts, one public TopstepX Stats link at a time. Omit the link for private instructions. |
 | `/link <share link> [replace]` | Swap an account; `replace` names which one if you have several |
+| `/ship [slot] [hull] [primary] [accent] [canopy] [lights] [engine]` | View or change your ship. Select a slot if you have multiple accounts. |
 | `/mylink` | Show the accounts on file for you |
 | `/leave [link]` | Drop out, or drop just the account you link |
 | `/leaderboard` | Link to the live board |
 | `/remove <user>` | **Organizer only** — prune someone |
 
 All replies are **ephemeral** (only the person running the command sees them), so the channel stays clean.
+
+## Ship designs
+
+After joining, open Hangar and choose **Sign in with Discord**. Choose an account and click **Save design**, or use `/ship` directly in Discord. Both paths store the design on the same account in Cloudflare KV. Seed entries without a Discord owner are preview-only.
+
+In the Discord Developer Portal, register the exact `SITE_URL` including its trailing slash under OAuth2 → Redirects. Set `DISCORD_APP_ID` in `wrangler.toml` to that application’s public ID. The site uses the authorization code flow with S256 PKCE and the `identify` scope. The Worker exchanges the code and discards the Discord tokens after reading the user ID. The page keeps a one-hour Hangar session in memory. KV stores its digest, owner and expiration under `hangar:`. Sign out drops the session. Each save rechecks the owner’s current slot and share link and accepts only the six design fields.
+
+Use `primary` for the hull paint and `canopy` for the cockpit glass tint (Ocean by default). Set `lights` for the thin lines and halo, and `engine` for the thrusters. Existing ships start with running lights that match their engine color. The design stays with the entry on rollover and follows its slot on a link swap. The account’s competition record stays with its original link and owner. Changing the design leaves eligibility and entry timestamps alone. Re-register the commands when deploying the Worker. The website reads `/roster?fleet=1` for designs and records. Plain `/roster` still returns an array.
 
 ## Registration windows
 

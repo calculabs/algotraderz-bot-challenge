@@ -101,3 +101,20 @@ test("announceChampion waits for a clean post-close standings snapshot before po
   await fire();
   assert.equal(posts.length, 1);
 });
+
+test("the ship record uses the final eligible winner and survives cron retries",async t=>{
+  const standings=makeStandings();
+  standings.rows[0].url="https://example.test/share.html?feed=zandobot";
+  standings.rows[1].url="https://example.test/stats?share=29296406";
+  standings.rows[1].drawdown.breached=true;
+  standings.rows[1].overall.return_pct=5;
+  const {store,fire}=harness(t,()=>standings);
+  await fire();
+  await fire();
+  const archive=JSON.parse(store.get("fleet:records"));
+  assert.equal(archive.week,sched.weekStart);
+  const [winner,other]=Object.values(archive.records);
+  assert.equal(winner.wins,1);
+  assert.equal(winner.weeks,1);
+  assert.equal(other.wins,0);
+});

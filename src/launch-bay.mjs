@@ -1,3 +1,4 @@
+import { craftKey } from './fleet.mjs';
 // A day tab can be empty long after the first weekly result. Only the whole
 // roster and the competition clock decide whether the fleet is still waiting.
 export function awaitingTrade({ schedule, rows }, scope) {
@@ -50,7 +51,7 @@ export function remainingFleet(rows, podium) {
 export function createLaunchBay(slot, data, onOpen, compact = false) {
   const week = data.week.start;
   const opensAt = Date.parse(week);
-  const rosterKey = (rows) => JSON.stringify(rows.map((r) => [r.name, r.url, !!r.figures]));
+  const rosterKey = (rows) => JSON.stringify(rows.map((r) => [...craftKey(r), !!r.figures]));
   let key, groups;
   let page = 0,
     scene,
