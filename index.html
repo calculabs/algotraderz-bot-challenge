@@ -26,18 +26,38 @@
   </div>
   <dialog id="hangar" aria-labelledby="hangarTitle"></dialog>
   <dialog class="flight-panel" id="flightPanel" aria-labelledby="flightName">
+    <button class="flight-close" type="button" aria-label="Close account stats" autofocus>×</button>
     <header class="flight-header">
       <div class="flight-rank" aria-hidden="true"></div>
       <div><small id="flightPlace"></small><h2 id="flightName"></h2></div>
-      <button class="flight-close" type="button" aria-label="Close account stats">×</button>
     </header>
-    <div class="display-case"><div class="ship-view"></div>
-      <div class="model-info"><strong class="class-label"></strong><span class="honors"></span></div>
+    <div class="display-case" hidden>
+      <div class="ship-view" tabindex="0" role="group" aria-label="Ship viewer. Use arrows to orbit, plus and minus to zoom, and 0 to reset."></div>
+      <button class="cycle prev" aria-label="Previous ship" hidden>‹</button>
+      <button class="cycle next" aria-label="Next ship" hidden>›</button>
+      <div class="model-info">
+        <div class="ship-spec">
+          <svg viewBox="0 0 40 32" aria-hidden="true"><path fill="currentColor"/></svg>
+          <div><strong class="class-label"></strong><span class="honors"></span></div>
+        </div>
+        <div class="view-tools">
+          <span class="orbit-hint">Drag to orbit</span>
+          <button data-view="out" aria-label="Zoom out" title="Zoom out (−)">−</button>
+          <output aria-label="Zoom">100%</output>
+          <button data-view="in" aria-label="Zoom in" title="Zoom in (+)">+</button>
+          <button data-view="reset" aria-label="Reset view" title="Reset view (0)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5v6h6M4 11a8 8 0 1 1 1.7 6"/></svg>
+          </button>
+        </div>
+      </div>
     </div>
-    <dl class="flight-stats"></dl>
-    <a class="venture" id="ventureLink" target="_blank" rel="noreferrer">
-      <strong>Venture out</strong><small id="flightDestination"></small><i aria-hidden="true">↗</i>
-    </a>
+    <div class="flight-readouts">
+      <div class="flight-heading"><h3>Performance</h3><small></small></div>
+      <dl class="flight-stats"></dl>
+      <a class="venture" id="ventureLink" target="_blank" rel="noreferrer">
+        <strong>Venture out</strong><small id="flightDestination"></small><i aria-hidden="true">↗</i>
+      </a>
+    </div>
   </dialog>
 
   <script type="module">
@@ -125,12 +145,11 @@
       };
     }
 
-    function accountStats(row, day, {compact = false, includeToday = false} = {}) {
+    function accountStats(row, day, {includeToday = false} = {}) {
       const stat = (label, value, tone = "", title = "") =>
         `<div${title ? ` title="${esc(title)}"` : ""}><dt>${esc(label)}</dt><dd class="${tone}">${esc(value)}</dd></div>`;
       const pnl = (period, value) => stat(period + " P&L", money(value, {sign:true}), cls(value));
       const weeklyPnl = pnl("Weekly", row.week_pnl), dailyPnl = pnl(day.period, day.pnl);
-      if (compact) return weeklyPnl + dailyPnl;
       const percent = (period, value) => stat(period + " return", pct(value), cls(value));
       const dd = row.drawdown;
       const room = dd?.breached ? "Breached" : dd?.cushion == null ? "—" : dollars0(dd.cushion);
@@ -196,16 +215,21 @@
       const index = arenaRows.indexOf(row);
       const onPodium = index >= 0;
       const rank = onPodium ? index + 1 : row.traded && !row.drawdown?.breached ? row.rank : null;
+      const featured = hangar.canPreview(row);
       const status = row.source === "error" ? "Data unavailable"
         : !row.traded ? `No trades this ${SCOPE === "overall" ? "week" : "day"}`
-        : row.account_size ? sizeShort(row.account_size) + " account" : "Competing";
+        : !featured && row.account_size ? sizeShort(row.account_size) + " account" : "Competing";
       flight.style.setProperty("--medal", onPodium ? `var(--${MEDAL[index + 1]})` : "#79d8ff");
       flight.querySelector(".flight-rank").textContent = rank ? String(rank).padStart(2, "0") : "—";
       $("flightPlace").textContent = onPodium ? ["First place", "Second place", "Third place"][index] : row.drawdown?.breached ? "Breached · Powered down" : "Launch Bay · " + status;
       $("flightName").textContent = row.name;
-      displayShip(hangar.canPreview(row) ? row : null);
+      flight.classList.toggle("featured", featured);
+      flight.querySelector(".flight-heading small").textContent = row.account_size ? sizeShort(row.account_size) + " account" : "";
+      const canCycle = featured && flightRows.some(r => r !== row && r.url && hangar.canPreview(r));
+      flight.querySelectorAll(".cycle").forEach(b => { b.hidden = !canCycle; });
+      displayShip(featured ? row : null);
       const day = onPodium ? sessionStats(row, arenaSession, championArena) : sessionStats(row, SCOPE);
-      flight.querySelector(".flight-stats").innerHTML = accountStats(row, day, {compact: flightSelection.view === "summary"});
+      flight.querySelector(".flight-stats").innerHTML = accountStats(row, day);
       venture.href = row.url;
       $("flightDestination").textContent = shareOf(row)?.kind === "feed" ? "Account stats" : "TopstepX stats";
     }
@@ -221,23 +245,33 @@
       if (!row) flight.close();
       else fillFlight(row);
     }
-    function openFlight(row, view) {
+    function openFlight(row) {
       if (!row?.url || flight.open) return;
-      flightSelection = { name: row.name, url: row.url, view };
+      flightSelection = { name: row.name, url: row.url };
       fillFlight(row);
       flight.showModal();
     }
+    function cycleShip(step) {
+      const ships = flightRows.filter(r => r.url && hangar.canPreview(r));
+      const index = ships.findIndex(r => r.url === flightSelection.url && r.name === flightSelection.name);
+      if (index < 0 || ships.length < 2) return;
+      const row = ships[(index + step + ships.length) % ships.length];
+      flightSelection = { name: row.name, url: row.url };
+      fillFlight(row);
+    }
+    flight.querySelector(".prev").onclick = () => cycleShip(-1);
+    flight.querySelector(".next").onclick = () => cycleShip(1);
     $("app").addEventListener("click", event => {
       const ship = event.target.closest("button.ident, button.retired-ship");
-      if (ship && !event.defaultPrevented) openFlight(flightRow(ship.dataset.account, ship.dataset.share), "details");
+      if (ship && !event.defaultPrevented) openFlight(flightRow(ship.dataset.account, ship.dataset.share));
     });
     plates.addEventListener("click", event => {
       const plate = event.target.closest("button.nameplate");
-      if (plate) openFlight(arenaRows[Number(plate.dataset.place)], "details");
+      if (plate) openFlight(arenaRows[Number(plate.dataset.place)]);
     });
     chase.addEventListener("click", event => {
       const pane = event.target.closest("button.chase-window");
-      if (pane) openFlight(arenaRows[Number(pane.dataset.place)], "details");
+      if (pane) openFlight(arenaRows[Number(pane.dataset.place)]);
     });
     flight.querySelector(".flight-close").onclick = () => flight.close();
     flight.addEventListener("click", event => {
@@ -370,7 +404,7 @@
       chase.hidden = !runners.length;
       if (engine) { engine.update(rows, champion, chaseCanvases()); return; }
       loadingArena ??= import("./src/podium-arena.mjs").then(({createArena}) => {
-        engine = createArena(arena.querySelector(".stage"), i => openFlight(arenaRows[i], "summary"), showTrader);
+        engine = createArena(arena.querySelector(".stage"), i => openFlight(arenaRows[i]), showTrader);
         arena.classList.add("rendered");
         engine.update(arenaRows, championArena, chaseCanvases());
         // Pointer and keyboard users can also engage a ship from its nameplate.

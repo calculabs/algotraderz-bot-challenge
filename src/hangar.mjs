@@ -25,6 +25,19 @@ function hideModel() {
 }
 export function installFlightViewer(dialog) {
   const host = dialog.querySelector('.ship-view');
+  dialog.querySelectorAll('[data-view]').forEach((button) => {
+    button.onclick = () => {
+      if (active === host) viewer?.adjust(button.dataset.view);
+    };
+  });
+  dialog.onkeydown = (event) => {
+    if (active !== host) return;
+    const action = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
+      '+': 'in', '=': 'in', '-': 'out', '0': 'reset' }[event.key];
+    if (!action || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    viewer?.adjust(action);
+  };
   dialog.addEventListener('close', () => {
     if (active === host && !dialog.open) hideModel();
   });
@@ -35,6 +48,7 @@ export function installFlightViewer(dialog) {
       return;
     }
     const design = designOf(row);
+    dialog.querySelector('.ship-spec path').setAttribute('d', icons[design.hull]);
     dialog.querySelector('.class-label').textContent = hulls[design.hull][0];
     const r = row.record;
     dialog.querySelector('.honors').textContent = r?.weeks

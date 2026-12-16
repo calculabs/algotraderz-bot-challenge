@@ -538,10 +538,13 @@ html:has(.flight-panel[open]) { overflow: hidden; }
 @media (min-width: 700px) {
   .flight-panel { inset: 0; margin: auto; }
 }
-.flight-panel::backdrop { background: #03070c99; }
+.flight-panel::backdrop { background: #02040adb; backdrop-filter: blur(7px); }
+.flight-panel > .flight-close { position:absolute; right:10px; top:10px; z-index:4; }
+.flight-heading {display:none}
 .flight-header {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 30px;
+  grid-template-columns: auto minmax(0, 1fr);
+  padding-right: 36px;
   align-items: center;
   gap: 10px;
 }
@@ -1584,7 +1587,7 @@ html:has(#hangar[open]) { overflow:hidden }
   padding:8px 10px;
 }
 .workbench {display:grid;grid-template-columns:1.15fr 1fr}
-.showroom,.display-case {
+.showroom {
   position:relative;
   isolation:isolate;
   background:
@@ -1592,13 +1595,13 @@ html:has(#hangar[open]) { overflow:hidden }
     linear-gradient(150deg,#0e2133,#050d1b 65%,#0c2339);
   overflow:hidden;
 }
-.showroom::before, .display-case::before {
+.showroom::before {
   content:"";position:absolute;inset:0;z-index:-2;
   background-image:linear-gradient(#87d5ff15 1px,transparent 1px),linear-gradient(90deg,#87d5ff15 1px,transparent 1px);
   background-size:36px 36px;
   mask-image:radial-gradient(ellipse,#000 30%,transparent 89%);
 }
-.showroom::after,.display-case::after {
+.showroom::after {
   content:""; position:absolute; width:76%;height:17%;left:12%;bottom:24%;z-index:-1;
   border-radius:50%;border:1px solid #6bbdee65;
   box-shadow:0 0 0 7px #5fc5ff13,0 0 0 8px #90dcff28,inset 0 0 17px #5ac8ff35;
@@ -1658,13 +1661,6 @@ html:has(#hangar[open]) { overflow:hidden }
 .account-tools button:hover {color:var(--orange)}
 .save-row button:hover {filter:brightness(1.12)}
 .save-note{margin-top:10px;font-size:11px;overflow-wrap:anywhere}
-.display-case{margin-top:14px;border-radius:10px;border:1px solid #95c5e52e;height:clamp(148px,28svh,232px)}
-.display-case .ship-view {inset:0 0 27px}
-.display-case::after{width:54%;left:23%}
-.model-info{position:absolute;bottom:9px;left:13px;right:13px;justify-content:space-between}
-.class-label {font-size:19px;color:var(--medal)}
-.honors{font-size:9px;letter-spacing:.05em;text-align:right}
-.display-case + .flight-stats {margin-top:14px;padding-top:0;border:0}
 @media(max-width:880px){
   .paint-row button {width:20px;height:20px}
   .builder{padding:18px}
@@ -1708,3 +1704,166 @@ html:has(#hangar[open]) { overflow:hidden }
 }
 
 .retired-ship {border:0;background:none;color:var(--silver);font-size:12px;text-decoration:underline}
+
+/* A permitted pilot gets the flight deck. The public stats dialog stays compact. */
+.flight-panel.featured {
+  --rail: clamp(340px,30vw,500px);
+  --gutter: clamp(22px,2.35vw,42px);
+  inset: 0;
+  margin: auto;
+  width: min(94vw,1840px);
+  max-width: none;
+  height: min(89dvh,1100px);
+  max-height: calc(100dvh - 20px);
+  padding: 0;
+  border: 1px solid #394759;
+  background: #0c111b;
+  border-radius: 18px;
+  overscroll-behavior: contain;
+}
+.flight-panel.featured[open] {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) var(--rail);
+  grid-template-rows: minmax(530px,1fr);
+}
+.featured .flight-header, .display-case {grid-area:1/1}
+.featured .flight-header {
+  align-self:start;
+  padding: var(--gutter);
+  gap:20px;
+  pointer-events:none;
+  z-index:1;
+  text-shadow:0 2px 12px #000b;
+}
+.featured .flight-header h2 {font-size:clamp(34px,3.6vw,72px);letter-spacing:-.015em}
+.featured .flight-header small {font:600 12px/1.2 var(--mono);letter-spacing:.17em}
+.featured .flight-rank {width:clamp(66px,5.7vw,106px);font-size:clamp(35px,3.4vw,66px)}
+.featured > .flight-close {
+  top:var(--gutter);right:var(--gutter);
+  background:#ffffff05;
+  border:1px solid #ffffff26;
+  width:38px;height:38px;border-radius:50%;
+  display:grid;place-items:center;
+  line-height:1;padding:0;
+}
+.display-case {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  background:radial-gradient(ellipse at 50% 56%,#142844,#050913 72%);
+}
+.display-case .ship-view {inset:0}
+.display-case .ship-view canvas {touch-action:none}
+.display-case .ship-view:focus-visible {outline:2px solid var(--medal);outline-offset:-3px}
+.display-case::after {
+  content:''; position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,#02050bbd,transparent 27% 73%,#020612e8 100%);
+}
+.cycle, .view-tools button {
+  padding:0;display:grid;place-items:center;
+  color:#e2ecff;background:transparent;border:0;
+  line-height:1;
+}
+.cycle {
+  position:absolute;z-index:2;top:50%;transform:translateY(-50%);
+  width:42px;height:52px; border:1px solid #b3d3f62b;
+  background:#08142394;border-radius:12px;
+  font:300 30px/1 system-ui;
+  padding-bottom:5px;
+}
+.cycle[hidden] {display:none}
+.cycle.prev {left:16px}
+.cycle.next {right:16px}
+.featured button:disabled {opacity:0.45}
+.featured button:enabled:hover {color:#fff;background-color:#ffffff1c}
+.model-info {
+  position:absolute;z-index:2;bottom:var(--gutter);left:var(--gutter);right:var(--gutter);
+  justify-content:space-between;
+  pointer-events:none;
+}
+.ship-spec {display:flex;align-items:center;gap:15px;min-width:0}
+.ship-spec svg {width:40px;flex-shrink:0;color:var(--medal)}
+.class-label {color:var(--ink);font-size:clamp(24px,2vw,38px)}
+.honors {display:block;margin-top:4px;letter-spacing:.1em}
+.view-tools {
+  display:flex;align-items:center;pointer-events:auto;
+  background:#0d1929d9;border:1px solid #b9d4ee36;border-radius:10px;
+}
+.view-tools button {font:22px/1 var(--mono);width:42px;height:42px;border-radius:8px}
+.view-tools output {text-align:center;min-width:44px;font:12px var(--mono)}
+.view-tools [data-view=reset] {border-left:1px solid #b9d4ee30;border-radius:0 9px 9px 0}
+.view-tools svg {width:20px}
+.orbit-hint {position:absolute;right:190px;font:12px system-ui;color:#b5c3d8;pointer-events:none}
+.featured .flight-readouts {
+  display:flex;flex-direction:column;justify-content:space-between;
+  padding:var(--gutter);gap:14px;
+  background:linear-gradient(155deg,#141e2e,#0c121d 58%,#0b1018);
+  border-left:1px solid #283447;
+}
+.featured .flight-heading {display:block;padding-right:42px}
+.flight-heading h3 {font:italic 800 clamp(27px,2.25vw,40px)/1 var(--display);text-transform:uppercase;margin:0}
+.flight-heading small {display:block;font:13px/1.5 system-ui;color:#a7b5c8;margin-top:6px}
+.featured .flight-stats {
+  margin:0;gap:0;padding:0;border:none;
+  grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);
+  flex:1;
+  max-height:640px;
+}
+.featured .flight-stats div {display:flex;flex-direction:column;justify-content:center;border-top:1px solid #ffffff1b}
+.featured .flight-stats dt {font-size:clamp(10px,.83vw,14px);letter-spacing:.06em;color:#a3b0c4}
+.featured .flight-stats dd {font-size:clamp(26px,2.25vw,41px);margin-top:5px}
+.featured .flight-stats div:nth-child(-n+2) dd {font-size:clamp(30px,2.6vw,48px)}
+.featured .venture {padding:16px 22px;border-radius:5px 16px 5px 5px}
+.featured .venture:hover {filter:brightness(1.09)}
+.featured .venture strong {font-size:clamp(25px,2vw,37px)}
+.featured .venture i {font-size:31px}
+@media(max-width:1100px){
+  .orbit-hint {display:none}
+}
+@media(max-width:900px), (max-aspect-ratio:1/1) {
+  .flight-panel.featured {width:calc(100% - 16px);height:calc(100dvh - 24px);--gutter:18px;border-radius:14px}
+  .flight-panel.featured[open] {grid-template-columns:100%;grid-template-rows:minmax(306px,56fr) minmax(305px,44fr)}
+  .featured .flight-header {gap:12px;padding-right:62px}
+  .featured .flight-header h2 {font-size:clamp(23px,5vw,36px)}
+  .featured .flight-header small {font-size:10px;letter-spacing:.1em}
+  .featured .flight-rank {width:49px;font-size:27px}
+  .featured > .flight-close {width:36px;height:36px;background:#07101caa}
+  .cycle {width:34px;height:42px;font-size:25px;border-radius:8px}
+  .cycle.prev {left:7px}
+  .cycle.next {right:7px}
+  .ship-spec {gap:8px}
+  .ship-spec svg {width:28px}
+  .class-label {font-size:22px}
+  .honors {font-size:9px;letter-spacing:.03em;margin-top:1px}
+  .view-tools button {width:36px;height:38px}
+  .view-tools output {min-width:36px;font-size:11px}
+  .featured .flight-readouts {border:0;border-top:1px solid #344156;gap:9px;padding-block:14px}
+  .featured .flight-heading {display:flex;justify-content:space-between;align-items:center;padding-right:0}
+  .flight-heading h3 {font-size:23px}
+  .flight-heading small {margin:0;font-size:12px}
+  .featured .flight-stats {grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+  .featured .flight-stats dt {font-size:10px}
+  .featured .flight-stats dd,.featured .flight-stats div:nth-child(-n+2) dd {font-size:clamp(21px,3.1dvh,30px);margin-top:2px}
+  .featured .venture {padding:12px 16px;display:flex;gap:10px}
+  .featured .venture strong {font-size:22px}
+  .featured .venture i {font-size:22px;margin-left:auto}
+  .featured .venture small {font-size:9px}
+}
+@media(max-width:410px){
+  .flight-panel.featured {--gutter:13px}
+  .ship-spec svg {display:none}
+}
+@media(max-height:560px) and (orientation:landscape){
+  .flight-panel.featured {width:calc(100vw - 16px);height:calc(100dvh - 16px);--gutter:12px}
+  .flight-panel.featured[open] {grid-template-columns:minmax(0,1fr) 265px;grid-template-rows:minmax(300px,1fr)}
+  .featured .flight-header {padding-right:12px}
+  .featured .flight-header h2 {font-size:24px}
+  .featured .flight-readouts {gap:7px;padding:12px}
+  .featured .flight-heading {padding-right:40px}
+  .featured .flight-heading small,.ship-spec svg {display:none}
+  .featured .flight-stats {column-gap:2px;grid-template-columns:1.15fr 1fr}
+  .featured .flight-stats dd,.featured .flight-stats div:nth-child(-n+2) dd {font-size:20px}
+  .featured .flight-stats dt {font-size:9px}
+  .featured .venture {padding:10px 12px}
+  .featured .venture strong {font-size:20px}
+}

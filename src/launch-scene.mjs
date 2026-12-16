@@ -8,80 +8,13 @@ import {
   disposeGroup,
   seededRandom,
 } from './podium-arena.mjs';
+import { horizon } from './orbital-sky.mjs';
 import { createCraft } from './podium-craft.mjs';
 import { fleetRows } from './launch-bay.mjs';
 
 const { lerp, damp, clamp, smoothstep } = T.MathUtils;
 const TAU = Math.PI * 2;
 const rand = seededRandom(7368);
-function horizon(sky) {
-  const c = document.createElement('canvas');
-  c.width = 2048;
-  c.height = 1024;
-  const g = c.getContext('2d');
-  g.drawImage(sky.image, 0, 0, c.width, c.height);
-  function glow(x, y, r, rgb, v, sy = 1) {
-    g.save();
-    g.translate(x, y);
-    g.scale(1, sy);
-    const grad = g.createRadialGradient(0, 0, 0, 0, 0, r);
-    for (const [k, a] of [
-      [0, 1],
-      [0.1, 0.85],
-      [0.42, 0.29],
-      [1, 0],
-    ])
-      grad.addColorStop(k, `rgba(${rgb},${v * a})`);
-    g.fillStyle = grad;
-    g.fillRect(-r, -r, r * 2, r * 2);
-    g.restore();
-  }
-  for (let i = 0; i < 2450; i++) {
-    const x = rand() * 2048,
-      y = rand() * 430;
-    g.fillStyle = 'rgba(216,235,255,' + (0.2 + rand() * 0.75) + ')';
-    g.fillRect(x, y, rand() * 2.4, rand() * 2.4);
-    if (i % 67 === 0) glow(x, y, 10, '118,169,255', 0.65);
-  }
-  // A huge blue limb, lit along one edge by the rising sun.
-  const radius = 5180,
-    center = 1120;
-  const rim = (x) => radius + 191 - Math.sqrt(radius ** 2 - (x - center) ** 2);
-  const grad = g.createRadialGradient(center, 5371, 0, center, 5371, 5480);
-  for (const [h, clr] of [
-    [-600, '#01030a'],
-    [-140, '#051023'],
-    [-68, '#102348'],
-    [-18, '#245483'],
-    [-5, '#498ecf'],
-    [0, '#bef6ff'],
-    [3, '#64c9ff'],
-    [9, '#3d97fcbd'],
-    [34, '#1c6ecb6e'],
-    [123, '#1555cf16'],
-    [300, '#03071500'],
-  ])
-    grad.addColorStop((radius + h) / 5480, clr);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 2048, 1024);
-  g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 4900; i++) {
-    const x = rand() * 2048,
-      y = rim(x) + 6 + rand() ** 1.3 * 170;
-    if (Math.cos(x * 0.027 + Math.sin(y * 0.13) * 2) + Math.sin(y * 0.09 + x * 0.02) > 0.05)
-      glow(x, y, 6 + rand() * 37, '100,175,249', rand() * 0.1, 0.04 + rand() * 0.15);
-  }
-  const sun = 550,
-    y = rim(sun);
-  glow(sun, y, 330, '255,125,39', 0.44, 0.55);
-  glow(sun, y, 100, '255,155,73', 0.93, 0.77);
-  glow(sun, y, 540, '254,199,130', 0.75, 0.015);
-  glow(sun, y, 44, '255,252,203', 1, 0.48);
-  const map = new T.CanvasTexture(c);
-  map.colorSpace = T.SRGBColorSpace;
-  return map;
-}
-
 function buildDock(scene) {
   const dock = new T.Group();
   scene.add(dock);
@@ -217,7 +150,7 @@ export function createScene(bay, initialPhase) {
   canvas.setAttribute('aria-hidden', 'true');
   stage.prepend(canvas);
   const night = nightSky(),
-    sky = horizon(night);
+    sky = horizon(night, rand);
   scene.environment = hangarLight();
   scene.background = sky;
   const bayFog = new T.FogExp2('#142136', 0.014),
