@@ -384,13 +384,15 @@ footer {
   top: 16px;
   left: 18px;
   right: 16px;
-  z-index: 1;
+  bottom: 10px;
+  z-index: 3;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   pointer-events: none;
 }
 .arena-title {
+  min-height: 28px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -421,13 +423,31 @@ footer {
 .camera span {
   font: 10px var(--mono);
   color: #f8f0e9;
-  margin-right: 5px;
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  padding: 4px 7px;
+  background: #181a219e;
+  border-radius: 4px;
+  pointer-events: none;
+  text-shadow: 0 1px 5px #000;
+}
+.camera button svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .camera button {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 25px;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  touch-action: manipulation;
   color: #f8f0e9;
   background: #19192199;
   border: 1px solid #a7959e65;
@@ -1026,10 +1046,6 @@ footer,
   .camera span {
     display: none;
   }
-  .camera button {
-    width: 30px;
-    height: 27px;
-  }
   .board-title {
     margin: 20px 0 10px;
   }
@@ -1193,6 +1209,18 @@ button.chase-window:hover .nameplate,
 .chase-window:focus-visible {
   outline: 2px solid var(--medal);
   outline-offset: -2px;
+}
+@media (max-width: 1000px) {
+  .camera .mouse-hint, .bay .camera span { display: none; }
+}
+@media (max-width: 590px) {
+  .camera .touch-hint, .fleet-count { display: none; }
+  .arena-title { font-size: 10px; letter-spacing: .04em; }
+  .camera { gap: 2px; }
+  .camera button { width: clamp(25px, 7.6vw, 30px); height: 29px; }
+}
+@media (max-width: 419px) {
+  .arena-title::before { display: none; }
 }
 /* The windows already name the runners-up, so drop the text line beneath. */
 .arena:not(.unavailable):has(.chase:not([hidden])) ~ .celebrate .runnersup {
@@ -1400,8 +1428,7 @@ button.chase-window:hover .nameplate,
   visibility: hidden;
 }
 @media (max-width: 820px) {
-  .bay-bottom .hint,
-  .bay .camera span {
+  .bay-bottom .hint {
     display: none;
   }
   .bay .stage {
@@ -1412,7 +1439,7 @@ button.chase-window:hover .nameplate,
     padding: 3px 5px;
   }
   .bay-head {
-    top: 7%;
+    top: 11%;
   }
   .bay-head > div {
     font-size: 9px;
@@ -1430,7 +1457,7 @@ button.chase-window:hover .nameplate,
     letter-spacing: -0.04em;
   }
   .bay-head {
-    top: 9%;
+    top: 12%;
   }
   .bay-head h2 {
     font-size: clamp(25px, 8vw, 38px);

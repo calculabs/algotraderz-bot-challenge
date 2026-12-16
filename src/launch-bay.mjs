@@ -64,7 +64,7 @@ export function createLaunchBay(slot, data, onOpen, compact = false) {
   element.setAttribute('aria-label', compact ? 'Launch bay, off-podium contenders' : 'Launch bay');
   element.innerHTML = `<div class="stage">
     <div class="arena-tools"><h2 class="arena-title">Launch bay <span class="fleet-count"></span></h2>
-      <div class="camera"><span>Drag to orbit</span><button aria-label="Orbit left">‹</button><button aria-label="Orbit right">›</button></div>
+      <div class="camera" role="group" aria-label="Camera controls"><span>Drag to orbit · Ctrl/⌘ + scroll to zoom</span></div>
     </div>
     <div class="bay-head"><h2></h2><div><i></i><span class="session"></span><b>·</b><span class="registered"></span></div></div>
     <span class="scene-loading" role="status">Loading fleet</span>

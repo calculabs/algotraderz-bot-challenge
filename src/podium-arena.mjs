@@ -1,3 +1,4 @@
+import { worldCamera } from './world-camera.mjs';
 import { craftKey } from './fleet.mjs';
 import * as THREE from './vendor/three/three.module.min.js';
 import { createCraft } from './podium-craft.mjs';
@@ -469,6 +470,33 @@ export function createArena(host, openShip, showTrader) {
     poseTime = 0,
     hovered,
     plateFocus;
+  const controls = worldCamera(host, {
+    tiltRange: [-0.14, 1.08],
+    zoomRange: [0.76, 1.65],
+    turn(step) {
+      yaw = (yaw + step * Math.PI / 12) % TAU;
+      render(performance.now());
+    },
+    resetYaw() { yaw = solo ? 0.5 : 0; },
+    redraw: () => render(performance.now()),
+    cancelDrag() {
+      if (drag) clearTimeout(drag.timer);
+      drag = null;
+      tappedPlace = undefined;
+      canvas.classList.remove('dragging');
+      setHover(undefined);
+    },
+  });
+  function positionCamera(view, distance, aimY) {
+    const rise = 2.9 + distance * 0.035 - aimY;
+    const radius = Math.hypot(distance, rise) / controls.zoom;
+    // Keep the camera above the deck at long mobile viewing distances.
+    const angle = Math.max(Math.asin((0.4 - aimY) / radius), Math.atan2(rise, distance) + controls.tilt);
+    const flat = radius * Math.cos(angle);
+    view.position.set(Math.sin(yaw) * flat, aimY + radius * Math.sin(angle), Math.cos(yaw) * flat);
+    view.lookAt(0, aimY, 0);
+    return radius;
+  }
   function activePlace() {
     return hovered ?? plateFocus;
   }
@@ -493,8 +521,7 @@ export function createArena(host, openShip, showTrader) {
       solo ? 9.3 : 11,
       span / (2 * Math.tan(THREE.MathUtils.degToRad(27) / 2) * aspect),
     );
-    camera.position.set(Math.sin(yaw) * distance, 2.9 + distance * 0.035, Math.cos(yaw) * distance);
-    camera.lookAt(0, solo ? 2.4 : 1.92, 0);
+    const radius = positionCamera(camera, distance, solo ? 2.4 : 1.92);
     // On narrow screens the card needs a clear strip under the orbit controls.
     const headerRoom = THREE.MathUtils.clamp(640 - w, 0, 40);
     camera.setViewOffset(w, h, 0, -headerRoom, w, h);
@@ -550,7 +577,7 @@ export function createArena(host, openShip, showTrader) {
         idleThrust = 0.06 + 0.17 * feint;
       }
       // Size the lift in screen pixels so the held hull clears a thumb even on a narrow phone.
-      const depth = distance - place.x * Math.sin(yaw) - place.z * Math.cos(yaw);
+      const depth = radius - place.x * Math.sin(yaw) - place.z * Math.cos(yaw);
       const unitsPerPixel = 2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / h;
       lift += boost * Math.min(72, h * 0.27) * unitsPerPixel;
       pitch -= boost * 0.42;
@@ -572,7 +599,7 @@ export function createArena(host, openShip, showTrader) {
       const card = tags[entry.i];
       canopy.set(0, entry.fit.tagHeight, -0.12).applyMatrix4(entry.ship.matrixWorld).project(camera);
       const rect = pinTag(card, canopy, w, h, entry.i !== 0);
-      const blocked = occupied.some(r =>
+      const blocked = Math.abs(canopy.x) > 1.05 || occupied.some(r =>
         r.right + 4 > rect.left && r.left < rect.right + 4 &&
         r.bottom + 4 > rect.top && r.top < rect.bottom + 4
       );
@@ -582,7 +609,7 @@ export function createArena(host, openShip, showTrader) {
   }
   // Hang a card over a projected canopy. It stays upright in CSS pixels, including on
   // high-DPI touchscreens, and clamps inside its view.
-  function pinTag(card, point, w, h, side = false) {
+  function pinTag(card, point, w, h, side = false, chase = false) {
     const x = (point.x + 1) * w / 2;
     const y = (1 - point.y) * h / 2;
     const width = card.offsetWidth, height = card.offsetHeight;
@@ -592,7 +619,8 @@ export function createArena(host, openShip, showTrader) {
     const gap = solo ? (w < 520 ? 16 : 30)
       : side ? (w < 520 ? 14 : 25) : (w < 460 ? 60 : 30);
     // Tall hulls can push the leader card into the orbit hint on phones.
-    const top = Math.max(!solo && w < 640 ? 42 : 8, y - height - gap);
+    const underTools = !chase && (w < 640 || left + width > w - 250 || left < 120);
+    const top = Math.max(underTools ? (w < 490 ? 43 : 48) : 8, y - height - gap);
     card.style.transform = `translate3d(${left.toFixed(1)}px,${top.toFixed(1)}px,0)`;
     card.style.setProperty('--pin-x', `${(x - left).toFixed(1)}px`);
     card.style.setProperty('--stem', `${Math.max(0, y - top - height).toFixed(1)}px`);
@@ -637,13 +665,12 @@ export function createArena(host, openShip, showTrader) {
       const distance = Math.max(6.6, 6.4 / (2 * Math.tan(THREE.MathUtils.degToRad(27) / 2) * aspect));
       view.aspect = aspect;
       view.updateProjectionMatrix();
-      view.position.set(Math.sin(yaw) * distance, 2.9 + distance * 0.035, Math.cos(yaw) * distance);
-      view.lookAt(0, 2.62, 0);
+      positionCamera(view, distance, 2.62);
       chaseRenderer.render(lane.scene, view);
       ctx.drawImage(chaseRenderer.domElement, 0, 0, w, h);
       if (lane.tag) {
         canopy.set(0, lane.fit.tagHeight, -0.12).applyMatrix4(lane.ship.matrixWorld).project(view);
-        pinTag(lane.tag, canopy, canvas.clientWidth, canvas.clientHeight);
+        pinTag(lane.tag, canopy, canvas.clientWidth, canvas.clientHeight, false, true);
       }
     }
   }
@@ -684,7 +711,7 @@ export function createArena(host, openShip, showTrader) {
   canvas.addEventListener('pointerdown', (e) => {
     if (drag || !e.isPrimary || e.button !== 0) return;
     tappedPlace = undefined;
-    drag = { started: performance.now(), id: e.pointerId, x: e.clientX, y: e.clientY, yaw, moved: false };
+    drag = { started: performance.now(), id: e.pointerId, x: e.clientX, y: e.clientY, yaw, tilt: controls.tilt, moved: false };
     setHover(pick(e));
     if (e.pointerType === 'touch' && hovered !== undefined) {
       drag.timer = setTimeout(() => {
@@ -711,6 +738,7 @@ export function createArena(host, openShip, showTrader) {
     if (!drag.moved) return;
     clearTimeout(drag.timer);
     setHover(undefined);
+    controls.drag(drag.tilt, e.clientY - drag.y);
     yaw = (drag.yaw - ((e.clientX - drag.x) / host.clientWidth) * Math.PI) % TAU;
     render(performance.now());
   });
@@ -760,10 +788,6 @@ export function createArena(host, openShip, showTrader) {
       render(performance.now());
       schedule();
     },
-    orbit(step) {
-      yaw = (yaw + step) % TAU;
-      render(performance.now());
-    },
     update(rows, champion, chaseCanvases = []) {
       const key = JSON.stringify([champion, rows.map(craftKey)]);
       if (key !== signature) {
@@ -771,10 +795,10 @@ export function createArena(host, openShip, showTrader) {
         hovered = plateFocus = undefined;
         if (solo !== champion) {
           // Open the flight on a three-quarter view; the podium returns to straight on.
-          yaw = champion ? 0.5 : 0;
+          solo = champion;
+          controls.reset();
           warp = 0;
         }
-        solo = champion;
         ground.visible = !solo;
         flight.streaks.visible = solo;
         for (const obj of [...deck.children]) disposeGroup(obj);

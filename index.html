@@ -176,7 +176,7 @@
     const arena = document.createElement("section");
     arena.className = "arena";
     arena.innerHTML = `<div class="stage"><div class="arena-tools"><h2 class="arena-title"></h2>
-      <div class="camera"><span class="mouse-hint">Hover to ignite · Drag to orbit</span><span class="touch-hint">Hold to ignite</span><button aria-label="Orbit left">‹</button><button aria-label="Orbit right">›</button></div>
+      <div class="camera" role="group" aria-label="Camera controls"><span class="mouse-hint">Hover to ignite · Drag to orbit · Ctrl/⌘ + scroll to zoom</span><span class="touch-hint">Hold to ignite</span></div>
       </div><span class="scene-loading" role="status">Loading algos</span>
       <div class="ship-tag" hidden aria-hidden="true">
         <div class="ship-readout">
@@ -412,7 +412,6 @@
         for (const event of ["pointerover", "pointerout", "focusin", "focusout"]) {
           plates.addEventListener(event, () => queueMicrotask(selectedPlate));
         }
-        arena.querySelectorAll(".camera button").forEach((b,i) => {b.onclick=()=>engine.orbit((i ? 1 : -1) * Math.PI / 12);});
       }).catch(error => {
         console.warn("3D podium unavailable", error);
         arena.classList.remove("rendered");

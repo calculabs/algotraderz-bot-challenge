@@ -1,3 +1,4 @@
+import { worldCamera } from './world-camera.mjs';
 import * as T from './vendor/three/three.module.min.js';
 import {
   hangarLight,
@@ -320,8 +321,8 @@ export function createScene(bay, initialPhase) {
     if (Math.abs(yaw - targetYaw) < 0.0005) yaw = targetYaw;
     const wide = compact && aspect > 2.1;
     const az = yaw * (1 - dive) * (1 - 0.76 * narrow) * (wide ? 0.42 : 1);
-    const elevation = lerp(0.548, 0.826, narrow),
-      distance = lerp(22, 22.8, narrow);
+    const elevation = lerp(0.548, 0.826, narrow) + controls.tilt * (1 - dive),
+      distance = lerp(22, 22.8, narrow) / lerp(controls.zoom, 1, dive);
     const aimY = lerp(1.995, 3.24, narrow) - (compact ? 0.48 : 0);
     from.set(
       distance * Math.cos(elevation) * Math.sin(az),
@@ -499,18 +500,26 @@ export function createScene(bay, initialPhase) {
     if (reduce.matches) yaw = targetYaw;
     schedule();
   };
-  stage
-    .querySelectorAll('.camera button')
-    .forEach((b, i) => (b.onclick = () => turn(targetYaw + (i ? 1 : -1) * 0.15)));
+  const controls = worldCamera(stage, {
+    tiltRange: [-0.25, 0.33],
+    zoomRange: [0.74, 1.28],
+    turn: step => turn(targetYaw + step * 0.15),
+    resetYaw() { yaw = targetYaw = 0; },
+    redraw: schedule,
+    enabled: () => mode !== 'launch',
+    cancelDrag() { drag = null; },
+  });
   stage.onpointerdown = (e) => {
     if (!e.isPrimary || e.button !== 0 || e.target.closest('.camera') || mode === 'launch') return;
-    drag = { x: e.clientX, y: e.clientY, angle: targetYaw, moved: false };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, tilt: controls.tilt, angle: targetYaw, moved: false };
   };
   stage.onpointermove = (e) => {
-    if (!drag || !e.buttons) return;
+    if (drag?.id !== e.pointerId || !e.buttons) return;
     const dx = e.clientX - drag.x;
-    if (Math.abs(dx) > 5) {
+    const dy = e.clientY - drag.y;
+    if (drag.moved || Math.hypot(dx, dy) > 5) {
       drag.moved = true;
+      controls.drag(drag.tilt, dy);
       stage.setPointerCapture(e.pointerId);
       turn(drag.angle - (dx / stage.clientWidth) * 1.55);
     }
@@ -541,6 +550,7 @@ export function createScene(bay, initialPhase) {
     canLaunch: () => inView && !document.hidden && !reduce.matches && !renderer.getContext().isContextLost(),
     dispose() {
       disposed = true;
+      controls.dispose();
       clearTimeout(finishTimer);
       cancelAnimationFrame(frame);
       resize.disconnect();
