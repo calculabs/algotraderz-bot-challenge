@@ -42,11 +42,6 @@ export function installFlightViewer(dialog) {
     if (active === host && !dialog.open) hideModel();
   });
   return (row) => {
-    dialog.querySelector('.display-case').hidden = !row;
-    if (!row) {
-      if (active === host) hideModel();
-      return;
-    }
     const design = designOf(row);
     dialog.querySelector('.ship-spec path').setAttribute('d', icons[design.hull]);
     dialog.querySelector('.class-label').textContent = hulls[design.hull][0];
@@ -200,7 +195,7 @@ export function installHangar(getRows, apply) {
     pilot.hidden = !session || local;
     dialog.classList.toggle('locked', !session);
     if (!session) {
-      gate.querySelector('p').textContent = message || 'Sign in to preview and customize your ships.';
+      gate.querySelector('p').textContent = message || 'Sign in to customize your ships.';
     } else {
       // The public roster can enrich a permitted ship's stats, never grant access.
       const all = getRows() || [];
@@ -245,7 +240,6 @@ export function installHangar(getRows, apply) {
     if (dialog.open) open(message);
     else {
       bench.hidden = pilot.hidden = true;
-      if (document.querySelector('#flightPanel[open]')) document.querySelector('#flightPanel').close();
     }
     if (previous?.token) hangarRequest('logout', {}, previous.token).catch(() => {});
   }
@@ -304,7 +298,6 @@ export function installHangar(getRows, apply) {
     if (active === q('.ship-view')) hideModel();
   };
   return {
-    canPreview: (r) => !!session?.accounts.some(a => recordKey(a) === recordKey(r)),
     async resume() {
       const result = await login;
       if (!result) return;

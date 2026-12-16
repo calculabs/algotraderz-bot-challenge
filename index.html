@@ -25,13 +25,13 @@
     <div class="panel" id="panel" role="dialog" aria-modal="true" aria-label="Join the challenge"></div>
   </div>
   <dialog id="hangar" aria-labelledby="hangarTitle"></dialog>
-  <dialog class="flight-panel" id="flightPanel" aria-labelledby="flightName">
+  <dialog class="flight-panel featured" id="flightPanel" aria-labelledby="flightName">
     <button class="flight-close" type="button" aria-label="Close account stats" autofocus>×</button>
     <header class="flight-header">
       <div class="flight-rank" aria-hidden="true"></div>
       <div><small id="flightPlace"></small><h2 id="flightName"></h2></div>
     </header>
-    <div class="display-case" hidden>
+    <div class="display-case">
       <div class="ship-view" tabindex="0" role="group" aria-label="Ship viewer. Use arrows to orbit, plus and minus to zoom, and 0 to reset."></div>
       <button class="cycle prev" aria-label="Previous ship" hidden>‹</button>
       <button class="cycle next" aria-label="Next ship" hidden>›</button>
@@ -215,19 +215,17 @@
       const index = arenaRows.indexOf(row);
       const onPodium = index >= 0;
       const rank = onPodium ? index + 1 : row.traded && !row.drawdown?.breached ? row.rank : null;
-      const featured = hangar.canPreview(row);
       const status = row.source === "error" ? "Data unavailable"
         : !row.traded ? `No trades this ${SCOPE === "overall" ? "week" : "day"}`
-        : !featured && row.account_size ? sizeShort(row.account_size) + " account" : "Competing";
+        : "Competing";
       flight.style.setProperty("--medal", onPodium ? `var(--${MEDAL[index + 1]})` : "#79d8ff");
       flight.querySelector(".flight-rank").textContent = rank ? String(rank).padStart(2, "0") : "—";
       $("flightPlace").textContent = onPodium ? ["First place", "Second place", "Third place"][index] : row.drawdown?.breached ? "Breached · Powered down" : "Launch Bay · " + status;
       $("flightName").textContent = row.name;
-      flight.classList.toggle("featured", featured);
       flight.querySelector(".flight-heading small").textContent = row.account_size ? sizeShort(row.account_size) + " account" : "";
-      const canCycle = featured && flightRows.some(r => r !== row && r.url && hangar.canPreview(r));
+      const canCycle = flightRows.length > 1;
       flight.querySelectorAll(".cycle").forEach(b => { b.hidden = !canCycle; });
-      displayShip(featured ? row : null);
+      displayShip(row);
       const day = onPodium ? sessionStats(row, arenaSession, championArena) : sessionStats(row, SCOPE);
       flight.querySelector(".flight-stats").innerHTML = accountStats(row, day);
       venture.href = row.url;
@@ -239,7 +237,7 @@
       return flightRows.find(row => row.name === name && row.url === url);
     }
     function syncFlight(rows) {
-      flightRows = rows;
+      flightRows = rows.filter(r => r.url);
       if (!flight.open) return;
       const row = flightRow(flightSelection.name, flightSelection.url);
       if (!row) flight.close();
@@ -252,10 +250,9 @@
       flight.showModal();
     }
     function cycleShip(step) {
-      const ships = flightRows.filter(r => r.url && hangar.canPreview(r));
-      const index = ships.findIndex(r => r.url === flightSelection.url && r.name === flightSelection.name);
-      if (index < 0 || ships.length < 2) return;
-      const row = ships[(index + step + ships.length) % ships.length];
+      const index = flightRows.findIndex(r => r.url === flightSelection.url && r.name === flightSelection.name);
+      if (index < 0 || flightRows.length < 2) return;
+      const row = flightRows[(index + step + flightRows.length) % flightRows.length];
       flightSelection = { name: row.name, url: row.url };
       fillFlight(row);
     }
