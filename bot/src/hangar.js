@@ -10,8 +10,10 @@ const sessionKey = async token =>
 async function identify(env, { code, verifier }) {
   if (typeof code !== "string" || !code || code.length > 512 ||
       typeof verifier !== "string" || !/^[a-zA-Z0-9_-]{43}$/.test(verifier)) return;
+  // Workers support manual redirects. Reject 3xx via the ok checks below
+  // so neither the verifier nor the bearer token follows a redirect.
   const exchange = await fetch("https://discord.com/api/v10/oauth2/token", {
-    method: "POST", redirect: "error",
+    method: "POST", redirect: "manual",
     body: new URLSearchParams({
       client_id: env.DISCORD_APP_ID, grant_type: "authorization_code",
       redirect_uri: env.SITE_URL, code, code_verifier: verifier
@@ -21,7 +23,7 @@ async function identify(env, { code, verifier }) {
   const { access_token, scope } = await exchange.json();
   if (!access_token || !scope?.split(" ").includes("identify")) return;
   const me = await fetch("https://discord.com/api/v10/users/@me", {
-    redirect: "error", headers: { Authorization: "Bearer " + access_token }
+    redirect: "manual", headers: { Authorization: "Bearer " + access_token }
   });
   if (!me.ok) return;
   const { id } = await me.json();

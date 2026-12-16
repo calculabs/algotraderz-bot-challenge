@@ -31,6 +31,7 @@ function fixture(t, owner = alice) {
     }
   };
   t.mock.method(globalThis, "fetch", async (url, opts) => {
+    assert.equal(opts.redirect, "manual");
     if (url === "https://discord.com/api/v10/oauth2/token") {
       if (opts.body.get("code") !== login.code) return new Response(null, { status: 400 });
       assert.deepEqual(Object.fromEntries(opts.body), {
