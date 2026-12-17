@@ -1,4 +1,5 @@
-import { designOf, options, lights, jets } from './fleet.mjs';
+import { undersideLayouts } from './undersides.mjs';
+import { designOf, hulls, options, lights, jets } from './fleet.mjs';
 import * as THREE from './vendor/three/three.module.min.js';
 
 const TAU = Math.PI * 2;
@@ -191,10 +192,10 @@ const vanguardWing = [
   [1.31, 0.005, 0.061, 0.075, 0.21],
 ];
 
-// Build each mirrored pair directly on the Vanguard's curved lower skins. The
+// Build each mirrored pair directly on the craft's curved lower skins. The
 // gaps between raised plates expose the darker base shell. Batch by finish so
 // each additional vent or light doesn't add another draw call to the fleet.
-function vanguardUnderside(ship, hull, pod, alloy, lamp) {
+function underside(ship, model, hull, pod, foils, alloy, lamp) {
   const armor = paint('#34455f', 0.47, 0.4, 0.16);
   const rib = paint('#566980', 0.63, 0.34, 0.21);
   const batches = new Map();
@@ -235,74 +236,47 @@ function vanguardUnderside(ship, hull, pod, alloy, lamp) {
     }
   }
 
-  // Split keel with a recessed central channel and swept shoulder plating.
-  panel(hull, armor, [
-    [-1.36, 0.09, 0.21, 0], [-1.15, 0.055, 0.34, 0.035], [-0.6, 0.045, 0.36, 0.063],
-    [0.22, 0.04, 0.33, 0.052], [0.53, 0.04, 0.2, 0.036], [1.94, 0.02, 0.06, 0],
-  ]);
-  panel(hull, alloy, [
-    [-1.19, 0.41, 0.48, 0], [-0.94, 0.43, 0.63, 0.026], [0.12, 0.38, 0.53, 0.029],
-    [0.53, 0.25, 0.38, 0.024], [1.91, 0.12, 0.16, 0],
-  ]);
-  panel(hull, armor, [
-    [-1.12, 0.78, 0.87, 0], [-0.74, 0.68, 1.17, 0.024], [0.04, 0.6, 1.15, 0.029],
-    [0.55, 0.47, 0.98, 0.022], [1.66, 0.38, 0.42, 0],
-  ]);
-  panel(hull, lamp, [
-    [-0.88, 0.041, 0.055, 0.013], [-0.71, 0.022, 0.05, 0.023],
-    [0.23, 0.02, 0.044, 0.02], [0.56, 0.031, 0.039, 0.014],
-  ]);
-  for (let i = 0; i < 4; i++) {
-    const z = -1.14 + i * 0.088;
-    panel(hull, rib, [[z, 0.06, 0.33, 0.044], [z + 0.034, 0.06, 0.33, 0.077], [z + 0.047, 0.06, 0.33, 0.045]], 0.049);
+  function intakes({ covered = false } = {}) {
+    // Scalloped nacelle intakes with individually angled vanes.
+    panel(pod, armor, [
+      [-1.155, -0.66, 0.7, 0.005], [-1.09, -0.92, 0.98, 0.024], [-0.93, -0.78, 0.85, 0.014],
+      [-0.86, -0.62, 0.58, 0],
+    ]);
+    for (let i = 0; i < 5; i++) {
+      const z = -0.82 + i * 0.094;
+      panel(pod, rib, [[z, -0.57, 0.57, 0.003], [z + 0.04, -0.54, 0.54, 0.032], [z + 0.055, -0.54, 0.54, 0.006]], 0.045);
+    }
+    // On blended wings the forward cowl belongs to the wing skin instead.
+    if (!covered) panel(pod, alloy, [
+      [-0.33, -0.52, 0.55, 0.006], [-0.19, -0.64, 0.61, 0.028], [0.42, -0.05, 0.06, 0],
+    ]);
+    panel(pod, lamp, [[-1.08, 0.04, 0.1, 0.031], [-0.93, 0.04, 0.1, 0.023]]);
   }
 
-  // Scalloped nacelle intakes with individually angled vanes.
-  panel(pod, armor, [
-    [-1.155, -0.66, 0.7, 0.005], [-1.09, -0.92, 0.98, 0.024], [-0.93, -0.78, 0.85, 0.014],
-    [-0.86, -0.62, 0.58, 0],
-  ]);
-  for (let i = 0; i < 5; i++) {
-    const z = -0.82 + i * 0.094;
-    panel(pod, rib, [[z, -0.57, 0.57, 0.003], [z + 0.04, -0.54, 0.54, 0.032], [z + 0.055, -0.54, 0.54, 0.006]], 0.045);
-  }
-  panel(pod, alloy, [[-0.33, -0.52, 0.55, 0.006], [-0.19, -0.64, 0.61, 0.028], [0.42, -0.05, 0.06, 0]]);
-  panel(pod, lamp, [[-1.08, 0.04, 0.1, 0.031], [-0.93, 0.04, 0.1, 0.023]]);
-
-  // Separate leading-edge and trailing-edge panels taper into the crescent.
-  panel(vanguardWing, armor, [
-    [-1.86, 0.1, 0.15, 0], [-1.42, -0.08, 0.72, 0.014], [-0.76, -0.13, 0.96, 0.021],
-    [-0.46, 0.09, 0.92, 0.023], [0.19, 0.23, 0.83, 0.018], [0.87, 0.68, 0.73, 0],
-  ]);
-  panel(vanguardWing, alloy, [
-    [-1.78, -0.31, -0.27, 0], [-1.17, -0.53, -0.2, 0.013], [-0.76, -0.57, -0.19, 0.018],
-    [-0.46, -0.29, 0.02, 0.022], [0.19, -0.07, 0.16, 0.018], [0.85, 0.55, 0.6, 0],
-  ]);
-  panel(vanguardWing, lamp, [
-    [-1.72, 0.5, 0.54, 0.013], [-1.1, 0.95, 1.03, 0.013],
-    [-0.49, 1.01, 1.08, 0.012], [0.32, 0.91, 0.95, 0.01],
-  ]);
+  undersideLayouts[model]({ hull, ...foils, panel, armor, rib, alloy, lamp, intakes });
   for (const [material, { positions, indices }] of batches) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
-    part(ship, geometry, material).name = 'Vanguard underside';
+    part(ship, geometry, material).name = hulls[model][0] + ' underside';
   }
 }
 
 // Mirrored, curved wings use the same loft as the fuselage. Stripe offsets are
 // angles around each section, so paint and running lights follow the wing camber.
 function airframe(wing, model, body, alloy, lower, lamp) {
+  const foils = {};
   function foil(points, stripe, width) {
     part(wing, skin(points), lower);
     part(wing, skin(points, -0.14, Math.PI + 0.14, 0.005), body);
     part(wing, skin(points, stripe, stripe + width, 0.012), alloy);
     part(wing, skin(points, stripe + width + 0.09, stripe + width + 0.135, 0.014), lamp);
+    return points;
   }
   if (model === 'interceptor') {
     // Short swept roots split into upturned and downturned forward blades.
-    foil(
+    foils.main = foil(
       [
         [-1.22, 0.008, 0.08, 0.09, 1.36],
         [-0.95, 0.4, -0.07, 0.2, 1.07],
@@ -329,10 +303,11 @@ function airframe(wing, model, body, alloy, lower, lamp) {
         s[3] += y;
       });
       foil(blade, 0.54, 0.79);
+      if (side < 0) foils.outer = blade;
     }
   } else if (model === 'vanguard') {
     // A long, swept crescent with raked tips and a second, smaller pair of foreplanes.
-    foil(vanguardWing, 0.88, 0.46);
+    foils.main = foil(vanguardWing, 0.88, 0.46);
     foil(
       [
         [0.31, 0.009, 0.19, 0.205, 0.92],
@@ -345,7 +320,7 @@ function airframe(wing, model, body, alloy, lower, lamp) {
     );
   } else if (model === 'titan') {
     // Broad shoulders connect the keel to a second pair of outboard engines.
-    foil(
+    foils.main = foil(
       [
         [-1.34, 0.018, 0.052, 0.07, 0.74],
         [-1.14, 0.61, -0.17, 0.27, 0.85],
@@ -357,7 +332,7 @@ function airframe(wing, model, body, alloy, lower, lamp) {
       1.93,
       0.42,
     );
-    foil(
+    foils.outer = foil(
       [
         [-1.13, 0.214, -0.169, 0.268, 1.414],
         [-0.79, 0.33, -0.258, 0.431, 1.421],
@@ -382,7 +357,7 @@ function airframe(wing, model, body, alloy, lower, lamp) {
     );
   } else if (model === 'spectre') {
     // A single bridge over the two engine pods, then two forward racing sponsons.
-    foil(
+    foils.main = foil(
       [
         [-1.18, 0.02, 0.01, 0.03, 0.53],
         [-0.86, 0.54, -0.11, 0.21, 0.81],
@@ -394,7 +369,7 @@ function airframe(wing, model, body, alloy, lower, lamp) {
       0.78,
       0.35,
     );
-    foil(
+    foils.outer = foil(
       [
         [-1.32, 0.008, 0.12, 0.14, 1.35],
         [-0.94, 0.145, 0.02, 0.34, 1.28],
@@ -418,7 +393,7 @@ function airframe(wing, model, body, alloy, lower, lamp) {
       1.18,
     );
   } else if (model === 'oracle') {
-    foil(
+    foils.main = foil(
       [
         [-1.02, 0.015, 0.04, 0.06, 0.46],
         [-0.73, 0.34, -0.11, 0.16, 0.6],
@@ -430,7 +405,7 @@ function airframe(wing, model, body, alloy, lower, lamp) {
       2.08,
       0.3,
     );
-    foil(
+    foils.outer = foil(
       [
         [-0.93, 0.005, 0.42, 0.44, 1.54],
         [-0.56, 0.158, 0.07, 0.49, 1.48],
@@ -478,7 +453,7 @@ function airframe(wing, model, body, alloy, lower, lamp) {
     }
   } else if (model === 'phantom') {
     // Low swept wings. Slightly raised tips and a concave trailing edge.
-    foil(
+    foils.main = foil(
       [
         [-1.76, 0.007, 0.39, 0.405, 2.09],
         [-1.35, 0.211, 0.18, 0.33, 1.93],
@@ -492,7 +467,7 @@ function airframe(wing, model, body, alloy, lower, lamp) {
       0.48,
       0.38,
     );
-    foil(
+    foils.root = foil(
       [
         [-1.34, 0.01, 0.03, 0.05, 0.65],
         [-1.05, 0.32, -0.15, 0.18, 0.64],
@@ -505,6 +480,7 @@ function airframe(wing, model, body, alloy, lower, lamp) {
       0.26,
     );
   }
+  return foils;
 }
 
 const profile = {
@@ -608,7 +584,7 @@ export function createCraft(row, place = 0) {
     const wing = new THREE.Group();
     wing.scale.x = sign;
     ship.add(wing);
-    airframe(wing, design.hull, body, alloy, lower, lamp);
+    const foils = airframe(wing, design.hull, body, alloy, lower, lamp);
     const turbine = new THREE.Group();
     turbine.scale.set(radius, radius, 1);
     turbine.position.x = podX * (1 - radius);
@@ -621,7 +597,12 @@ export function createCraft(row, place = 0) {
       [podNose * 0.55, 0.135, -0.06, 0.15, podX],
       [podNose, 0.006, 0.024, 0.04, podX],
     ];
-    if (sign === 1 && design.hull === 'vanguard') vanguardUnderside(ship, hull, pod, alloy, lamp);
+    if (sign === 1) {
+      // The turbine scales about its own center. Match that transform before
+      // combining its intakes with the other plates in ship coordinates.
+      const shell = pod.map(([z, w, low, high]) => [z, w * radius, low * radius, high * radius, podX]);
+      underside(ship, design.hull, hull, shell, foils, alloy, lamp);
+    }
     part(turbine, skin(pod), lower);
     part(turbine, skin(pod, 0.25, Math.PI - 0.25, 0.005), body);
     part(turbine, skin(pod, 1.2, 1.88, 0.009), alloy);
