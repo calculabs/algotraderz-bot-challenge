@@ -53,3 +53,28 @@ test('Oracle hull lines and halo stay independent of the nozzle rings and exhaus
   craft.setTelemetry({});
   checkColors();
 });
+
+test('Vanguard underside is mirrored and follows the running lights independently of exhaust', () => {
+  const craft = createCraft({ ship: { hull: 'vanguard', lights: 'ice', engine: 'iris', accent: 'cobalt' } });
+  const panels = craft.ship.children.filter(mesh => mesh.name === 'Vanguard underside');
+  assert.equal(panels.length, 4, 'one mesh per finish');
+  for (const { geometry } of panels) {
+    const { position, normal } = geometry.attributes;
+    assert.ok(position.array.every(Number.isFinite));
+    assert.ok(normal.array.every(Number.isFinite));
+    const sides = new Set();
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i);
+      const point = [Math.abs(x), position.getY(i), position.getZ(i)].join(',');
+      if (x < 0) sides.add(point);
+      else assert.ok(sides.delete(point), 'missing reflected vertex');
+    }
+    assert.equal(sides.size, 0);
+  }
+  const lamp = panels.find(mesh => mesh.material.isMeshBasicMaterial).material;
+  assert.equal(lamp.color.getHexString(), lights.ice.slice(1));
+  craft.setTelemetry({ drawdown: { breached: true } });
+  assert.equal(lamp.color.getHexString(), '28313b');
+  craft.setTelemetry({});
+  assert.equal(lamp.color.getHexString(), lights.ice.slice(1));
+});

@@ -2,7 +2,7 @@ import * as T from './vendor/three/three.module.min.js';
 import { createCraft } from './podium-craft.mjs';
 import { horizon } from './orbital-sky.mjs';
 import { nightSky, seededRandom, hangarLight, disposeGroup } from './podium-arena.mjs';
-import { craftKey } from './fleet.mjs';
+import { craftKey, designOf } from './fleet.mjs';
 
 // Reuse one context across both dialogs. No animation loop while closed.
 export function createViewer() {
@@ -196,6 +196,13 @@ export function createViewer() {
       if (id !== key) {
         if (model) disposeGroup(model.ship);
         model = createCraft(row);
+        // Keep a cool bounce beneath the Vanguard as the viewer orbits the ship.
+        if (designOf(row).hull === 'vanguard') {
+          const bounce = new T.DirectionalLight('#aed6ff', 2.35);
+          bounce.position.set(-2, -5, 1);
+          bounce.target = model.ship;
+          model.ship.add(bounce);
+        }
         // Keep additive light in RGB without covering the transparent grid
         // with the alpha of the rectangular exhaust billboards.
         model.ship.traverse(({ material: m }) => {
