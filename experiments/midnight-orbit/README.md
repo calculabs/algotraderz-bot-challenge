@@ -40,7 +40,7 @@ Rank is the weekly percentage rank from the standings. Pilots with no eligible t
 
 ## Ship showcase
 
-Click the focused ship or its readout to fly from its current position into the viewer. Selecting a hangar ship does the same. Paused flight, reduced motion and links from Standings open the preview directly. The viewer shows the ship with the selected pilot’s paint, honors, rank and stats. Drag to orbit, pinch or scroll to zoom, and use 0 to reset. Babylon keeps the opening camera scale through the turn and widens only when the hull needs room. The side buttons and left/right arrow keys fly the next or previous ship into view. Hold Shift with the arrow keys to rotate the current ship. With reduced motion enabled, switching ships is immediate. Esc closes the showcase and returns to the selected ship. Add #ship to the file URL for a direct preview.
+Click the focused ship or its readout to fly from its current position into the viewer. Selecting a hangar ship does the same. Paused flight, reduced motion and links from Standings open the preview directly. The viewer shows the ship with the selected pilot’s paint, honors, rank and stats. Drag to orbit, pinch or scroll to zoom, and use 0 to reset. Babylon keeps the opening camera scale through the turn and widens only when the hull needs room. The side buttons and left/right arrow keys fly the next or previous ship into view. Hold Shift with the arrow keys to rotate the current ship. With reduced motion enabled, switching ships is immediate. Browsing the fleet keeps the original scene and ship selected. Close the preview with × or Esc to return to that view. Add #ship to the file URL for a direct preview.
 
 ## Flight controls
 

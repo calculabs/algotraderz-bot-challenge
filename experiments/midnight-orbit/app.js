@@ -1,3 +1,4 @@
+import { soundtrack } from './soundtrack.mjs';
 import { orbitSeats, passingArc, separateShips } from './formation.mjs';
 import { createHangar, berth } from './hangar.mjs';
 import { levels, arrivalView, deckLayout, deckCamera, projectRows, laneAngle } from './levels.mjs';
@@ -243,12 +244,13 @@ export async function boot(snapshot) {
     readout.title = 'Weekly return and P&L · Click for full stats';
     readout.setAttribute('aria-label', r.name + ', ' + $('#result').textContent + '. View stats');
     for (const el of menu.children) el.setAttribute('aria-current', el.dataset.slot == selected);
-    if (account.open) fillDetails();
   }
   const viewer = installFlightViewer(account);
-  function fillDetails(origin) {
-    const r = rows[selected],
-      dd = r.drawdown,
+  // The viewer can cross between Orbit and Hangar without moving the scene.
+  let preview;
+  function fillDetails(r, origin) {
+    preview = r;
+    const dd = r.drawdown,
       valid = r.source !== 'error',
       score = active(r);
     const color = dd?.breached
@@ -336,7 +338,7 @@ export async function boot(snapshot) {
         account.classList.add('boarding');
       }
     }
-    fillDetails(origin);
+    fillDetails(rows[selected], origin);
   }
   let cycling = false,
     queuedSteps = 0;
@@ -344,14 +346,15 @@ export async function boot(snapshot) {
     if (cycling || !account.open || !queuedSteps) return;
     const order = [...groups.orbit, ...groups.hangar];
     const step = Math.sign(queuedSteps);
-    const id = order[mod(order.indexOf(selected) + queuedSteps, order.length)];
+    const id = order[mod(order.indexOf(preview.id) + queuedSteps, order.length)];
     queuedSteps = 0;
-    if (id === selected) return;
+    if (id === preview.id) return;
     const target = rows[id];
     const commit = () => {
       if (!account.open) return;
       const next = rows.find((r) => r.url === target.url);
-      if (next) select(next.id);
+      if (next) fillDetails(next);
+      else account.close();
     };
     cycling = viewer.fly(target, step, commit, (cancelled) => {
       cycling = false;
@@ -361,6 +364,8 @@ export async function boot(snapshot) {
     if (!cycling) commit();
   }
   account.addEventListener('close', () => {
+    if (account.open) return;
+    preview = null;
     cycling = false;
     queuedSteps = 0;
   });
@@ -655,100 +660,24 @@ export async function boot(snapshot) {
     pedal(false);
     aim.set(0, 0);
   });
-  // Eight-bar analogue pad with a delayed glass lead.
   let audio,
-    bus,
-    echo,
-    motor,
-    hum,
-    live = false,
-    beat = 0,
-    next = 0,
-    timer;
-  function voice(key, duration, gain, at, type = 'sine', detune = 0, attack = 0.05) {
-    const osc = audio.createOscillator(),
-      amp = audio.createGain();
-    osc.type = type;
-    osc.frequency.value = 440 * 2 ** ((key - 69) / 12);
-    osc.detune.value = detune;
-    amp.gain.setValueAtTime(0.00001, at);
-    amp.gain.exponentialRampToValueAtTime(gain, at + attack);
-    amp.gain.exponentialRampToValueAtTime(0.00001, at + duration);
-    osc.connect(amp);
-    amp.connect(bus);
-    osc.start(at);
-    osc.stop(at + duration + 0.01);
-  }
-  function music() {
-    if (next < audio.currentTime) next = audio.currentTime + 0.02;
-    while (next < audio.currentTime + 0.15) {
-      const chord = [
-        [38, 53, 57, 60, 64],
-        [34, 53, 57, 60, 62],
-        [41, 53, 55, 57, 60],
-        [36, 52, 55, 60, 62],
-      ][(beat >> 4) % 4];
-      if (beat % 16 === 0)
-        for (let m of chord.slice(1))
-          for (let i of [-5, 5]) voice(m, 9, 0.026, next, 'triangle', i, 0.89);
-      if (beat % 2 === 0)
-        voice(chord[0] - 12 + (beat % 4 ? 12 : 0), 1.6, 0.105, next, 'triangle', 0, 0.032);
-      if (beat % 8 === 0 || beat % 8 === 3 || beat % 8 === 6)
-        voice(chord[[3, 4, 2, 3, 1, 3, 4, 2][(beat >> 1) % 8]] + 12, 2.7, 0.041, next);
-      if (beat % 4 === 0) {
-        const o = audio.createOscillator(),
-          v = audio.createGain();
-        o.frequency.setValueAtTime(129, next);
-        o.frequency.exponentialRampToValueAtTime(43, next + 0.12);
-        v.gain.setValueAtTime(0.115, next);
-        v.gain.exponentialRampToValueAtTime(0.0001, next + 0.42);
-        o.connect(v);
-        v.connect(bus);
-        o.start(next);
-        o.stop(next + 0.43);
-      }
-      next += 0.32;
-      beat++;
-    }
-  }
+    score,
+    timer,
+    live = false;
   function sync() {
     if (!audio) return;
     clearInterval(timer);
     if (live && !paused && !document.hidden) {
       audio.resume();
-      music();
-      timer = setInterval(music, 77);
+      score.mix(descent, enginePower);
+      score.schedule();
+      timer = setInterval(score.schedule, 100);
     } else audio.suspend();
   }
   $('#sound').onclick = () => {
     if (!audio) {
       audio = new AudioContext();
-      bus = audio.createBiquadFilter();
-      bus.type = 'lowpass';
-      bus.frequency.value = 1320;
-      echo = audio.createDelay(2);
-      echo.delayTime.value = 0.48;
-      const feedback = audio.createGain();
-      feedback.gain.value = 0.28;
-      motor = audio.createBiquadFilter();
-      motor.type = 'lowpass';
-      motor.frequency.value = 85;
-      hum = audio.createGain();
-      hum.gain.value = 0.029;
-      motor.connect(hum);
-      hum.connect(audio.destination);
-      for (const hz of [42, 42.64, 84.08]) {
-        const oscillator = audio.createOscillator();
-        oscillator.type = 'triangle';
-        oscillator.frequency.value = hz;
-        oscillator.connect(motor);
-        oscillator.start();
-      }
-      bus.connect(audio.destination);
-      bus.connect(echo);
-      echo.connect(feedback);
-      feedback.connect(echo);
-      feedback.connect(audio.destination);
+      score = soundtrack(audio);
     }
     live = !live;
     $('#sound').setAttribute('aria-pressed', live);
@@ -985,7 +914,6 @@ export async function boot(snapshot) {
     data = next;
     indexRows();
     const match = rows.find((r) => r.url === current.url && r.name === current.name);
-    if (!match && account.open) account.close();
     selected = match?.id ?? ranking[0].id;
     cancelTap();
     if (replace) {
@@ -1030,6 +958,11 @@ export async function boot(snapshot) {
     else tags(old);
     drawMenu();
     pilotInfo();
+    if (account.open) {
+      const refreshed = rows.find((r) => r.url === preview.url);
+      if (refreshed) fillDetails(refreshed);
+      else account.close();
+    }
   }
   if (!PRODUCTION) {
     function scenario(event) {
@@ -1487,10 +1420,7 @@ export async function boot(snapshot) {
     craft.forEach((item) => item.hide());
     const hot = landed ? undefined : hoveredPilot();
     hitZones.length = 0;
-    if (live && !paused) {
-      motor.frequency.setTargetAtTime(72 + sp * 284 + rush * 190, audio.currentTime, 0.09);
-      hum.gain.setTargetAtTime(0.022 + sp * 0.059, audio.currentTime, 0.09);
-    }
+    if (live && !paused) score.mix(descent, sp);
     if (transit) passage(t);
     else if (landed) drawDeck(t);
     else paintFormation(formation(t, x, y, sp), paused ? 0 : dt, hot);
