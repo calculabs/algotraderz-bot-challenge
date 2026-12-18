@@ -97,7 +97,11 @@ export function scored(data, previous, now = Date.now(), view = official) {
 }
 export function rankingFor(data, { scope, metric }) {
   const byURL = new Map(data.rows.map((r, i) => [r.url, i]));
-  const sorted = rankByScope(data.rows, scope, data.schedule.currentDay, metric);
+  // Match Discord's positive-trade rule even if a feed sent an empty daily record.
+  const rows = data.final && scope === 'overall'
+    ? data.rows.map(r => r.overall?.trades > 0 ? r : { ...r, days_traded: 0 })
+    : data.rows;
+  const sorted = rankByScope(rows, scope, data.schedule.currentDay, metric);
   return sorted.map((r) => ({ ...r, id: byURL.get(r.url), rank: active(r) ? r.rank : null }));
 }
 export function simulate(data, id, event) {

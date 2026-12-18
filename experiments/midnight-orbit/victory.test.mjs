@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { weekSchedule } from '../../src/calendar.mjs';
+import { rankingFor, official } from './telemetry.mjs';
+import { finalBoard, replayFrames, untilRollover } from './victory.mjs';
+import { levels } from './levels.mjs';
+
+const close = new Date('2026-12-18T22:00:00Z');
+const schedule = weekSchedule(close);
+function pilot(name, profits, extra = {}) {
+  const pnl = profits.reduce((a, b) => a + b, 0);
+  const days = {};
+  for (const [i, value] of profits.entries()) {
+    days[i + 1] = { pnl: value, trades: Number(!!value), traded: !!value };
+  }
+  return {
+    name,
+    url: name,
+    account_size: 50000,
+    days,
+    days_traded: profits.filter(Boolean).length,
+    overall: { pnl, return_pct: pnl / 500, trades: profits.filter(Boolean).length },
+    ...extra,
+  };
+}
+const snapshot = {
+  week: { start: schedule.weekStart },
+  generated_at: close.toISOString(),
+  rows: [
+    pilot('Comeback', [100, -125, 0, 0, 800]),
+    pilot('Early', [400, 0, 0, 0, 200]),
+    pilot('Out', [500, 0, 0, 0, 500], {
+      drawdown: { breached: true, breach_date: '2026-12-16', cushion: -10, mll: 2000 },
+    }),
+    pilot('Idle', [0, 0, 0, 0, 0], { days_traded: 1 }),
+  ],
+};
+
+test('Friday waits for a complete, current-week post-close board', () => {
+  assert.equal(finalBoard(snapshot, weekSchedule(new Date(+close - 1))), null);
+  assert.equal(
+    finalBoard({ ...snapshot, generated_at: new Date(+close - 1).toISOString() }, schedule),
+    null,
+  );
+  assert.equal(finalBoard({ ...snapshot, week: { start: 'old' } }, schedule), null);
+  for (const bad of [{ source: 'error' }, { stale: true }]) {
+    assert.equal(finalBoard({ ...snapshot, rows: [...snapshot.rows, bad] }, schedule), null);
+  }
+  assert.equal(finalBoard(snapshot, schedule).champion, 'Comeback');
+  const none = finalBoard({ ...snapshot, rows: snapshot.rows.slice(2) }, schedule);
+  assert.equal(none.champion, undefined);
+  assert.deepEqual(replayFrames(none), []);
+});
+
+test('cumulative closes respect breach dates, inactive days and final standings', () => {
+  const copy = structuredClone(snapshot);
+  const board = finalBoard(snapshot, schedule);
+  const frames = replayFrames(board);
+  const ranks = frames.map((frame) => rankingFor(frame, official));
+  assert.deepEqual(
+    ranks.map((r) => r[0].name),
+    ['Out', 'Out', 'Early', 'Early', 'Comeback'],
+  );
+  assert.equal(ranks[3].find((r) => r.name === 'Comeback').pnl, -25);
+  assert.equal(ranks[3].find((r) => r.name === 'Comeback').return_pct, -0.05);
+  assert.equal(ranks[3].find((r) => r.name === 'Comeback').trades, 2);
+  assert.equal(ranks[0][0].drawdown.cushion, undefined);
+  assert.deepEqual(ranks[4], rankingFor(board, official));
+  assert.deepEqual(snapshot, copy);
+});
+
+test('owner limit applies to the replay and the largest dollar result need not win', () => {
+  const rows = [
+    pilot('A', [0, 1000], { owner: 'a' }),
+    pilot('B', [0, 900], { owner: 'a' }),
+    pilot('C', [0, 800]),
+    pilot('D', [0, 700]),
+    pilot('E', [0, 1200], {
+      account_size: 150000,
+      overall: { pnl: 1200, trades: 1, return_pct: 0.8 },
+    }),
+  ];
+  const board = finalBoard({ ...snapshot, rows }, schedule);
+  assert.equal(board.champion, 'A');
+  for (const frame of replayFrames(board)) {
+    assert.notEqual(frame.replay, 1);
+    assert.deepEqual(levels(rankingFor(frame, official), null, 1).orbit, [0, 2, 3]);
+  }
+});
+
+test('celebration ends when registration reopens, two hours before Sunday open', () => {
+  const sunday = Date.parse('2026-12-20T21:00:00Z');
+  assert.equal(untilRollover(schedule, sunday - 1000), '0h 1m');
+  assert.equal(untilRollover(schedule, sunday), '');
+  assert.equal(weekSchedule(new Date(sunday)).phase, 'pre');
+  assert.equal(finalBoard(snapshot, weekSchedule(new Date(sunday))), null);
+});

@@ -12,6 +12,7 @@ float mist(vec2 p){
 }
 float sat(float v){return clamp(v,0.,1.);}
 // LANDING
+// VICTORY
 void main(){
  vec2 pos=(coords-.5)*vec2(aspect,1.);
  vec2 p=pos*(1.+.078*thrust+.075*(zoomOut-1.))+drift;
@@ -22,6 +23,10 @@ void main(){
  float tilt=.136*sin(5.71*descent);
  p=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*p;
  p=p*exp(-2.4*dive)+vec2(-.073,-.26)*dive;
+ vec3 color;
+ if(victory>=.51){
+  color=victorySky(p);
+ } else {
  vec2 tc=(p+vec2(.002*cos(clock*.034),.002*sin(clock*.069)))*vec2(.31,.8)+.5;
  tc.y=mix(tc.y,.64+pos.y*.62+(drift.y-.295),showcase);
  vec3 sky=texture2D(galaxy,tc).rgb;
@@ -64,7 +69,7 @@ void main(){
  float da=p.x-flareX;
  float hot=exp(-abs(da)*6.);
  vec3 air=mix(vec3(.083,.42,1.),vec3(1.,.29,.59),hot);
- vec3 color=sky;
+ color=sky;
  if(height<0.){
   vec3 n=vec3(g.x,g.y,sqrt(max(0.,R*R-dot(g,g))))/R;
   // Rotate Earth about its pole. Texture north is up.
@@ -96,6 +101,9 @@ void main(){
  float curtain=height-.039-.012*sin(11.*p.x+.29*clock)-.024*noise(vec2(p.x*8.+clock*.07,9.));
  float ray=noise(vec2(p.x*180.-clock*.3,6.));
  color+=vec3(.04,.55,.78)*(.37+.63*ray)*exp(-abs(curtain)*41.)*smoothstep(-.19,.47,p.x)*.42;
+ color*=1.-showcase*.46*exp(-abs(height)*6.);
+ }
+ if(victory>0. && victory<1.)color+=jumpLight(pos,victory);
  vec2 delta=pos-vec2(0.,.06);
  float d=length(delta),a=atan(delta.y,delta.x)*105.042;
  vec2 dust=texture2D(noiseTex,vec2(floor(a)+.5,12.5)/512.).rr;
@@ -105,7 +113,6 @@ void main(){
  float star=(1.-smoothstep(.0,.22,abs(fract(a)-.5)))*(1.-smoothstep(.0,.001+len*speed*.34,abs(d-len)));
  color+=vec3(.39,.67,1.)*star*len*(.17+thrust)*smoothstep(.09,.7,dust.x);
  color*=1.-.29*pow(length(coords-.5)*1.3,2.);
- color*=1.-showcase*.46*exp(-abs(height)*6.);
  color+=.011*(noise(gl_FragCoord.xy)-.5);
  gl_FragColor=vec4(cloudLayer(pos,color),1.)*reveal;
 }

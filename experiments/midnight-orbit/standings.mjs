@@ -43,6 +43,7 @@ export function standings(inspect, changeRanking) {
     const { scope, metric } = view;
     const { schedule, rows } = data,
       week = scope === 'overall';
+    const current = data.final ? date(schedule.days[schedule.currentDay-1].date, {weekday:'short'}) : 'Today';
     const ranked = rankingFor(data, view);
     const staleLinks = new Set(rows.filter((r) => r.stale).map((r) => r.url));
     const opened = new Set([...scores.querySelectorAll('details[open]')].map((d) => d.dataset.url));
@@ -70,7 +71,7 @@ export function standings(inspect, changeRanking) {
       rows.length +
       ' accounts · ' +
       (week && metric === 'pct'
-        ? 'Official'
+        ? data.replay ? 'Replay · Through ' + date(schedule.days[data.replay - 1].date, {weekday:'short'}) : 'Official'
         : view.label + (metric === 'pct' ? ' return' : ' P&L') + ' preview');
     const stamp = (d) => date(d.date, { month: 'short', day: 'numeric' });
     $('timestamp').textContent =
@@ -104,7 +105,7 @@ export function standings(inspect, changeRanking) {
         : '<button data-jump="' +
           (week ? schedule.currentDay : 'overall') +
           '">' +
-          (week ? 'Today' : 'Week P&L') +
+          (week ? current : 'Week P&L') +
           '</button>') +
       '<span>Trades</span><span>Room to limit</span></div>';
     scores.innerHTML =
@@ -145,9 +146,9 @@ export function standings(inspect, changeRanking) {
      <div class="expanded">
        ${!r.account_size && r.source !== 'error' ? '<div class="size-note">Confirm your account size with an organizer in Discord to enter the return rankings.</div>' : ''}
        ${label('Week P&L', signed(r.week_pnl))}${label('Week return', signed(r.week_return, true))}
-       ${label(week ? 'Today' : 'Day P&L', signed(week ? r.today_pnl : r.pnl))}${label(week ? 'Today return' : 'Day return', signed(week ? r.today_return : r.return_pct, true))}
-       ${label(week ? 'Today MFE' : 'Day MFE', signed(week ? r.today_mfe : r.mfe))}${label(week ? 'Today MAE' : 'Day MAE', signed(week ? r.today_mae : r.mae))}
-       ${label(week ? 'Today trades' : 'Day trades', r.source === 'error' ? '—' : week ? r.today_trades : r.trades)}
+       ${label(week ? current : 'Day P&L', signed(week ? r.today_pnl : r.pnl))}${label(week ? current + ' return' : 'Day return', signed(week ? r.today_return : r.return_pct, true))}
+       ${label(week ? current + ' MFE' : 'Day MFE', signed(week ? r.today_mfe : r.mfe))}${label(week ? current + ' MAE' : 'Day MAE', signed(week ? r.today_mae : r.mae))}
+       ${label(week ? current + ' trades' : 'Day trades', r.source === 'error' ? '—' : week ? r.today_trades : r.trades)}
        ${label('Room to limit', room)}
        <div class="destinations">${ready ? '<button data-ship>View AlgoShip ↗</button>' : ''}<a href="${url}" target="_blank" rel="noreferrer">Account stats ↗</a></div>
      </div></details>`;

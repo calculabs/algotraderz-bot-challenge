@@ -1,8 +1,11 @@
 import src from './earth.jpg';
+import victoryShader from './victory.glsl';
 import space from './bab-space.glsl';
 import landing from './landing.glsl';
 import windows from './windows.glsl';
-const frag = space.replace('// LANDING', landing.replace('// WINDOWS', windows));
+const frag = space
+  .replace('// VICTORY', victoryShader)
+  .replace('// LANDING', landing.replace('// WINDOWS', windows));
 let seed = 439;
 export const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 const bytes = new Uint8Array(512 * 512);
@@ -160,6 +163,7 @@ export function skybox(scene, exhibit) {
     {
       attributes: ['position'],
       uniforms: [
+        'victory',
         'showcase',
         'reveal',
         'clock',
@@ -231,8 +235,9 @@ export function skybox(scene, exhibit) {
     deck.padsDirty = false;
   }
   updatePads();
-  return (ar, t, sp, o, x, y, z, descent = 0, deck = null, reveal = 1) => {
+  return (ar, t, sp, o, x, y, z, descent = 0, deck = null, reveal = 1, victory = -1) => {
     mat
+      .setFloat('victory', victory)
       .setFloat('reveal', reveal)
       .setFloat('aspect', ar)
       .setFloat('clock', t)

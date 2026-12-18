@@ -711,3 +711,305 @@ body:not(.waiting) #loading {
     display: none;
   }
 }
+
+/* Victory Orbit */
+#victory {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  display: block;
+  z-index: 1;
+  text-align: center;
+  --gold: #ffda9d;
+}
+body:is(.waiting, .landed, .travelling) #victory,
+body.celebrating #readout {
+  display: none;
+}
+#victory button {
+  pointer-events: auto;
+}
+#finish {
+  position: absolute;
+  left: 50%;
+  top: clamp(77px, 13vh, 155px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  flex-direction: column;
+  border: none;
+  background: none;
+  backdrop-filter: none;
+  height: auto;
+  gap: 5px;
+  text-shadow:
+    0 3px 16px #000,
+    0 0 32px #120c36;
+}
+#finish:hover {
+  filter: brightness(1.16);
+}
+#honor {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font:
+    700 clamp(10px, 1.42vh, 15px) ui-monospace,
+    monospace;
+  color: var(--gold);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+#honor:before,
+#honor:after {
+  content: '';
+  width: clamp(32px, 5vw, 86px);
+  height: 7px;
+  background: linear-gradient(90deg, transparent, #ffc582);
+  clip-path: polygon(0 43%, 88% 43%, 94% 0, 100% 50%, 94% 100%, 88% 57%, 0 57%);
+}
+#honor:after {
+  transform: rotate(180deg);
+}
+#champName {
+  font: clamp(38px, min(8.5vh, 6vw), 108px)/1 BC;
+  letter-spacing: 0.005em;
+  text-transform: uppercase;
+  color: #fff7e9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+#champResult {
+  font:
+    700 clamp(16px, 2.55vh, 32px)/1.12 ui-monospace,
+    monospace;
+  letter-spacing: -0.04em;
+  white-space: pre;
+}
+#champAccount,
+#rollover {
+  font: 550 12px system-ui;
+  letter-spacing: 0.04em;
+  color: #ced8fa;
+  white-space: pre;
+}
+#victoryBar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(96px, 11vh);
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  width: max-content;
+  max-width: 96vw;
+  text-shadow: 0 2px 8px #000;
+}
+#climb {
+  color: #ffe4b5;
+  white-space: pre;
+  font:
+    600 13px ui-monospace,
+    monospace;
+  letter-spacing: 0;
+}
+#watchWeek {
+  font: 700 14px system-ui;
+  color: #15102b;
+  padding: 0 21px;
+  background: linear-gradient(114deg, #fff1d6, #ffc481);
+  border-color: #ffe7be;
+  box-shadow: 0 0 24px #ffba5326;
+  height: 40px;
+}
+#watchWeek:hover {
+  filter: brightness(1.12);
+}
+#timeline {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  background: #070b22e6;
+  border: 1px solid #bbcff855;
+  border-radius: 25px;
+  padding: 4px;
+}
+#timeline button {
+  background: none;
+  border: none;
+  color: #c9d4f3;
+  min-width: 34px;
+  height: 32px;
+  font: 650 12px system-ui;
+  padding: 0 10px;
+}
+#timeline button:last-child {
+  font-size: 19px;
+}
+#timeline button:hover {
+  background: #ffffff28;
+}
+#timeline button[aria-pressed='true'] {
+  background: #ffdc9f;
+  color: #100e24;
+}
+body:not(.celebrating) #victoryBar {
+  bottom: clamp(86px, 10vh, 130px);
+}
+body:not(.celebrating) #rollover {
+  display: none;
+}
+body:not(.celebrating) #watchWeek {
+  height: 32px;
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  #finish {
+    top: clamp(103px, 14vh, 170px);
+    gap: 4px;
+  }
+  #honor {
+    letter-spacing: 0.15em;
+  }
+  #champName {
+    font-size: clamp(30px, 10vw, 54px);
+  }
+  #champResult {
+    font-size: 17px;
+  }
+  #victoryBar {
+    bottom: 125px;
+    gap: 7px;
+  }
+  #climb {
+    font-size: 11px;
+  }
+  #champAccount,
+  #rollover {
+    font-size: 11px;
+  }
+  #watchWeek {
+    height: 34px;
+    font-size: 12px;
+  }
+  #timeline button {
+    padding: 0 7px;
+  }
+  body:not(.celebrating) #victoryBar {
+    bottom: 119px;
+  }
+}
+@media (max-height: 660px) {
+  #finish {
+    gap: 2px;
+  }
+  #champName {
+    font-size: 30px;
+  }
+  #champResult {
+    font-size: 14px;
+  }
+  #victoryBar {
+    gap: 4px;
+  }
+  #watchWeek {
+    height: 30px;
+  }
+  #champAccount {
+    display: none;
+  }
+}
+@media (max-height: 520px) {
+  #finish {
+    top: 58px;
+  }
+  #climb,
+  #rollover {
+    display: none;
+  }
+  #victoryBar {
+    bottom: 65px;
+  }
+  #champName {
+    font-size: 25px;
+  }
+}
+#watchWeek span {
+  color: inherit;
+}
+#timeline button[aria-pressed='true'] {
+  position: relative;
+  overflow: hidden;
+}
+#timeline button[aria-pressed='true']:after {
+  position: absolute;
+  content: '';
+  inset: auto 0 1px;
+  height: 3px;
+  background: #d47c21;
+  transform-origin: left;
+  transform: scaleX(var(--progress, 0));
+}
+#honor {
+  white-space: nowrap;
+}
+body.celebrating #wingmen button {
+  max-width: 28vw;
+}
+@media (max-width: 760px) {
+  body.celebrating #wingmen button {
+    max-width: 44vw;
+  }
+  #honor {
+    gap: 6px;
+    letter-spacing: 0.105em;
+  }
+  #honor:before,
+  #honor:after {
+    width: 6vw;
+  }
+}
+@media (max-width: 760px) and (max-height: 740px) {
+  #finish {
+    gap: 2px;
+    top: 97px;
+  }
+  #champName {
+    font-size: 29px;
+  }
+  #champAccount {
+    display: none;
+  }
+  #champResult {
+    font-size: 14px;
+  }
+  body.celebrating #wingmen button {
+    font-size: 10px;
+  }
+  #victoryBar {
+    bottom: 113px;
+    gap: 4px;
+  }
+  #watchWeek {
+    height: 29px;
+  }
+}
+@media (max-height: 520px) and (max-width: 760px) {
+  #finish {
+    top: 90px;
+  }
+  #honor {
+    font-size: 8px;
+  }
+  #champName {
+    font-size: 22px;
+  }
+  #champResult {
+    font-size: 12px;
+  }
+  #victoryBar {
+    bottom: 57px;
+  }
+}

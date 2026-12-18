@@ -16,7 +16,7 @@ import {
   official,
   rankingFor,
 } from './telemetry.mjs';
-export async function boot(snapshot) {
+export async function boot(snapshot, weekend) {
   await unpack();
   const lerp = (a, b, t) => a + (b - a) * t,
     damp = (a, b, k, t) => lerp(a, b, 1 - Math.exp(-k * t)),
@@ -203,7 +203,7 @@ export async function boot(snapshot) {
             ? scoring.scope === 'overall'
               ? 'No trades yet'
               : 'No trades ' + scoring.label
-            : 'Competing';
+            : data.replay ? 'Replay' : data.final ? 'Final' : 'Competing';
   const account = $('#details'),
     menu = $('#menu'),
     pilot = $('#pilot'),
@@ -243,6 +243,7 @@ export async function boot(snapshot) {
   }
   function pilotInfo() {
     const r = rows[selected];
+    weekend?.pilot(r, data, scoring, landed);
     $('#name').textContent = hulls[r.ship.hull][0];
     $('#hull').textContent = landed ? 'Hangar' : 'Top three';
     $('#place').textContent = rankText(r);
@@ -291,7 +292,7 @@ export async function boot(snapshot) {
       item.append(dt, dd);
       metrics.append(item);
     }
-    const day = week ? 'Today’s ' : scoring.label + ' ';
+    const day = week ? data.final ? ['','Mon','Tue','Wed','Thu','Fri'][data.schedule.currentDay] + ' ' : 'Today’s ' : scoring.label + ' ';
     function performance(period, pnl, pct) {
       stat(period + 'P&L', cash(pnl), tone(pnl));
       stat(period + 'return', percent(pct), tone(pct));
@@ -316,7 +317,9 @@ export async function boot(snapshot) {
     $('#flightDestination').textContent = r.url.startsWith('https://topstepx.com/')
       ? 'TopstepX stats'
       : 'Account stats';
-    $('#footnote').textContent = sim
+    $('#footnote').textContent = data.replay
+      ? 'Week to date through ' + data.schedule.days[data.replay - 1].date
+      : sim
       ? link.hidden
         ? 'Demo AlgoShip · Simulated results only.'
         : 'Simulated results. Venture out opens the real account.'
@@ -813,7 +816,7 @@ export async function boot(snapshot) {
     $('#sortBay').disabled = groups.scored < 2;
     deck.selected = deck.deck.findIndex((slot) => slot.id === selected);
     $('#station').textContent = groups.orbit.length
-      ? 'Launch bay · ' + deckIds.length
+      ? (data.replay ? 'Replay · ' + data.schedule.days[data.replay - 1].date : 'Launch bay · ' + deckIds.length)
       : scoring.scope !== 'overall'
         ? 'No eligible trades · ' + scoring.label
         : data.schedule.phase === 'done'
@@ -912,14 +915,14 @@ export async function boot(snapshot) {
     }
     if (ids.length) select(ids.includes(prior) ? prior : ids[0]);
   };
-  function layout(rerank = false) {
+  function layout(rerank = false, focusLeader = false) {
     const wasEmpty = !groups?.orbit.length;
     groups = levels(ranking, sortMetric, data.challenge?.podiumMaxPerPerson);
     if (rerank) {
       seats = [];
       // Stay on the deck if the user was exploring it. Returning from an
       // empty period should restore the podium as soon as results exist.
-      const deckView = landed && !wasEmpty && groups.hangar.length;
+      const deckView = !focusLeader && landed && !wasEmpty && groups.hangar.length;
       selected = deckView ? groups.hangar[0] : (groups.orbit[0] ?? groups.hangar[0]);
       lastLeader = groups.orbit[0];
       lastDocked = groups.hangar[0];
@@ -957,15 +960,20 @@ export async function boot(snapshot) {
     if (landed || !groups.orbit.includes(queuedPilot)) queuedPilot = null;
     updateLevels();
   }
-  function apply(next, reset = false, viewBy = scoring) {
-    const rerank = viewBy.scope !== scoring.scope || viewBy.metric !== scoring.metric;
+  let jumpStart = 0;
+  function apply(next, reset = false, viewBy = scoring, focusLeader = false) {
+    const newlyFinal = next.champion && !data.champion;
+    const changedWeek = next.week.start !== data.week.start;
+    if (newlyFinal) jumpStart = elapsed;
+    const rerank = focusLeader || newlyFinal || changedWeek || next.replay !== data.replay ||
+      viewBy.scope !== scoring.scope || viewBy.metric !== scoring.metric;
     scoring = viewBy;
     const current = rows[selected],
       old = new Map(rows.map((r) => [r.url, r])),
       prior = seats.join(',');
     const replace = next.rows.length !== rows.length || next.rows.some((r, i) => r.url !== rows[i].url);
     ranking =
-      rerank && next === data
+      next.final || (rerank && next === data)
         ? rankingFor(next, scoring)
         : scored(next, reset ? null : data, Date.now(), scoring);
     data = next;
@@ -993,14 +1001,14 @@ export async function boot(snapshot) {
         craft.delete(i);
       } else m.setTelemetry(r);
     }
-    layout(rerank);
+    layout(rerank, focusLeader || newlyFinal || changedWeek);
     if (
       !replace &&
       !landed &&
       !travelling() &&
       (prior !== seats.join(',') || !!current.drawdown?.breached !== !!rows[selected].drawdown?.breached)
     ) {
-      startMove(1, true);
+      startMove(1, true, current.id);
       if (motion) {
         motion.keepLead =
           selected === current.id &&
@@ -1133,6 +1141,12 @@ export async function boot(snapshot) {
           };
     if (!camera) arrivedAt = motion ? elapsed + motion.duration : -Infinity;
   }
+  function victory() {
+    return data.champion && scoring.scope === 'overall' && scoring.metric === 'pct';
+  }
+  function jump(t) {
+    return !victory() || data.replay || paused || reduced.matches ? 1 : clamp((t - jumpStart) / 3.3, 0, 1);
+  }
   function formation(t, x, y, sp) {
     const frame = new Map();
     const sep = min(0.84, ar / 1.65);
@@ -1167,6 +1181,21 @@ export async function boot(snapshot) {
         yaw: -side * 0.14,
         thrust: 0.79 + sp * 0.48,
       });
+    }
+    if (victory()) {
+      const p = jump(t), surge = sin(PI * p) ** 2;
+      const ship = frame.get(selected);
+      ship.d *= (small ? 0.92 : 0.88) + 0.72 * surge;
+      ship.y += (small ? 0.023 : 0.066) + 0.09 * surge;
+      ship.pitch += 0.12;
+      ship.roll += 0.32 * surge;
+      ship.thrust += 0.35 + 1.75 * surge;
+      for (const id of seats.slice(1)) {
+        const escort = frame.get(id);
+        escort.y += small ? -0.029 : -0.055;
+        escort.d *= 1 + 0.38 * surge;
+        escort.thrust += 0.75 * surge;
+      }
     }
     return frame;
   }
@@ -1457,6 +1486,7 @@ export async function boot(snapshot) {
       document.body.classList.contains('waiting')
     )
       return;
+    if (!prepareReturn && !travelling()) weekend?.tick(paused ? 0 : dt);
     if (!paused) {
       enginePower = damp(enginePower, held ? 1 : 0, held ? 3.35 : 2.6, dt);
       elapsed += dt;
@@ -1489,7 +1519,7 @@ export async function boot(snapshot) {
     }
     const rush = sin(descent * PI);
     if (descent > 0 || landed) projectDeck(dt);
-    world.sky(ar, t, sp + rush * 0.86, orbit, x, y, view, descent, deck);
+    world.sky(ar, t, sp + rush * 0.86, orbit, x, y, view, descent, deck, 1, victory() ? jump(t) : -1);
     craft.forEach((item) => item.hide());
     const hot = landed ? undefined : hoveredPilot();
     hitZones.length = 0;

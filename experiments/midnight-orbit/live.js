@@ -12,7 +12,9 @@ import {
   DISCORD_INVITE,
   MAX_ACCOUNTS_PER_PERSON,
 } from '../../src/roster.mjs';
-import { safe, official } from './telemetry.mjs';
+import { finalBoard } from './victory.mjs';
+import { victoryOrbit } from './victory.js';
+import { safe, official, feed } from './telemetry.mjs';
 import { standings, esc } from './standings.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -90,14 +92,30 @@ async function buildLive(config) {
 }
 
 let view = official;
+const weekend = victoryOrbit(
+  (frame) => {
+    view = official;
+    world.apply(frame, false, view, true);
+    updateStatus();
+  },
+  () => {
+    $('details').close();
+    message('Loading algos', false);
+    refresh();
+  },
+);
+function displayBoard() {
+  return weekend.current() ?? board;
+}
 const scores = standings((url) => world?.inspect(url), changeRanking);
 const bar = $('rankBar');
 $('rankControls').append(bar);
 document.querySelector('body > header nav').prepend($('modes'));
 function changeRanking(scope, metric) {
-  if (!board || (scope === view.scope && metric === view.metric)) return;
+  if (!board || (!displayBoard().replay && scope === view.scope && metric === view.metric)) return;
   const day = board.schedule.days.find((d) => String(d.day) === scope && d.state !== 'future');
   if (scope !== 'overall' && !day) return;
+  weekend.cancel();
   view = { scope, metric, label: day ? weekday(day.date) : 'Week' };
   world?.apply(board, false, view);
   updateStatus();
@@ -155,14 +173,17 @@ function updateStatus() {
     break: 'Session break',
   }[s.phase];
   updateRanking(s);
-  $('session').textContent = board.label + ' ' + time(board.generated_at);
+  $('session').textContent = displayBoard().replay
+    ? 'Replay · ' + weekday(s.days[displayBoard().replay - 1].date)
+    : board.label + ' ' + time(board.generated_at);
   $('session').title = phase;
-  scores.update(board, !!world, view);
+  scores.update(displayBoard(), !!world, view);
 }
 async function publish(next) {
   for (const r of next.rows) r.ship = designOf(r);
-  if (board?.week.start !== next.week.start) view = official;
+  if (board?.week.start !== next.week.start || (!board.final && next.final)) view = official;
   board = next;
+  weekend.setBoard(board);
   if (!board.rows.length) {
     updateStatus();
     $('details').close();
@@ -170,10 +191,10 @@ async function publish(next) {
     return;
   }
   try {
-    if (world) world.apply(board, false, view);
+    if (world) world.apply(displayBoard(), false, view);
     else {
       const initial = board;
-      world = await boot(initial);
+      world = await boot(initial, weekend);
       if (initial !== board || view !== official) world.apply(board, false, view);
     }
     document.body.classList.remove('waiting');
@@ -193,7 +214,8 @@ const editor = installHangar(
     for (const p of CONFIG?.participants ?? []) if (matches(p)) p.ship = ship;
     if (board?.rows.some(matches)) {
       board = { ...board, rows: board.rows.map((r) => (matches(r) ? { ...r, ship } : r)) };
-      world?.apply(board);
+      weekend.setBoard(board);
+      world?.apply(displayBoard());
       updateStatus();
     }
   },
@@ -201,13 +223,14 @@ const editor = installHangar(
 );
 editor.resume();
 async function snapshot() {
-  const data = await request('./data/leaderboard.json');
-  const { schedule } = resolveWeek(data.challenge);
+  const local = ['127.0.0.1', 'localhost'].includes(location.hostname);
+  const data = await request(local ? feed : './data/leaderboard.json');
+  const { schedule } = resolveWeek(CONFIG?.challenge ?? data.challenge);
   if (data.week.start !== schedule.weekStart) throw Error('Previous week');
-  data.rows = data.rows.filter((r) => safe(r.url));
-  data.label = 'Snapshot';
-  data.schedule = { ...schedule, ...data.schedule };
-  return data;
+  const rows = data.rows.filter((r) => safe(r.url));
+  const final = rows.length === data.rows.length && finalBoard(data, schedule);
+  if (final) return final;
+  return { ...data, rows, schedule, label: schedule.phase === 'done' ? 'Finalizing' : 'Snapshot' };
 }
 async function refresh() {
   if (busy || document.hidden) return;
@@ -224,21 +247,60 @@ async function refresh() {
       CONFIG = await loadRoster();
       rosterAt = Date.now();
     }
+    const { schedule } = resolveWeek(CONFIG.challenge);
+    if (schedule.phase === 'done') {
+      // Freeze results through rollover. Permit fresh paint and updated honors
+      // from the roster without re-scoring the finished week.
+      const pinned = board?.final && board.week.start === schedule.weekStart;
+      const result = pinned ? board : await snapshot();
+      if (result.final) {
+        const designs = new Map(CONFIG.participants.map((p) => [recordKey(p), p]));
+        const rows = result.rows.map((r) => {
+          const p = designs.get(recordKey(r));
+          return p ? { ...r, ship: p.ship ?? r.ship, record: p.record ?? r.record } : r;
+        });
+        if (
+          world &&
+          pinned &&
+          rows.every(
+            (r, i) =>
+              JSON.stringify([designOf(r), r.record]) ===
+              JSON.stringify([board.rows[i].ship, board.rows[i].record]),
+          )
+        )
+          return;
+        await publish({ ...result, rows });
+        return;
+      }
+      if (!board || board.week.start !== schedule.weekStart) await publish(result);
+      else {
+        board.label = 'Finalizing';
+        updateStatus();
+      }
+      return;
+    }
     await publish(await buildLive(CONFIG));
   } catch {
-    if (board && board.week.start === resolveWeek(CONFIG?.challenge).schedule.weekStart) {
-      board.label = 'Last update';
-      updateStatus();
-    } else {
+    const { schedule } = resolveWeek(CONFIG?.challenge);
+    const sameWeek = board?.week.start === schedule.weekStart;
+    // A roster outage needn't delay a verified Friday result.
+    if (!sameWeek || (schedule.phase === 'done' && !board.final)) {
       try {
         await publish(await snapshot());
+        return;
       } catch {
-        board = null;
-        bar.hidden = true;
-        scores.update(null, false);
-        message('Standings unavailable');
+        if (!sameWeek) {
+          weekend.reset();
+          board = null;
+          bar.hidden = true;
+          scores.update(null, false);
+          message('Standings unavailable');
+          return;
+        }
       }
     }
+    if (!board.final) board.label = 'Last update';
+    updateStatus();
   } finally {
     busy = false;
   }
