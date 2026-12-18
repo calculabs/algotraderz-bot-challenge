@@ -1,0 +1,212 @@
+{
+  "week": { "start": "2026-12-13T23:00:00.000Z" },
+  "generated_at": "2026-12-18T01:30:28.031Z",
+  "schedule": { "currentDay": 5 },
+  "rows": [
+    {
+      "name": "zandobot",
+      "url": "https://calculabs.github.io/algotraderz-bot-challenge/share.html?feed=zandobot",
+      "ship": {
+        "hull": "vanguard",
+        "primary": "midnight",
+        "accent": "cobalt",
+        "underbelly": "midnight-steel",
+        "canopy": "smoke",
+        "engine": "iris",
+        "lights": "ice"
+      },
+      "record": {},
+      "account_size": 150000,
+      "source": "live",
+      "drawdown": { "mll": 4500, "cushion": 3462.58, "breached": false },
+      "overall": { "pnl": 1170.88, "return_pct": 0.7806, "trades": 35, "mfe": 2484.94, "mae": 0 },
+      "days_traded": 5,
+      "days": {
+        "5": {
+          "pnl": 20.66,
+          "return_pct": 0.0138,
+          "trades": 3,
+          "mfe": 20.66,
+          "mae": -34.64,
+          "traded": true
+        }
+      }
+    },
+    {
+      "name": "PhantomStiX",
+      "url": "https://topstepx.com/share/stats?share=28561476",
+      "ship": {
+        "hull": "interceptor",
+        "primary": "pearl",
+        "accent": "ice",
+        "underbelly": "midnight-steel",
+        "canopy": "ocean",
+        "engine": "ice",
+        "lights": "ice"
+      },
+      "record": {},
+      "account_size": 150000,
+      "source": "live",
+      "drawdown": { "mll": 4500, "cushion": 4500, "breached": false },
+      "overall": { "pnl": 987.8, "return_pct": 0.6585, "trades": 1, "mfe": 987.8, "mae": 0 },
+      "days_traded": 1,
+      "days": {
+        "5": { "pnl": 987.8, "return_pct": 0.6585, "trades": 1, "mfe": 987.8, "mae": 0, "traded": true }
+      }
+    },
+    {
+      "name": "Toko",
+      "url": "https://topstepx.com/share/stats?share=29296406",
+      "ship": {
+        "hull": "interceptor",
+        "primary": "pearl",
+        "accent": "ice",
+        "underbelly": "midnight-steel",
+        "canopy": "ocean",
+        "engine": "ice",
+        "lights": "ice"
+      },
+      "record": {},
+      "account_size": 150000,
+      "source": "live",
+      "drawdown": { "mll": 4500, "cushion": 4246.16, "breached": false },
+      "overall": { "pnl": 626.4, "return_pct": 0.4176, "trades": 5, "mfe": 880.24, "mae": 0 },
+      "days_traded": 4,
+      "days": {
+        "5": { "pnl": 0, "return_pct": 0, "trades": 0, "mfe": null, "mae": null, "traded": false }
+      }
+    },
+    {
+      "name": "🧊 ChilledAffect 🧊",
+      "url": "https://topstepx.com/share/stats?share=30172291",
+      "ship": {
+        "hull": "oracle",
+        "primary": "midnight",
+        "accent": "pearl",
+        "underbelly": "midnight-steel",
+        "canopy": "silver",
+        "engine": "ice",
+        "lights": "pearl"
+      },
+      "record": {},
+      "account_size": 50000,
+      "source": "live",
+      "drawdown": { "mll": 2000, "cushion": 2000, "breached": false },
+      "overall": { "pnl": 796.2, "return_pct": 1.5924, "trades": 15, "mfe": 881.14, "mae": -176.44 },
+      "days_traded": 3,
+      "days": {
+        "5": { "pnl": 0, "return_pct": 0, "trades": 0, "mfe": null, "mae": null, "traded": false }
+      }
+    },
+    {
+      "name": "🧊 ChilledAffect 🧊 #2",
+      "url": "https://topstepx.com/share/stats?share=30741177",
+      "ship": {
+        "hull": "oracle",
+        "primary": "pearl",
+        "accent": "pearl",
+        "underbelly": "midnight-steel",
+        "canopy": "smoke",
+        "engine": "iris",
+        "lights": "iris"
+      },
+      "record": {},
+      "account_size": 150000,
+      "source": "live",
+      "drawdown": { "mll": 4500, "cushion": 4500, "breached": false },
+      "overall": { "pnl": 796.2, "return_pct": 0.5308, "trades": 15, "mfe": 881.14, "mae": -176.44 },
+      "days_traded": 3,
+      "days": {
+        "5": { "pnl": 0, "return_pct": 0, "trades": 0, "mfe": null, "mae": null, "traded": false }
+      }
+    },
+    {
+      "name": "Pandacham88888",
+      "url": "https://topstepx.com/share/stats?share=29872628",
+      "ship": {
+        "hull": "interceptor",
+        "primary": "rose",
+        "accent": "rose",
+        "underbelly": "midnight-steel",
+        "canopy": "garnet",
+        "engine": "rose",
+        "lights": "rose"
+      },
+      "record": {},
+      "account_size": 150000,
+      "source": "live",
+      "drawdown": { "mll": 4500, "cushion": 4500, "breached": false },
+      "overall": { "pnl": 1739.74, "return_pct": 1.1598, "trades": 21, "mfe": 1739.74, "mae": -293.64 },
+      "days_traded": 4,
+      "days": {
+        "5": { "pnl": 0, "return_pct": 0, "trades": 0, "mfe": null, "mae": null, "traded": false }
+      }
+    },
+    {
+      "name": "Pandacham88888 #2",
+      "url": "https://topstepx.com/share/stats?share=29795386",
+      "ship": {
+        "hull": "titan",
+        "primary": "rose",
+        "accent": "rose",
+        "underbelly": "midnight-steel",
+        "canopy": "garnet",
+        "engine": "rose",
+        "lights": "rose"
+      },
+      "record": {},
+      "account_size": 100000,
+      "source": "live",
+      "drawdown": { "mll": 3000, "cushion": 3000, "breached": false },
+      "overall": { "pnl": 1217.34, "return_pct": 1.2173, "trades": 21, "mfe": 1217.34, "mae": -311.66 },
+      "days_traded": 4,
+      "days": {
+        "5": { "pnl": 0, "return_pct": 0, "trades": 0, "mfe": null, "mae": null, "traded": false }
+      }
+    },
+    {
+      "name": "Pandacham88888 #3",
+      "url": "https://topstepx.com/share/stats?share=29484655",
+      "ship": {
+        "hull": "oracle",
+        "primary": "rose",
+        "accent": "rose",
+        "underbelly": "midnight-steel",
+        "canopy": "garnet",
+        "engine": "rose",
+        "lights": "rose"
+      },
+      "record": {},
+      "account_size": 25000,
+      "source": "live",
+      "drawdown": null,
+      "overall": { "pnl": 395.06, "return_pct": 1.5802, "trades": 21, "mfe": 395.06, "mae": -35.82 },
+      "days_traded": 4,
+      "days": {
+        "5": { "pnl": 0, "return_pct": 0, "trades": 0, "mfe": null, "mae": null, "traded": false }
+      }
+    },
+    {
+      "name": "EverEvolving365",
+      "url": "https://topstepx.com/share/stats?share=30398936",
+      "ship": {
+        "hull": "oracle",
+        "primary": "lagoon",
+        "accent": "pearl",
+        "underbelly": "midnight-steel",
+        "canopy": "ocean",
+        "engine": "lagoon",
+        "lights": "lagoon"
+      },
+      "record": {},
+      "account_size": 25000,
+      "source": "live",
+      "drawdown": null,
+      "overall": { "pnl": -497.72, "return_pct": -1.9909, "trades": 1, "mfe": 0, "mae": -497.72 },
+      "days_traded": 1,
+      "days": {
+        "5": { "pnl": 0, "return_pct": 0, "trades": 0, "mfe": null, "mae": null, "traded": false }
+      }
+    }
+  ]
+}

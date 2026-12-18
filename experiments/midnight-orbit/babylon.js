@@ -1,0 +1,237 @@
+import { Engine } from '@babylonjs/core/Engines/engine.js';
+import { Scene } from '@babylonjs/core/scene.js';
+import { Vector2, Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector.js';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color.js';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera.js';
+import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
+import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
+import { skybox } from './bab-sky.js';
+import { options, designOf } from '../../src/fleet.mjs';
+import { active } from './telemetry.mjs';
+import fleet from './fleet.json';
+import vs from './hull.vert';
+import fs from './hull.frag';
+import tv from './thrust.vert';
+import tf from './thrust.frag';
+const hex = Color3.FromHexString,
+  amber = hex('#ff8625');
+export async function unpack() {
+  await Promise.all(
+    Object.values(fleet).map(async (m) => {
+      const bytes = Uint8Array.from(atob(m.mesh), (c) => c.charCodeAt(0));
+      const raw = await new Response(
+        new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')),
+      ).arrayBuffer();
+      const n = m.count,
+        src = new Int16Array(raw, 0, n * 7),
+        data = new VertexData();
+      data.indices = new Uint16Array(raw, n * 14);
+      data.positions = new Float32Array(n * 3);
+      data.normals = new Float32Array(n * 3);
+      data.uvs = new Float32Array(n * 2);
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < 3; j++) {
+          data.positions[i * 3 + j] = src[i * 7 + j] / 10000;
+          data.normals[i * 3 + j] = src[i * 7 + 3 + j] / 32767;
+        }
+        data.uvs[i * 2] = src[i * 7 + 6] & 31;
+        data.uvs[i * 2 + 1] = src[i * 7 + 6] >> 5;
+      }
+      m.data = data;
+      delete m.mesh;
+    }),
+  );
+}
+function exhaust(ports) {
+  const data = new VertexData(),
+    p = [],
+    c = [],
+    idx = [];
+  function rect(port, x1, x2, mode, seed) {
+    const i = p.length / 3;
+    for (const [u, v] of [
+      [x1, -1],
+      [x2, -1],
+      [x2, 1],
+      [x1, 1],
+    ]) {
+      p.push(...port);
+      c.push(u, v, mode, seed);
+    }
+    idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  }
+  for (const port of ports) {
+    for (let i = 0; i < 24; i++) rect(port, i / 24, (i + 1) / 24, 0, 0);
+    rect(port, -1, 1, 1, 0);
+    for (let i = 0; i < 54; i++) rect(port, -1, 1, 2, (i * 0.61803399 + port[0] + 2) % 1);
+  }
+  data.positions = p;
+  data.indices = idx;
+  data.colors = c;
+  return data;
+}
+const shieldVert = `precision highp float;
+ attribute vec3 position,normal; uniform mat4 world,worldViewProjection; varying vec3 n,v;
+ void main(){ n=normalize(mat3(world)*normal);v=-(world*vec4(position,1.)).xyz;gl_Position=worldViewProjection*vec4(position,1.);}`;
+const shieldFrag = `precision highp float;
+ varying vec3 n,v;uniform float time;
+ void main(){float k=abs(dot(normalize(n),normalize(v)));
+ float b=smoothstep(-.43,.43,n.y+.42*n.x);
+ gl_FragColor=vec4(vec3(1.,.43,.15)*(.1+.9*b)*(.74+.22*sin(time*4.))*(exp(-k*6.)+.035),1.);}`;
+export function makeWorld(canvas, exhibit = false) {
+  const engine = new Engine(
+    canvas,
+    true,
+    { alpha: exhibit, stencil: false, powerPreference: 'high-performance' },
+    false,
+  );
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  scene.clearColor = new Color4(0.009, 0.012, 0.04, exhibit ? 0 : 1);
+  const cam = new FreeCamera('pilot', Vector3.Zero(), scene);
+  cam.setTarget(new Vector3(0, 0, -1));
+  cam.fov = (Math.PI * 48) / 180;
+  cam.minZ = 0.1;
+  cam.maxZ = 260;
+  const sky = skybox(scene, exhibit);
+  function mesh(name, data, vertexSource, fragmentSource, attributes, uniforms, glow = false) {
+    const m = new Mesh(name, scene);
+    data.applyToMesh(m);
+    const s = new ShaderMaterial(
+      name,
+      scene,
+      { vertexSource, fragmentSource },
+      { attributes, uniforms, needAlphaBlending: glow },
+    );
+    s.backFaceCulling = false;
+    if (glow) {
+      s.alphaMode = Engine.ALPHA_ADD;
+      s.disableDepthWrite = true;
+    }
+    m.material = s;
+    m.alwaysSelectAsActiveMesh = true;
+    m.isPickable = false;
+    return m;
+  }
+  function create(row) {
+    const d = designOf(row),
+      model = fleet[d.hull];
+    const ship = mesh(
+      d.hull,
+      model.data,
+      vs,
+      fs,
+      ['position', 'normal', 'uv'],
+      'world worldViewProjection pivot bank basePaint accent glass belly lightColor jetColor trim pulse wins brushed off exhibit'.split(
+        ' ',
+      ),
+    );
+    const mat = ship.material;
+    for (const [key, field] of Object.entries({
+      basePaint: 'primary',
+      accent: 'accent',
+      glass: 'canopy',
+      belly: 'underbelly',
+      lightColor: 'lights',
+      jetColor: 'engine',
+    }))
+      mat.setColor3(key, hex(options[field][d[field]]).toLinearSpace());
+    mat.setColor3('trim', hex(row.record?.best >= 2 ? '#ffbe48' : '#c3d1de').toLinearSpace());
+    mat
+      .setFloat('wins', row.record?.wins || 0)
+      .setFloat('brushed', +d.underbelly.startsWith('brushed'))
+      .setFloat('exhibit', +exhibit);
+    mat.setVector2('pivot', new Vector2(...model.pivot));
+    const jet = mesh(
+      'plumes',
+      exhaust(model.ports),
+      tv,
+      tf,
+      ['position', 'color'],
+      ['world', 'viewProjection', 'lag', 'time', 'speed', 'power', 'fuel', 'exhibit'],
+      true,
+    );
+    jet.parent = ship;
+    jet.material.setFloat('exhibit', +exhibit);
+    const fuel = hex(options.engine[d.engine]),
+      lag = Vector3.Zero();
+    let shield,
+      trail,
+      prevTime = 0;
+    function setTelemetry(next) {
+      row = next;
+      const dd = row.drawdown,
+        low = dd?.mll > 0 && dd.cushion != null && !dd.breached && dd.cushion / dd.mll < 0.25;
+      if (low && !shield) {
+        shield = CreateSphere('reserve', { diameter: 2, segments: 32 }, scene);
+        shield.parent = ship;
+        const s = (shield.material = new ShaderMaterial(
+          'arc',
+          scene,
+          { vertexSource: shieldVert, fragmentSource: shieldFrag },
+          {
+            attributes: ['position', 'normal'],
+            uniforms: ['world', 'worldViewProjection', 'time'],
+            needAlphaBlending: true,
+          },
+        ));
+        s.alphaMode = Engine.ALPHA_ADD;
+        s.disableDepthWrite = true;
+      }
+      shield?.setEnabled(!!low);
+      mat.setFloat('off', +!!dd?.breached);
+      jet.setEnabled(active(row));
+    }
+    setTelemetry(row);
+    function update(t, bank, speed, throttle) {
+      const burst = Math.max(0, 1 - (Date.now() - (row.flight?.ignition || 0)) / 1800);
+      const peak = Math.max(0, 1 - (Date.now() - (row.flight?.pulse || 0)) / 1100);
+      mat.setFloat('bank', Math.abs(bank)).setFloat('pulse', peak * peak * 0.48);
+      const power = throttle + 0.11 * Math.min(2, Math.max(0, row.week_return || 0)) + 0.72 * burst;
+      const dt = t - prevTime;
+      if (!trail || dt > 0.16 || dt < 0 || exhibit) trail = ship.position.clone();
+      prevTime = t;
+      Vector3.LerpToRef(trail, ship.position, 1 - Math.exp(-dt * 12), trail);
+      ship.position.subtractToRef(trail, lag);
+      lag.z = 0;
+      if (lag.length() > 0.55) lag.normalize().scaleInPlace(0.55);
+      const color = row.week_return < 0 ? Color3.Lerp(fuel, amber, 0.57 + 0.14 * Math.sin(t * 7)) : fuel;
+      jet.material
+        .setFloat('time', t)
+        .setFloat('power', power)
+        .setFloat('speed', speed)
+        .setColor3('fuel', color)
+        .setVector3('lag', lag);
+      if (shield) {
+        shield.material.setFloat('time', t);
+        shield.scaling.set(...model.shield).scaleInPlace(1 + 0.021 * Math.sin(5 * t));
+      }
+    }
+    return {
+      ship,
+      model,
+      update,
+      setTelemetry,
+      dispose() {
+        ship.dispose(false, true);
+      },
+    };
+  }
+  function fly(m, dist, x, y, pitch, roll, yaw, strength, scale, speed, t) {
+    const s = m.ship;
+    s.setEnabled(true);
+    s.position.set(x * dist, y * dist, -dist / Math.tan(cam.fov / 2) / 2);
+    s.scaling.setAll(scale * m.model.fit.scale);
+    s.rotationQuaternion = Quaternion.RotationAxis(Vector3.Forward(), roll)
+      .multiply(Quaternion.RotationAxis(Vector3.Right(), pitch))
+      .multiply(Quaternion.RotationAxis(Vector3.Up(), Math.PI + yaw));
+    m.update(t, roll, speed, strength);
+  }
+  function resize(w, h) {
+    const ratio = Math.min(1.8, devicePixelRatio, Math.sqrt(2630000 / (w * h)));
+    engine.setSize(Math.floor(w * ratio), Math.floor(h * ratio));
+  }
+  return { engine, scene, cam, create, sky, fly, resize };
+}

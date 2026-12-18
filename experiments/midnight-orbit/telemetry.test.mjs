@@ -1,0 +1,44 @@
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { scored, simulate, simulation, clean } from './telemetry.mjs';
+const d = JSON.parse(readFileSync(new URL('snapshot.json', import.meta.url)));
+const copy = JSON.stringify(d);
+const initial = simulation(d),
+  id = 0,
+  find = (a) => a.find((r) => r.id === id);
+const baseline = find(scored(initial, null, 1));
+assert(!baseline.flight.ignition);
+const trade = simulate(initial, id, 'trade');
+const result = find(scored(trade, initial, 100));
+assert.equal(result.flight.ignition, 100);
+assert(!result.flight.pulse);
+assert.equal(result.week_pnl, baseline.week_pnl);
+assert.equal(result.trades, baseline.trades + 1);
+const high = simulate(trade, id, 'gain');
+const best = find(scored(high, trade, 200));
+assert.equal(best.flight.pulse, 200);
+assert.equal(best.rank, 1);
+assert.equal(best.flight.peak, best.week_pnl);
+assert.equal(find(scored(structuredClone(high), high, 300)).flight.pulse, 200);
+const loss = simulate(initial, id, 'loss');
+assert(find(scored(loss, initial, 400)).week_return < 0);
+const pass = simulate(initial, 6, 'pass');
+assert.equal(scored(pass, initial, 500)[0].id, 6);
+const risk = simulate(initial, id, 'risk');
+const r = find(scored(risk, initial, 600));
+assert.equal(r.drawdown.cushion / r.drawdown.mll, 0.12);
+const out = simulate(risk, id, 'breach');
+const gone = find(scored(out, risk, 700));
+assert.equal(gone.drawdown.cushion, 0);
+assert(gone.drawdown.breached);
+assert.equal(gone.rank, null);
+const idle = simulate(initial, id, 'idle'),
+  newRow = find(scored(idle, null, 800));
+assert.equal(newRow.rank, null);
+assert(!newRow.traded);
+const reset = structuredClone(trade);
+reset.week.start = 'next week';
+assert(!find(scored(reset, initial, 900)).flight.ignition);
+assert.equal(JSON.stringify(d), copy);
+assert.equal(clean(d).rows.length, d.rows.length);
+console.log('Telemetry checks passed');

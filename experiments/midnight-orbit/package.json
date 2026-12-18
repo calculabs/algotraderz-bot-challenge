@@ -1,0 +1,13 @@
+{
+  "name": "midnight-orbit-babylon",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node export.mjs && node build.mjs",
+    "test": "node --test telemetry.test.mjs"
+  },
+  "devDependencies": {
+    "@babylonjs/core": "8.56.2",
+    "esbuild": "0.28.1"
+  }
+}

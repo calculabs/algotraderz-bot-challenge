@@ -1,0 +1,144 @@
+import src from './earth.jpg';
+import frag from './bab-space.glsl';
+let seed = 439;
+export const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+const bytes = Uint8Array.from({ length: 512 * 512 }, () => rnd() * 255);
+function stars() {
+  const canvas = document.createElement('canvas'),
+    W = (canvas.width = 3072),
+    H = (canvas.height = 1280),
+    c = canvas.getContext('2d');
+  function noise(x, y) {
+    const i = Math.floor(x),
+      j = Math.floor(y),
+      l = x - i,
+      t = y - j,
+      u = l * l * (3 - 2 * l),
+      v = t * t * (3 - 2 * t);
+    const at = (x, y) => bytes[(x & 511) + ((y & 511) << 9)] / 255;
+    return (
+      (1 - v) * (at(i, j) * (1 - u) + at(i + 1, j) * u) +
+      v * (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u)
+    );
+  }
+  function fract(x, y) {
+    let f = 0,
+      a = 0.53;
+    for (let i = 0; i < 7; i++) {
+      f += a * noise(x, y);
+      let b = 1.64 * x - 1.27 * y;
+      y = 1.64 * y + 1.27 * x;
+      x = b + 11;
+      a *= 0.51;
+    }
+    return f;
+  }
+  const img = c.createImageData(W, H),
+    d = img.data;
+  for (let j = 0; j < H * 0.61; j++)
+    for (let i = 0; i < W; i++) {
+      const x = (i - W * 0.5) / H,
+        y = (j - H * 0.5) / H,
+        k = (i + W * j) * 4;
+      const p = y - 0.43 * x + 0.113,
+        f = fract(x * 5 + 4, p * 10 + 21);
+      let h = fract(x * 7 + f * 3, p * 17 + f * 5),
+        b = Math.max(0, 1 - Math.abs(p + 0.154 * (f - 0.48)) * 3.9);
+      let light = b * b * (0.34 * f + h * h * h) * (0.39 + 0.91 * f),
+        mist = 0.36 * f * 0.65 + h * h * 0.35;
+      let warm = 0.51 + 0.49 * Math.sin(x * 6 + f * 4);
+      d[k] = 3 + light * (58 + 111 * warm) + mist * 14;
+      d[k + 1] = 5 + light * (41 + 34 * (1 - warm)) + mist * 22;
+      d[k + 2] = 18 + light * 151 + mist * 57;
+      d[k + 3] = 255;
+    }
+  c.putImageData(img, 0, 0);
+  c.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 26000; i++) {
+    const x = rnd() * W,
+      y = rnd() * H * 0.575,
+      a = rnd() ** 14,
+      sz = 0.33 + 1.31 * a;
+    c.globalAlpha = 0.23 + rnd() * 0.69;
+    if (a > 0.74) {
+      const rad = sz * (a > 0.971 ? 9 : 4),
+        g = c.createRadialGradient(x, y, 0, x, y, rad);
+      g.addColorStop(0, '#a8deff');
+      g.addColorStop(0.18, '#6f96f959');
+      g.addColorStop(1, 'transparent');
+      c.fillStyle = g;
+      c.fillRect(x - rad, y - rad, 2 * rad, 2 * rad);
+      if (a > 0.989) {
+        c.fillStyle = '#bfdfff8a';
+        c.fillRect(x - 6, y, 12, 0.72);
+        c.fillRect(x, y - 5, 0.7, 10);
+      }
+    }
+    c.fillStyle = i % 4 ? '#c7dcff' : '#ffdbec';
+    c.fillRect(x, y, sz, sz);
+  }
+  return canvas.toDataURL('image/jpeg', 0.97);
+}
+import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
+import '@babylonjs/core/Engines/Extensions/engine.rawTexture.js';
+import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
+import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
+import { Vector2 } from '@babylonjs/core/Maths/math.vector.js';
+let cosmos;
+export function skybox(scene, exhibit) {
+  const n = RawTexture.CreateRTexture(
+    bytes,
+    512,
+    512,
+    scene,
+    true,
+    false,
+    Texture.TRILINEAR_SAMPLINGMODE,
+    0,
+  );
+  n.wrapU = n.wrapV = Texture.WRAP_ADDRESSMODE;
+  const earth = new Texture(src, scene, false, true),
+    galaxy = new Texture((cosmos ??= stars()), scene, false, true);
+  galaxy.wrapU = galaxy.wrapV = Texture.CLAMP_ADDRESSMODE;
+  const data = new VertexData(),
+    m = new Mesh('orbit', scene);
+  data.positions = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0];
+  data.indices = [0, 1, 2, 0, 2, 3];
+  data.applyToMesh(m);
+  m.alwaysSelectAsActiveMesh = true;
+  m.isPickable = false;
+  const vertexSource =
+    'precision highp float; attribute vec3 position; varying vec2 coords;void main(){coords=position.xy*.5+.5;gl_Position=vec4(position.xy,.99999,1.);}';
+  const mat = (m.material = new ShaderMaterial(
+    'orbit',
+    scene,
+    { vertexSource, fragmentSource: frag },
+    {
+      attributes: ['position'],
+      uniforms: ['showcase', 'clock', 'aspect', 'thrust', 'orbit', 'zoomOut', 'drift'],
+      samplers: ['galaxy', 'earth', 'noiseTex'],
+    },
+  ));
+  mat.backFaceCulling = false;
+  mat.disableDepthWrite = true;
+  mat
+    .setFloat('showcase', +exhibit)
+    .setTexture('noiseTex', n)
+    .setTexture('earth', earth)
+    .setTexture('galaxy', galaxy);
+  const drift = new Vector2();
+  return (ar, t, sp, o, x, y, z) => {
+    mat
+      .setFloat('aspect', ar)
+      .setFloat('clock', t)
+      .setFloat('thrust', sp)
+      .setFloat('orbit', o * 0.0024)
+      .setFloat('zoomOut', z);
+    mat.setVector2(
+      'drift',
+      drift.set(x * 0.046 * Math.min(1, ar), exhibit ? 0.295 + 0.036 * y : y * 0.027),
+    );
+  };
+}
