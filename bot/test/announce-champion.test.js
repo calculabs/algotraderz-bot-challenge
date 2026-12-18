@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import worker, { announcedKey } from "../src/index.js";
+import worker, { announcedKey, pickPodium } from "../src/index.js";
 import { weekSchedule } from "../../src/calendar.mjs";
 
 const afterClose = new Date("2026-12-11T22:10:00Z"); // Fri 2:10pm PT (close is 22:00Z)
@@ -117,4 +117,11 @@ test("the ship record uses the final eligible winner and survives cron retries",
   assert.equal(winner.wins,1);
   assert.equal(winner.weeks,1);
   assert.equal(other.wins,0);
+});
+
+test("an unconfirmed return cannot win even when every confirmed account lost", () => {
+  const standings = makeStandings();
+  standings.rows[0].overall.return_pct = -0.5;
+  standings.rows[1].overall.return_pct = null;
+  assert.deepEqual(pickPodium(standings), [standings.rows[0]]);
 });

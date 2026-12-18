@@ -57,7 +57,10 @@ async function buildLive(config) {
             fetchShareStats(share, range, { lean: true }),
             new Promise((_, reject) => (timeout.onabort = () => reject(Error('Timed out')))),
           ]);
-          const metrics = computeMetrics(stats, schedule.days, { currentDay: schedule.currentDay });
+          const metrics = computeMetrics(stats, schedule.days, {
+            currentDay: schedule.currentDay,
+            confirmedAccountSizes: config.challenge.confirmedAccountSizes,
+          });
           if (
             !stats.feed &&
             !stats.accountName &&
@@ -309,7 +312,7 @@ function renderPanel() {
           <div class="cmd"><code>/leave</code><span class="cmd-h">Include a link to drop one account. Omit it to leave with all accounts.</span></div>
         </div>
         <p class="hint">Only accounts with zero trades this week can be swapped or dropped individually. Replacements follow the same entry rules. Leaving and rejoining restores all your accounts.</p>
-        <p class="hint">The board freezes from Friday’s close until Sunday’s rollover. Your public share link shows account size, P&amp;L and return.</p>
+        <p class="hint">The board freezes from Friday’s close until Sunday’s rollover. If you see “Size pending”, confirm your account size with an organizer in Discord to enter the return rankings.</p>
 
         <div class="divider"></div>
         <h2 style="font-size:16px; margin-bottom:10px;">On the board now · ${ps.length}</h2>

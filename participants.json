@@ -7,7 +7,10 @@
       "No manual trades",
       "Max loss limit"
     ],
-    "podiumMaxPerPerson": 2
+    "podiumMaxPerPerson": 2,
+    "confirmedAccountSizes": {
+      "29296406": 50000
+    }
   },
   "participants": [
     {

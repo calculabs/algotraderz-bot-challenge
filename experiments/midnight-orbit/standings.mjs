@@ -118,13 +118,15 @@ export function standings(inspect, changeRanking) {
           const status =
             r.source === 'error'
               ? 'Unavailable'
-              : stale
-                ? 'Last known'
-                : dd?.breached
-                  ? 'Breached'
-                  : r.traded
-                    ? 'Competing'
-                    : 'No trades';
+              : !r.account_size
+                ? 'Size pending'
+                : stale
+                  ? 'Last known'
+                  : dd?.breached
+                    ? 'Breached'
+                    : r.traded
+                      ? 'Competing'
+                      : 'No trades';
           const room = dd?.breached ? 'Breached' : money(dd?.cushion);
           const width = dd?.mll ? Math.min(100, Math.max(0, (100 * dd.cushion) / dd.mll)) : 0;
           const url = esc(r.url);
@@ -141,6 +143,7 @@ export function standings(inspect, changeRanking) {
       <div class="reserve">${room}<i style="--width:${width}%;--tint:${width < 25 ? '#ffad78' : '#7edbfa'}"></i></div>
      </summary>
      <div class="expanded">
+       ${!r.account_size && r.source !== 'error' ? '<div class="size-note">Confirm your account size with an organizer in Discord to enter the return rankings.</div>' : ''}
        ${label('Week P&L', signed(r.week_pnl))}${label('Week return', signed(r.week_return, true))}
        ${label(week ? 'Today' : 'Day P&L', signed(week ? r.today_pnl : r.pnl))}${label(week ? 'Today return' : 'Day return', signed(week ? r.today_return : r.return_pct, true))}
        ${label(week ? 'Today MFE' : 'Day MFE', signed(week ? r.today_mfe : r.mfe))}${label(week ? 'Today MAE' : 'Day MAE', signed(week ? r.today_mae : r.mae))}

@@ -195,13 +195,15 @@ export async function boot(snapshot) {
   const status = (r) =>
     r.source === 'error'
       ? 'Data unavailable'
-      : r.drawdown?.breached
-        ? 'Breached'
-        : !r.traded
-          ? scoring.scope === 'overall'
-            ? 'No trades yet'
-            : 'No trades ' + scoring.label
-          : 'Competing';
+      : !r.account_size
+        ? 'Size pending'
+        : r.drawdown?.breached
+          ? 'Breached'
+          : !r.traded
+            ? scoring.scope === 'overall'
+              ? 'No trades yet'
+              : 'No trades ' + scoring.label
+            : 'Competing';
   const account = $('#details'),
     menu = $('#menu'),
     pilot = $('#pilot'),

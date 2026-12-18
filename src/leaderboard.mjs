@@ -1,5 +1,5 @@
 // Per-day + overall weekly metrics and ranking — all derived from the public API.
-// The only per-competitor input is a share link (account id) and a display name.
+// Untiered account names can use an organizer-confirmed size keyed by public account ID.
 //
 // Standings can be viewed per day (each session's isolated P&L) or "overall"
 // (cumulative across the week). The current, unfinished day shows in-motion P&L:
@@ -17,6 +17,7 @@ const round4 = (n) => (Number.isFinite(n) ? Math.round(n * 10000) / 10000 : null
 // Account size drives the % return. Combine accounts encode it in their name
 // ("50KTC-…", "100KTC-…", "150KTC-…"); practice ("PRAC-…") accounts are always 150k.
 export function accountSizeFromName(name) {
+  if (/^PRAC(?:-|$)/i.test(name)) return 150000;
   const m = String(name ?? "").match(/(\d+)\s*K/i);
   if (m) {
     const k = Number(m[1]);
@@ -51,14 +52,14 @@ export function excursion(nets) {
 }
 const NO_EXCURSION = { mfe: null, mae: null };
 
-// Topstep Maximum Loss Limit (the trailing max-loss "drawdown"), by account size.
-export const MLL_BY_SIZE = { 50000: 2000, 100000: 3000, 150000: 4500 };
+// Challenge limits. The $25k Static Combine and XFA (LABS001) have a fixed floor.
+export const MLL_BY_SIZE = { 25000: 1000, 50000: 2000, 100000: 3000, 150000: 4500 };
 
-// Weekly-reset trailing drawdown. To level old and new accounts, every account starts
+// Weekly-reset drawdown. To level old and new accounts, every account starts
 // each competition week at its account size — prior-week balance never carries in — so
 // everyone gets exactly MLL of room below their size when the week opens on Sunday.
 //
-// The loss-limit THRESHOLD trails the highest END-OF-DAY equity: it steps up only at a
+// For trailing accounts, the loss-limit THRESHOLD trails the highest END-OF-DAY equity: it steps up only at a
 // day's close on a new EOD high, and locks at the starting size once the account is up
 // by the MLL. But a BREACH fires the instant INTRADAY equity touches the threshold,
 // not at the close — an account can plunge past the line intraday and still close
@@ -73,7 +74,11 @@ export const MLL_BY_SIZE = { 50000: 2000, 100000: 3000, 150000: 4500 };
 // { mll, threshold, balance, cushion, breached, breach_date } in week-normalized terms
 // (balance/threshold are "as if the week opened at the account size"), or null when
 // the account size has no known MLL.
-export function weeklyDrawdown(weekDays = [], days = {}, intradayLows = {}, accountSize) {
+export function weeklyDrawdown(weekDays = [], days = {}, intradayLows = {}, accountSize, accountName = "") {
+  const fixed = accountSize === 25000;
+  // Other Labs products can share the $25k tier but have different limits.
+  const program = fixed && accountName?.match(/\bLABS(\d+)\b/i);
+  if (program && program[1] !== "001") return null;
   const mll = MLL_BY_SIZE[accountSize];
   if (!mll || !accountSize) return null;
   const start = accountSize;
@@ -95,10 +100,11 @@ export function weeklyDrawdown(weekDays = [], days = {}, intradayLows = {}, acco
       breached = true;
       breachDate = date;
     }
-    // Settle the day, then trail the threshold up on the new end-of-day equity.
     cum = round2(cum + net);
-    peak = Math.max(peak, start + cum);
-    threshold = Math.min(start, peak - mll);
+    if (!fixed) {
+      peak = Math.max(peak, start + cum);
+      threshold = Math.min(start, peak - mll);
+    }
   }
   if (!traded) {
     return { mll, threshold: round2(start - mll), balance: round2(start), cushion: round2(mll), breached: false, breach_date: null };
@@ -116,7 +122,7 @@ function normalizeToday(t) {
 // weekDays: [{ day, date, state }] from the schedule. currentDay drives the live overlay.
 // stats.trades is the window's trade rows in fill order, or null when they couldn't be read; a
 // window without them shows no MFE/MAE rather than a made-up one.
-export function computeMetrics(stats, weekDays = [], { currentDay = 0 } = {}) {
+export function computeMetrics(stats, weekDays = [], { currentDay = 0, confirmedAccountSizes } = {}) {
   const daily = [...(stats.daily || [])].filter((r) => r && r.tradeDay);
   const byDate = new Map(daily.map((r) => [String(r.tradeDay).slice(0, 10), r]));
   const balances = daily
@@ -124,8 +130,11 @@ export function computeMetrics(stats, weekDays = [], { currentDay = 0 } = {}) {
     .map((r) => toNum(r.balance))
     .filter((b) => b > 0);
   const latestBalance = balances.length ? round2(balances[balances.length - 1]) : null;
-  // Practice accounts are always 150k; combines carry their size in the name.
-  const accountSize = accountSizeFromName(stats.accountName) ?? 150000;
+  // An Express balance tracks gains and withdrawals, not the buying-power tier.
+  // Never transfer a confirmation to another link, even for the same player.
+  const confirmed = stats.accountId != null ? confirmedAccountSizes?.[stats.accountId] : null;
+  const accountSize = accountSizeFromName(stats.accountName) ??
+    (Number.isSafeInteger(confirmed) && confirmed > 0 ? confirmed : null);
   const today = normalizeToday(stats.todaystats);
   let netsByDate = null;
   if (Array.isArray(stats.trades)) {
@@ -176,7 +185,7 @@ export function computeMetrics(stats, weekDays = [], { currentDay = 0 } = {}) {
     account_size: accountSize,
     balance: latestBalance,
     days_traded: daysTraded,
-    drawdown: weeklyDrawdown(weekDays, days, stats.intradayLows ?? {}, accountSize),
+    drawdown: weeklyDrawdown(weekDays, days, stats.intradayLows ?? {}, accountSize, stats.accountName),
     overall: {
       pnl: overallPnl,
       return_pct: pctOf(overallPnl, accountSize),
@@ -265,7 +274,8 @@ const rankTier = (r) => (r.drawdown?.breached ? 2 : r.traded ? 0 : 1);
 export function rankRows(rows, metric = "pct") {
   const key = METRIC_KEY[metric] ?? "return_pct";
   rows.sort((a, b) => rankTier(a) - rankTier(b) || (b[key] ?? -Infinity) - (a[key] ?? -Infinity));
-  rows.forEach((row, i) => (row.rank = i + 1));
+  // Raw dollar comparisons still work while an account awaits size confirmation.
+  rows.forEach((row, i) => (row.rank = Number.isFinite(row[key]) ? i + 1 : null));
   return rows;
 }
 

@@ -614,7 +614,7 @@ async function fetchStandings(env) {
 // challenge's podiumMaxPerPerson from one person.
 export function pickPodium(standings) {
   const ranked = (standings?.rows || [])
-    .filter((r) => !r.drawdown?.breached && Number(r.overall?.trades) > 0 && Number.isFinite(Number(r.overall?.return_pct)))
+    .filter((r) => !r.drawdown?.breached && Number(r.overall?.trades) > 0 && Number.isFinite(r.overall?.return_pct))
     .sort((a, b) => b.overall.return_pct - a.overall.return_pct);
   return podiumOf(ranked, standings?.challenge?.podiumMaxPerPerson ?? 1);
 }

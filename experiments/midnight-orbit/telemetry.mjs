@@ -89,7 +89,7 @@ function resetIdle(r, day) {
   r.drawdown = { cushion: mll, mll, breached: false };
   r.days_traded = 0;
 }
-export const active = (r) => r.traded && !r.drawdown?.breached && r.source !== 'error';
+export const active = (r) => r.rank > 0 && r.traded && !r.drawdown?.breached && r.source !== 'error';
 export const official = { scope: 'overall', metric: 'pct', label: 'Week' };
 export function scored(data, previous, now = Date.now(), view = official) {
   trackFlights(data, previous, now);

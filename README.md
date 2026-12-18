@@ -5,7 +5,7 @@ static [GitHub Pages](https://pages.github.com/) site.
 
 - **Rank:** highest **% return on account size** wins (`-$2,559 / $150,000 = -1.71%`).
 - **Week:** every week resets to 0 and follows the futures session clock, **Sunday 3pm →
-  Friday 2pm** (5 daily sessions of 3pm → 2pm; the account size is snapped from the balance).
+  Friday 2pm** (5 daily sessions of 3pm → 2pm).
 - Anyone can click an AlgoShip to explore the fleet in 3D and see account stats. Only configuring AlgoShips in **Edit AlgoShip** requires Discord sign-in. Choose from six AlgoShip classes with separate primary, accent, underbelly, canopy, running light and engine colors. Class themes are cosmetic. Choose **Sign in with Discord**, select your entered account and click **Save design**. You can also use `/ship` in Discord. Both save to the same roster slot. The local preview uses a standalone demo AlgoShip. Test flight simulations never change stats or standings.
 - **AlgoShip effects** use the selected period’s return for brighter exhaust or a soft flicker in the chosen engine color. A broken shield appears below 25% of the loss cushion. Breached accounts power down and remain accessible in Standings. A new trade count at refresh triggers ignition. A new weekly peak triggers a pulse, using trade history where available and observed weekly totals otherwise. Reduced motion disables automatic rotation and pulses.
 - **Flight records** begin with the first clean Friday result after setup. Each weekly win adds gold bands (up to four), and two consecutive wins unlock permanent gold trim. Records follow the account and owner, including across inactive weeks.
@@ -20,8 +20,7 @@ static [GitHub Pages](https://pages.github.com/) site.
   whatever time window (Week or a single day) is selected.
 - **Data:** read straight from TopstepX's public JSON API — no login, no browser, no
   password / API key / cookie. Only the numeric account id from a shared stats page is used.
-- **Inputs:** literally just a **share link + name** per competitor. Everything else
-  (account size, P&L, % return, which day it is) is derived.
+- Each entry needs a share link and a name. If the account name omits its tier, the organizer can confirm it by account ID.
 
 ![Bot Challenge standings](preview.png)
 
@@ -74,7 +73,7 @@ Edit `participants.json` for seed entries. Players enter through Discord.
 ```
 
 Each competitor is just a **name** (their Discord username) and a public share **url**
-(or `accountId`). Account size, P&L and % return are all pulled from the share.
+(or `accountId`). The board computes return from net P&L and the account size.
 
 ### Players add themselves in Discord (no login, no maintainer)
 
@@ -106,7 +105,10 @@ Between Friday's close and the rollover the board is **frozen** — `/join`, `/l
 announced from it.
 
 To pin a fixed competition window instead of the live week, add ISO `weekStart` / `weekEnd`
-to `challenge`. Override the account-size tiers with `challenge.accountSizes` if needed.
+to `challenge`. For an account marked **Size pending**, confirm its buying power with the trader.
+In `participants.json`, set `challenge.confirmedAccountSizes` to a map of public TopstepX
+account IDs to dollar amounts, for example `{"24800000": 50000}`. The confirmation
+stays with that account across weeks. Switching accounts requires a separate size check.
 
 ## Run locally
 
@@ -144,6 +146,11 @@ return_pct = week_pnl / account_size * 100     # highest wins
 ```
 
 Times follow the CME futures session (anchored to US Pacific, never shown to users). The
-account size is snapped from the balance to Topstep's nearest tier (50k / 100k / 150k).
+board reads the tier from the account name and recognizes PRAC accounts as $150k.
+If neither a tier nor a confirmation is available, dollar P&L remains visible while
+percentage ranks and size-based loss limits stay pending.
+The $25k Static Combine and XFA (LABS001) start each challenge week with a fixed $24,000
+floor. Weekly gains increase the cushion. A realized loss that touches the floor breaches
+the account for the week, even if it recovers. This is the board's weekly calculation.
 The metric math lives in `src/leaderboard.mjs`; the trading calendar in `src/calendar.mjs`;
 the endpoint list is documented atop `src/topstep-api.mjs` if TopstepX ever changes its API.

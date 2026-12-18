@@ -337,6 +337,11 @@ body:not(.waiting) #loading {
     600 15px ui-monospace,
     monospace;
 }
+.size-note {
+  grid-column: 1 / -1;
+  font: 500 13px/1.5 system-ui;
+  color: #ffd1a1;
+}
 .expanded small {
   display: block;
   margin-bottom: 5px;

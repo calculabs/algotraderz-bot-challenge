@@ -50,7 +50,10 @@ for (const p of participants) {
   try {
     const stats = await fetchShareStats(share, range);
     shared = stats.shared;
-    metrics = computeMetrics(stats, schedule.days, { currentDay: schedule.currentDay });
+    metrics = computeMetrics(stats, schedule.days, {
+      currentDay: schedule.currentDay,
+      confirmedAccountSizes: challenge.confirmedAccountSizes
+    });
     const safe = String(name).replace(/[^a-z0-9_-]+/gi, "_");
     fs.writeFileSync(path.join(rawDir, `${safe}.json`), JSON.stringify(stats, null, 2));
   } catch (e) {
@@ -79,6 +82,6 @@ console.log("Overall standings (week P&L · today):");
 for (const row of rankByScope(rows, "overall", schedule.currentDay)) {
   const pct = row.return_pct == null ? "n/a" : `${row.return_pct > 0 ? "+" : ""}${row.return_pct}%`;
   const size = row.account_size ? "$" + row.account_size.toLocaleString() : "?";
-  console.log(`  #${String(row.rank).padEnd(3)} ${String(row.name).padEnd(18)} ${pct.padStart(9)}  wk ${row.week_pnl} · today ${row.today_pnl}  (${size})`);
+  console.log(`  #${String(row.rank ?? "—").padEnd(3)} ${String(row.name).padEnd(18)} ${pct.padStart(9)}  wk ${row.week_pnl} · today ${row.today_pnl}  (${size})`);
 }
 console.log("\nWrote data/leaderboard.json, data/leaderboard.csv, data/diagnostics.json");
