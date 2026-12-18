@@ -709,6 +709,51 @@ html:has(.flight-panel[open]) {
     grid-template-rows: minmax(270px, 56fr) minmax(357px, 44fr);
   }
 }
+/* Let the ship take the extra height as the phone browser bars retract. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .flight-panel.featured[open] {
+    grid-template-rows: minmax(232px, 1fr) clamp(296px, 186px + 18dvh, 358px);
+  }
+  .featured .flight-readouts {
+    gap: 5px;
+    padding-block: 8px 10px;
+  }
+  .featured .flight-heading h3 {
+    font-size: 20px;
+  }
+  .featured .flight-stats div {
+    min-height: 36px;
+  }
+  .featured .flight-stats dt {
+    line-height: 1.2;
+  }
+  .featured .flight-stats dd,
+  .featured .flight-stats div:nth-child(-n + 2) dd {
+    margin-top: 1px;
+    font-size: clamp(17px, 2.4dvh, 21px);
+    line-height: 1;
+  }
+  .featured .venture {
+    min-height: 44px;
+    padding-block: 8px;
+  }
+  .featured .venture strong {
+    font-size: 20px;
+  }
+}
+@media (max-width: 370px) and (orientation: portrait) {
+  .featured .flight-header {
+    gap: 8px;
+    padding-right: 52px;
+  }
+  .featured .flight-header h2 {
+    font-size: 18px;
+  }
+  .featured .flight-rank {
+    width: 40px;
+    font-size: 23px;
+  }
+}
 @media (max-height: 560px) and (orientation: landscape) {
   .flight-panel.featured[open] {
     grid-template-rows: minmax(290px, 1fr);
