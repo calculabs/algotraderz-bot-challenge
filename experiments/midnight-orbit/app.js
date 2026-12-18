@@ -316,7 +316,7 @@ export async function boot(snapshot) {
       : 'Account stats';
     $('#footnote').textContent = sim
       ? link.hidden
-        ? 'Demo ship · Simulated results only.'
+        ? 'Demo AlgoShip · Simulated results only.'
         : 'Simulated results. Venture out opens the real account.'
       : (data.label || 'Board snapshot') + ' · ' + new Date(data.generated_at).toLocaleString();
   }

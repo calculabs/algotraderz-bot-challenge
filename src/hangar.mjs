@@ -18,7 +18,7 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
       )
       .join('')}</div></div>`;
   dialog.innerHTML = `
-    <header><h2 id="hangarTitle">Ship hangar</h2>
+    <header><h2 id="hangarTitle">AlgoShip hangar</h2>
     <select aria-label="Your account" class="pilot" hidden></select>
     <button class="flight-close" aria-label="Close hangar">×</button></header>
     <div class="hangar-login">
@@ -61,7 +61,7 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
       </div>
     </div>`;
   // Local files get a standalone model, never a copy of another entry.
-  let session = local ? { accounts: [{ name: 'Demo ship', url: 'demo' }] } : null;
+  let session = local ? { accounts: [{ name: 'Demo AlgoShip', url: 'demo' }] } : null;
   let row, design, rows, expiry;
   const drafts = new Map();
   let underside = false;
@@ -136,7 +136,7 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
     pilot.hidden = !session || local;
     dialog.classList.toggle('locked', !session);
     if (!session) {
-      gate.querySelector('p').textContent = message || 'Sign in to customize your ships.';
+      gate.querySelector('p').textContent = message || 'Sign in to customize your AlgoShips.';
     } else {
       // The public roster can enrich a permitted ship's stats, never grant access.
       const all = getRows() || [];

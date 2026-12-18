@@ -299,8 +299,8 @@ function renderPanel() {
         <p class="entry-status">${entryStatus}</p>
         <p class="hint">Use <code>/join</code> once per account, up to <b>${MAX_ACCOUNTS_PER_PERSON}</b> total. Leave the link blank for private help. All P&amp;L since Sunday’s open counts. Each account ranks separately. You can hold up to ${podiumCap} podium spot${podiumCap === 1 ? '' : 's'}.</p>
         <div class="divider"></div>
-        <h2>Customize your ship</h2>
-        <p class="hint">Select Edit ship, sign in with Discord, choose your account and select <strong>Save design</strong>. You can also use <code>/ship</code> in Discord.</p>
+        <h2>Customize your AlgoShip</h2>
+        <p class="hint">Select Edit AlgoShip, sign in with Discord, choose your account and select <strong>Save design</strong>. You can also use <code>/ship</code> in Discord.</p>
         <h2>Returning traders</h2>
         <p class="hint">Accounts that traded last week carry over automatically. Inactive ones drop off at Sunday’s rollover. Use <code>/join</code> to bring one back.</p>
         <div class="cmds">

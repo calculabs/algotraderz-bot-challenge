@@ -469,7 +469,7 @@ const COMMANDS = {
   async ship(interaction, env) {
     const u = userOf(interaction);
     const {entry, found} = await personState(env, u, weekSchedule());
-    if (!entry) return reply("Enter an account with `/join` before customizing a ship.");
+    if (!entry) return reply("Enter an account with `/join` before customizing an AlgoShip.");
     const slot = optionValue(interaction, "slot") ?? (entry.accounts.length === 1 ? entry.accounts[0].slot : null);
     const account = entry.accounts.find(a => a.slot === slot);
     if (!account) return reply("Choose your account with `slot`:\n" + entry.accounts.map(a => `**${a.slot}** · ${accountName(entry.name, a.slot)}`).join("\n"));

@@ -146,7 +146,7 @@ export function standings(inspect, changeRanking) {
        ${label(week ? 'Today MFE' : 'Day MFE', signed(week ? r.today_mfe : r.mfe))}${label(week ? 'Today MAE' : 'Day MAE', signed(week ? r.today_mae : r.mae))}
        ${label(week ? 'Today trades' : 'Day trades', r.source === 'error' ? '—' : week ? r.today_trades : r.trades)}
        ${label('Room to limit', room)}
-       <div class="destinations">${ready ? '<button data-ship>View ship ↗</button>' : ''}<a href="${url}" target="_blank" rel="noreferrer">Account stats ↗</a></div>
+       <div class="destinations">${ready ? '<button data-ship>View AlgoShip ↗</button>' : ''}<a href="${url}" target="_blank" rel="noreferrer">Account stats ↗</a></div>
      </div></details>`;
         })
         .join('') +
