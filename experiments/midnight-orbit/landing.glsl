@@ -1,8 +1,11 @@
 // The deck faces west. Project the floor using a vanishing point below the skyline.
 uniform float descent;
-uniform float padHeat[12];
+uniform highp sampler2D padsMap;
+uniform vec2 padSize;
+vec4 padData(float row,float col){
+ return texture2D(padsMap,(vec2(col,row)+.5)/padSize);
+}
 uniform vec4 bays; // top, row height, camera tilt, selected slot
-uniform vec4 lineA,lineB,lineC; // center, column spacing, radius, count
 float hash1(float seed) { return fract(sin(seed*19.278)*4182.776); }
 float lineGlow(float d, float width) { return exp(-abs(d)/width); }
 const vec3 ember=vec3(1.,.34,.32),violet=vec3(.52,.28,.98),ice=vec3(.19,.66,1.);
@@ -123,9 +126,9 @@ vec3 skyline(vec2 p, float span){
   col+=ice*.47*lineGlow(p.y-.003,.0018);
  return col;
 }
-vec3 platform(vec3 col, vec2 d, float slot){
-   bool chosen=abs(slot-bays.w)<.1;
-   float heat=padHeat[int(slot)];
+vec3 platform(vec3 col, vec2 d, vec2 berth){
+   bool chosen=abs(berth.x-bays.w)<.1;
+   float heat=berth.y;
    float a=atan(d.y,d.x),rr=length(d);
    vec3 tint=chosen?vec3(.95,.54,.27):mix(ice,violet,.29+.23*sin(a));
    tint=mix(tint,vec3(.37,.87,1.),heat*.88);
@@ -171,12 +174,12 @@ vec3 staged(vec2 uv){
   col+=ice*.48*exp(-depth*90.);
   // Project each magnetic berth beneath its matching hull.
   float row=floor((floorPos.y-bays.x)/bays.y);
-  vec4 pads=row<.5?lineA:row<1.5?lineB:lineC;
+  vec4 pads=padData(row,0.);
   float lane=(floorPos.x-.5)/pads.y+pads.w*.5;
-  if(row>=0.&&row<3.&&lane>=0.&&lane<pads.w){
-   float slot=(row<.5?0.:row<1.5?lineA.w:lineA.w+lineB.w)+floor(lane);
+  if(row>=0.&&row<padSize.y&&lane>=0.&&lane<pads.w){
+   vec2 berth=padData(row,1.+floor(lane)).xy;
    vec2 d=vec2((fract(lane)-.5)*pads.y*aspect,(floorPos.y-pads.x)/mix(.213,1.,tilt))/pads.z;
-   col=platform(col,d,slot);
+   col=platform(col,d,berth);
   }
  }
  return col*(1.-.47*dot(uv-.5,uv-.5))+.009*(noise(gl_FragCoord.xy)-.5);
@@ -224,12 +227,12 @@ vec3 hall(vec2 uv){
    col+=ice*(.65*lineGlow(sideline,.006)+.15*lineGlow(sideline,.053));
    col+=violet*lineGlow(sideline-.06,.01)*step(.4,fract(path.y*4.));
    float row=floor(path.y+walkDeck.z*.5);
-   vec4 pads=row<.5?lineA:row<1.5?lineB:lineC;
+   vec4 pads=padData(row,0.);
    float lane=path.x+pads.w*.5;
    if(row>=0.&&row<walkDeck.z&&lane>=0.&&lane<pads.w){
-     float slot=(row<.5?0.:row<1.5?lineA.w:lineA.w+lineB.w)+floor(lane);
+     vec2 berth=padData(row,1.+floor(lane)).xy;
      vec2 d=vec2(fract(lane)-.5,path.y-row+(walkDeck.z-1.)*.5)*2.62;
-     col=platform(col,d,slot);
+     col=platform(col,d,berth);
    }
    col=mix(col,vec3(.057,.103,.22),smoothstep(30.,140.,dist));
    col+=ice*.48*exp(115.*altitude);

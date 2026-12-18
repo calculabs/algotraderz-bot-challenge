@@ -6,10 +6,10 @@ let viewer, loading, active;
 export function turnModel(delta) {
   viewer?.turn(delta);
 }
-export function showModel(target, row) {
+export function showModel(target, row, origin) {
   active = target;
   if (viewer) {
-    viewer.show(target, row);
+    viewer.show(target, row, origin);
     return;
   }
   loading ??= import('./bab-view.js').then(async (m) => {
@@ -20,9 +20,10 @@ export function showModel(target, row) {
     .then((v) => {
       if (active !== target || !target.isConnected) return;
       viewer = v;
-      v.show(target, row);
+      v.show(target, row, origin);
     })
     .catch(() => {
+      target.closest('dialog')?.classList.remove('boarding');
       target.classList.add('offline');
     });
 }
@@ -66,9 +67,11 @@ export function installFlightViewer(dialog) {
     viewer?.adjust(action);
   };
   dialog.addEventListener('close', () => {
-    if (active === host && !dialog.open) hideModel();
+    if (dialog.open) return;
+    dialog.classList.remove('boarding', 'boarded');
+    if (active === host) hideModel();
   });
-  function show(row) {
+  function show(row, origin) {
     const design = designOf(row);
     dialog.querySelector('.ship-spec path').setAttribute('d', icons[design.hull]);
     dialog.querySelector('.class-label').textContent = hulls[design.hull][0];
@@ -82,7 +85,7 @@ export function installFlightViewer(dialog) {
           .filter(Boolean)
           .join(' · ')
       : titleCase(design.primary) + ' / ' + titleCase(design.accent);
-    showModel(host, row);
+    showModel(host, row, origin);
   }
   function fly(row, direction, commit, done) {
     return active === host && viewer?.fly(row, direction, commit, done);

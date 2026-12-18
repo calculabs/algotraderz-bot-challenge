@@ -4,7 +4,7 @@ Run `npm ci` and `npm run build` in this directory. Open [Midnight Orbit](dist/B
 
 ## Orbit and hangar
 
-The weekly leaders fly in orbit. Select a wingman to bring it forward. Click the lead ship or its readout for the featured viewer. Use **Hangar** or press **H** to descend through the atmosphere. The hangar holds everyone outside the top three, including pilots waiting for their first trade. Click a ship or its nameplate to inspect it. The arrows next to the bay number page through additional pads on smaller screens.
+The weekly leaders fly in orbit. When featured, the first-place ship banks farther and catches a gold glint. Its stats have a gold frame. Select a wingman to bring it forward. The outgoing leader banks low and the far ship crosses above. If you select another ship during the turn, the fleet finishes the crossing before moving to your latest selection. Click the lead ship or its readout for the featured viewer. Use **Hangar** or press **H** to descend through the atmosphere. The camera comes through the clouds in Above, eases through Launch, then settles on Deck. Choose a view to take over during the approach. The hangar holds everyone outside the top three, including pilots waiting for their first trade. Click a ship or its nameplate to inspect it. All pads share one deck that fits the screen. Smaller nameplates show full stats on tap.
 
 The hangar sorts by **Weekly P&L** in descending dollar order. Click the sort button to switch to **Return**. Ranks and the top three always follow weekly percentage return. Unranked ships start on a separate row below all competing ships.
 
@@ -24,7 +24,7 @@ Starts with a copy of the public board snapshot. Includes two extra demonstratio
 
 - Trade adds a flat trade. Watch the ignition burst.
 - Gain sets a new weekly peak and triggers a hull pulse.
-- Loss deducts a loss, limited by the simulated cushion. Negative weekly returns cause amber flicker.
+- Loss deducts a loss, limited by the simulated cushion. Negative weekly returns cause a soft flicker in the chosen engine color.
 - Overtake promotes another competing account to first, preferring a pilot in the hangar.
 - Low room leaves 12% of the simulated loss allowance and brings up the partial shield.
 - Breach exhausts the allowance, cuts the engines, and moves the pilot out of formation. The pilot remains selectable. Running another scenario for that pilot starts from idle.
@@ -40,7 +40,7 @@ Rank is the weekly percentage rank from the standings. Pilots with no eligible t
 
 ## Ship showcase
 
-Click the focused ship or its readout. The viewer shows the ship with the selected pilot’s paint, honors, rank and stats. Drag to orbit, pinch or scroll to zoom, and use 0 to reset. Babylon keeps the opening camera scale through the turn and widens only when the hull needs room. The side buttons and left/right arrow keys fly the next or previous ship into view. Hold Shift with the arrow keys to rotate the current ship. With reduced motion enabled, switching ships is immediate. Esc closes the showcase and returns to the selected ship. Add #ship to the file URL for a direct preview.
+Click the focused ship or its readout to fly from its current position into the viewer. Selecting a hangar ship does the same. Paused flight, reduced motion and links from Standings open the preview directly. The viewer shows the ship with the selected pilot’s paint, honors, rank and stats. Drag to orbit, pinch or scroll to zoom, and use 0 to reset. Babylon keeps the opening camera scale through the turn and widens only when the hull needs room. The side buttons and left/right arrow keys fly the next or previous ship into view. Hold Shift with the arrow keys to rotate the current ship. With reduced motion enabled, switching ships is immediate. Esc closes the showcase and returns to the selected ship. Add #ship to the file URL for a direct preview.
 
 ## Flight controls
 

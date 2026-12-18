@@ -83,6 +83,7 @@ function stars() {
   return canvas.toDataURL('image/jpeg', 0.97);
 }
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
+import { Constants } from '@babylonjs/core/Engines/constants.js';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import '@babylonjs/core/Engines/Extensions/engine.rawTexture.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
@@ -122,6 +123,7 @@ export function skybox(scene, exhibit) {
       attributes: ['position'],
       uniforms: [
         'showcase',
+        'reveal',
         'clock',
         'aspect',
         'thrust',
@@ -130,16 +132,13 @@ export function skybox(scene, exhibit) {
         'drift',
         'descent',
         'bays',
-        'padHeat',
+        'padSize',
         'outlook',
-        'lineA',
-        'lineB',
-        'lineC',
         'walkEye',
         'walkBasis',
         'walkDeck',
       ],
-      samplers: ['galaxy', 'earth', 'noiseTex'],
+      samplers: ['galaxy', 'earth', 'noiseTex', 'padsMap'],
     },
   ));
   mat.backFaceCulling = false;
@@ -155,9 +154,48 @@ export function skybox(scene, exhibit) {
     origin = new Vector4(),
     basis = new Vector4(),
     floor = new Vector4(),
-    lanes = [new Vector4(), new Vector4(), new Vector4()];
-  return (ar, t, sp, o, x, y, z, descent = 0, deck = null) => {
+    padSize = new Vector2();
+  // One texel of camera data per row, then one per berth. Both the staged
+  // and free camera read the same pad positions, slot IDs and hover values.
+  let pads, pixels, previousLines;
+  function updatePads(deck) {
+    if (deck?.lines && deck.lines === previousLines && !deck.padsDirty) return;
+    const width = 1 + (deck?.cols ?? 0),
+      height = deck?.rows ?? 1;
+    if (padSize.x !== width || padSize.y !== height) {
+      pads?.dispose();
+      pixels = new Float32Array(width * height * 4);
+      pads = RawTexture.CreateRGBATexture(
+        pixels,
+        width,
+        height,
+        scene,
+        false,
+        false,
+        Texture.NEAREST_SAMPLINGMODE,
+        Constants.TEXTURETYPE_FLOAT,
+      );
+      mat.setTexture('padsMap', pads).setVector2('padSize', padSize.set(width, height));
+    }
+    if (!deck) return;
+    let slot = 0;
+    for (const [row, line] of deck.lines.entries()) {
+      const base = row * width * 4;
+      pixels.set([line.pad, line.spacing, line.radius, line.count], base);
+      for (let i = 0; i < line.count; i++, slot++) {
+        const offset = base + 4 * (i + 1);
+        pixels[offset] = slot;
+        pixels[offset + 1] = deck.heat[slot];
+      }
+    }
+    pads.update(pixels);
+    previousLines = deck.lines;
+    deck.padsDirty = false;
+  }
+  updatePads();
+  return (ar, t, sp, o, x, y, z, descent = 0, deck = null, reveal = 1) => {
     mat
+      .setFloat('reveal', reveal)
       .setFloat('aspect', ar)
       .setFloat('clock', t)
       .setFloat('thrust', sp)
@@ -165,7 +203,6 @@ export function skybox(scene, exhibit) {
       .setFloat('zoomOut', z)
       .setFloat('descent', descent);
     if (deck?.lines) {
-      mat.setFloats('padHeat', deck.heat);
       const { from, to, mix } = deck.outlook;
       mat.setVector3('outlook', outlook.set(from, to, mix));
       const eye = deck.eye;
@@ -179,15 +216,7 @@ export function skybox(scene, exhibit) {
       }
       const { top, rowHeight, tilt } = deck.camera;
       mat.setVector4('bays', bays.set(top, rowHeight, tilt, deck.selected));
-      for (const [i, key] of ['lineA', 'lineB', 'lineC'].entries()) {
-        const line = deck.lines[i];
-        mat.setVector4(
-          key,
-          line
-            ? lanes[i].set(line.pad, line.spacing, line.radius, line.count)
-            : lanes[i].set(0, 1, 1, 0),
-        );
-      }
+      updatePads(deck);
     }
     mat.setVector2(
       'drift',

@@ -1,6 +1,6 @@
 precision highp float;
 uniform vec3 basePaint,accent,glass,belly,lightColor,jetColor,trim;
-uniform float pulse,wins,brushed,off,exhibit;
+uniform float pulse,glint,wins,brushed,off,exhibit;
 varying vec3 N,P,obj;
 varying float paintId;
 float sat(float t){return clamp(t,0.,1.);}
@@ -21,7 +21,7 @@ void main(){
  vec3 tint=basePaint; float metal=.61,rough=.256,coat=.59;
  if(id==1.){tint=accent;metal=.46;rough=.23;coat=.55;}
  if(id==2.){tint=glass;rough=.115;metal=.52;coat=1.;}
- if(id==3.||id==4.){vec3 e=id==3.?lightColor:jetColor;gl_FragColor=vec4(mix(pow(e,vec3(.39))*1.17,vec3(.065,.086,.14),off),1.);return;}
+ if(id==3.||id==4.){vec3 e=id==3.?pow(lightColor,vec3(.39))*1.17:jetColor/max(jetColor.r,max(jetColor.g,jetColor.b));gl_FragColor=vec4(mix(e,vec3(.065,.086,.14),off),1.);return;}
  if(id==5.||id==10.){
   tint=belly*(id==10.?.38:1.);metal=.58;rough=.39;
   if(brushed>.5)tint*=.9+.1*sin(2700.*obj.x+sin(obj.x*711.));
@@ -51,5 +51,9 @@ void main(){
  light+=rim*mix(vec3(.43,.12,.47),vec3(.13,.5,1.),.5+.5*n.x)*.49;
  light*=mix(vec3(.48,.51,.59),vec3(.96),smoothstep(.014,.32,max(tint.r,max(tint.b,tint.g))));
  light+=jetColor*pulse*.84;
+ if(abs(glint)<3.){
+  float u=abs(obj.x+.45*obj.z-glint);
+  light+=vec3(1.,.54,.12)*(.14+rim+.28*coat)*(.84*exp(-u*18.)+.19*exp(-u*3.));
+ }
  gl_FragColor=vec4(film(light),1.);
 }

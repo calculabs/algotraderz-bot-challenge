@@ -16,8 +16,7 @@ import vs from './hull.vert';
 import fs from './hull.frag';
 import tv from './thrust.vert';
 import tf from './thrust.frag';
-const hex = Color3.FromHexString,
-  amber = hex('#ff8625');
+const hex = Color3.FromHexString;
 let ready;
 export function unpack() {
   return (ready ??= decodeFleet());
@@ -141,7 +140,7 @@ export function makeWorld(canvas, exhibit = false) {
       vs,
       fs,
       ['position', 'normal', 'uv'],
-      'world worldViewProjection pivot bank basePaint accent glass belly lightColor jetColor trim pulse wins brushed off exhibit'.split(
+      'world worldViewProjection pivot bank basePaint accent glass belly lightColor jetColor trim pulse glint wins brushed off exhibit'.split(
         ' ',
       ),
     );
@@ -171,9 +170,11 @@ export function makeWorld(canvas, exhibit = false) {
       true,
     );
     jet.parent = ship;
-    jet.material.setFloat('exhibit', +exhibit);
-    const fuel = hex(options.engine[d.engine]),
-      lag = Vector3.Zero();
+    jet.material.alphaMode = Engine.ALPHA_PREMULTIPLIED_PORTERDUFF;
+    const fuel = hex(options.engine[d.engine]).toLinearSpace();
+    fuel.scaleInPlace(1 / Math.max(fuel.r, fuel.g, fuel.b));
+    jet.material.setFloat('exhibit', +exhibit).setColor3('fuel', fuel);
+    const lag = Vector3.Zero();
     let reflection;
     function mirror(position, rotation, scale, strength) {
       if (strength < 0.008) return;
@@ -240,12 +241,15 @@ export function makeWorld(canvas, exhibit = false) {
       mat.setFloat('off', +!!dd?.breached);
     }
     setTelemetry(row);
-    function update(t, bank, speed, throttle, heat = 0) {
+    function update(t, bank, speed, throttle, heat = 0, leader = false) {
       const competing = active(row);
       jet.setEnabled(competing || (heat > 0.01 && !row.drawdown?.breached && row.source !== 'error'));
       const burst = Math.max(0, 1 - (Date.now() - (row.flight?.ignition || 0)) / 1800);
       const peak = Math.max(0, 1 - (Date.now() - (row.flight?.pulse || 0)) / 1100);
-      mat.setFloat('bank', Math.abs(bank)).setFloat('pulse', peak * peak * 0.48);
+      mat
+        .setFloat('bank', Math.abs(bank))
+        .setFloat('pulse', peak * peak * 0.48)
+        .setFloat('glint', leader ? ((t + 0.45) % 6.5) * 3.8 - 3 : -5);
       const power =
         (competing
           ? throttle + 0.11 * Math.min(2, Math.max(0, row.week_return || 0)) + 0.72 * burst
@@ -258,12 +262,11 @@ export function makeWorld(canvas, exhibit = false) {
       ship.position.subtractToRef(trail, lag);
       lag.z = 0;
       if (lag.length() > 0.55) lag.normalize().scaleInPlace(0.55);
-      const color = row.week_return < 0 ? Color3.Lerp(fuel, amber, 0.57 + 0.14 * Math.sin(t * 7)) : fuel;
+      const flicker = row.week_return < 0 ? 0.84 + 0.16 * Math.sin(t * 7) : 1;
       jet.material
         .setFloat('time', t)
-        .setFloat('power', power)
+        .setFloat('power', power * flicker)
         .setFloat('speed', speed)
-        .setColor3('fuel', color)
         .setVector3('lag', lag);
       if (shield) {
         shield.material.setFloat('time', t);
@@ -286,7 +289,7 @@ export function makeWorld(canvas, exhibit = false) {
       },
     };
   }
-  function fly(m, dist, x, y, pitch, roll, yaw, strength, scale, speed, t) {
+  function fly(m, dist, x, y, pitch, roll, yaw, strength, scale, speed, t, leader) {
     const s = m.ship;
     s.setEnabled(true);
     s.position.set(x * dist, y * dist, -dist / Math.tan(cam.fov / 2) / 2);
@@ -294,7 +297,7 @@ export function makeWorld(canvas, exhibit = false) {
     s.rotationQuaternion = Quaternion.RotationAxis(Vector3.Forward(), roll)
       .multiply(Quaternion.RotationAxis(Vector3.Right(), pitch))
       .multiply(Quaternion.RotationAxis(Vector3.Up(), Math.PI + yaw));
-    m.update(t, roll, speed, strength);
+    m.update(t, roll, speed, strength, 0, leader);
   }
   // Face each pad toward its own line of sight. Outboard ships would otherwise
   // show their sides and the lower row would appear to stand on its nose.

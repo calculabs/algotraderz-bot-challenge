@@ -30,6 +30,7 @@ export function createViewer() {
     opening,
     pose,
     frame,
+    entry,
     flight,
     disabled;
   const touches = new Map();
@@ -56,6 +57,7 @@ export function createViewer() {
   }
   function adjust(act) {
     if (!item || flight) return;
+    settle();
     switch (act) {
       case 'reset':
         return reset();
@@ -79,6 +81,7 @@ export function createViewer() {
   }
   canvas.onpointerdown = (e) => {
     if (flight || e.button !== 0 || touches.size > 1) return;
+    settle();
     canvas.setPointerCapture(e.pointerId);
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   };
@@ -100,6 +103,7 @@ export function createViewer() {
       if (e.metaKey) return;
       e.preventDefault();
       if (flight) return;
+      settle();
       const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvas.clientHeight : 1);
       setZoom(zoom * Math.exp(-pixels * (e.ctrlKey ? 0.009 : 0.0015)));
     },
@@ -171,6 +175,7 @@ export function createViewer() {
   function fly(next, step, handoff, done) {
     if (!item || !frame || reduced.matches || flight) return false;
     touches.clear();
+    settle();
     const incoming = w.create(next);
     const arrival = qx(startPitch).multiply(qy(startYaw));
     flight = {
@@ -265,6 +270,49 @@ export function createViewer() {
       f.done();
     }
   }
+  function settle() {
+    if (!entry) return;
+    const { dialog } = entry;
+    entry = null;
+    host.style.removeProperty('transform');
+    dialog.style.removeProperty('--arrival');
+    dialog.classList.replace('boarding', 'boarded');
+  }
+  function approach(dt, bob) {
+    const e = entry;
+    if (!e.started) {
+      e.release();
+      e.started = true;
+    } else e.elapsed += dt;
+    const p = reduced.matches ? 1 : Math.min(1, e.elapsed / 1.04);
+    const move = smooth(0, 0.8, p);
+    const lift = Math.sin(Math.PI * move);
+    const turn = smooth(0.03, 0.94, p);
+    const rotation = qz(e.side * 0.25 * lift).multiply(
+      Quaternion.Slerp(e.pose, rested(pose, disabled), turn),
+    );
+    // Translate the transparent canvas as the hull crosses the stats rail.
+    // Its final pixels per model unit are H / frame.h.
+    const size = ((e.scale * frame.h) / H) * (1 - move) + 0.9 * move + 0.1 * smooth(0.66, 1, p);
+    const x = e.dx * (1 - move);
+    const y = e.dy * (1 - move) - H * 0.092 * lift;
+    host.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+    e.dialog.style.setProperty('--arrival', smooth(0.32, 0.91, p));
+    place(
+      item,
+      frame,
+      rotation,
+      ((1 - move) * size * frame.cx) / frame.h,
+      ((1 - move) * size * frame.cy) / frame.h,
+      0,
+      size,
+      bob * move,
+      pitch,
+      lift,
+    );
+    w.sky(W / H, t, 0, t, e.side * 0.29 * lift, 0, 1, 0, null, smooth(0.53, 0.93, p));
+    if (p === 1) settle();
+  }
   const reduced = matchMedia('(prefers-reduced-motion:reduce)');
   function render() {
     if (!item || document.hidden || !host.clientWidth || !host.clientHeight) return;
@@ -285,7 +333,9 @@ export function createViewer() {
     if (!reduced.matches) t += dt;
     last = now;
     const bob = reduced.matches ? 0 : 0.059 * Math.sin(1.5 * t);
-    if (flight) pass(dt, bob);
+    if (entry && !entry.started && !item.ship.isReady(true)) return;
+    if (entry) approach(dt, bob);
+    else if (flight) pass(dt, bob);
     else {
       place(item, frame, rested(pose, disabled), 0, 0, 0, 1, bob, pitch, 0);
       w.sky(W / H, t, 0, t, Math.sin(yaw - startYaw), -Math.sin(pitch - startPitch), 1);
@@ -293,6 +343,7 @@ export function createViewer() {
     w.scene.render();
   }
   function hide() {
+    settle();
     w.engine.stopRenderLoop(render);
     if (flight) {
       (flight.from === item ? flight.to : flight.from).dispose();
@@ -307,7 +358,7 @@ export function createViewer() {
     canvas.remove();
   }
   let underside = false;
-  function show(target, next) {
+  function show(target, next, origin) {
     const flip = target.classList.contains('underside');
     const sameSide = underside === flip;
     underside = flip;
@@ -331,6 +382,26 @@ export function createViewer() {
       pitch = prev.pitch;
       setZoom(prev.zoom);
     } else if (flip) pitch = -1.17;
+    if (origin) {
+      const box = host.getBoundingClientRect();
+      const dx = origin.x - box.left - box.width / 2;
+      const dy = origin.y - box.top - box.height / 2;
+      // Rebase the off-axis perspective onto the preview's parallel camera.
+      const correction = Quaternion.FromUnitVectorsToRef(
+        origin.direction,
+        Vector3.Forward(),
+        new Quaternion(),
+      );
+      entry = {
+        ...origin,
+        dx,
+        dy,
+        side: Math.sign(dx) || 1,
+        elapsed: 0,
+        pose: correction.multiply(origin.rotation),
+        dialog: host.closest('dialog'),
+      };
+    }
     last = performance.now();
     w.engine.runRenderLoop(render);
   }

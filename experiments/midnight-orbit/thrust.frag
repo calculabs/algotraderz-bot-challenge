@@ -3,16 +3,26 @@ uniform vec3 fuel;
 uniform float power,time;
 varying vec2 st;varying float mode,fade;
 void main(){
- float t=st.x,g=st.y;
- vec3 glow;
+ // A travelling wave fattens the column before it dissipates. Keep the
+ // luminous center in the engine's hue even where several ports overlap.
+ float t=st.x;
+ float wave=.5+.5*cos(t*17.-time*4.4);
+ float pulse=wave*wave;
+ float density,core;
  if(mode<.5){
-  float y=abs(g)*(.99+t*1.4);
-  float diamonds=pow(max(0.,.5+.5*cos(t*32.-.61*sin(time*5.))),4.);
-  float plume=(1.-smoothstep(.55,1.,t))*exp(-t*2.85);
-  glow=(fuel*(.54*exp(-y*y*16.)+.23*exp(-y*y*4.))+vec3(.91,.93,1.)*(1.09+diamonds)*exp(-y*y*136.))*plume*power;
+  float y=st.y*(1.+1.35*t)/(1.+.24*pulse);
+  float tail=(1.-smoothstep(.52,1.,t))*exp(-2.48*t);
+  core=exp(-y*y*90.);
+  density=power*tail*(.8+.56*pulse)*(1.62*core+.66*exp(-y*y*19.)+.23*exp(-y*y*5.));
  }else if(mode<1.5){
   float d=dot(st,st);
-  glow=(fuel*(.48*exp(-d*12.)+.081*exp(-d*4.)+.41*exp(-350.*st.y*st.y-5.*st.x*st.x))+vec3(1.,.95,1.)*1.08*exp(-d*149.))*power;
- }else glow=fuel*exp(-dot(st,st)*3.)*fade;
- gl_FragColor=vec4(glow*.82,1.);
+  core=exp(-d*115.);
+  density=power*(.91+.09*cos(time*4.4))*(1.47*core+.44*exp(-d*14.)+.10*exp(-d*5.));
+ }else{
+  core=exp(-dot(st,st)*3.);
+  density=core*fade*.6;
+ }
+ float a=1.-exp(-density);
+ vec3 light=mix(fuel,fuel+vec3(.15,.13,.09),core*.84);
+ gl_FragColor=vec4(light*a,a*(.68+.32*a));
 }

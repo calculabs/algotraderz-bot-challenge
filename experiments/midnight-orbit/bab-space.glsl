@@ -1,6 +1,6 @@
 precision highp float;
 uniform sampler2D noiseTex,earth,galaxy;
-uniform float showcase,aspect,clock,orbit,thrust,zoomOut;
+uniform float reveal,showcase,aspect,clock,orbit,thrust,zoomOut;
 uniform vec2 drift;
 varying vec2 coords;
 float noise(vec2 p){return texture2D(noiseTex,p/512.).r;}
@@ -107,5 +107,5 @@ void main(){
  color*=1.-.29*pow(length(coords-.5)*1.3,2.);
  color*=1.-showcase*.46*exp(-abs(height)*6.);
  color+=.011*(noise(gl_FragCoord.xy)-.5);
- gl_FragColor=vec4(cloudLayer(pos,color),1.);
+ gl_FragColor=vec4(cloudLayer(pos,color),1.)*reveal;
 }

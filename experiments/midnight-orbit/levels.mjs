@@ -1,6 +1,6 @@
 import { podiumOf } from '../../src/leaderboard.mjs';
 // Board rank always comes from percentage return. Apply the chosen hangar
-// order before paging and use that order for pilot navigation too.
+// order to both the deck and pilot navigation.
 export function levels(ranking, metric = 'week_pnl', cap = 3) {
   const podium = podiumOf(
     ranking.filter((r) => r.rank > 0),
@@ -19,11 +19,11 @@ export function levels(ranking, metric = 'week_pnl', cap = 3) {
 }
 
 // Balance each section separately so the first idle account starts a new
-// row, even when the previous row has space. Keep the chosen pilot in view.
-export function deckLayout(ids, selected, width, height, scored = ids.length) {
-  const limit = width < 640 ? 2 : width < 1060 ? 3 : 4;
-  const singleRow = height <= 510 || (width <= 680 && height < 560);
-  const maxRows = singleRow ? 1 : height >= 740 && width >= 900 ? 3 : 2;
+// row, even when the previous row has space.
+export function deckLayout(ids, width, height, scored = ids.length) {
+  const base = width < 640 ? 2 : width < 1060 ? 3 : 4;
+  // Grow both dimensions together on busy decks, favoring columns in landscape.
+  const limit = Math.max(base, Math.round(Math.sqrt((ids.length * width) / height)));
   const lines = [];
   for (const section of [ids.slice(0, scored), ids.slice(scored)]) {
     const total = Math.ceil(section.length / limit);
@@ -36,17 +36,9 @@ export function deckLayout(ids, selected, width, height, scored = ids.length) {
       );
     }
   }
-  const pages = Math.ceil(lines.length / maxRows);
-  const page = Math.floor(
-    Math.max(
-      0,
-      lines.findIndex((line) => line.includes(selected)),
-    ) / maxRows,
-  );
-  const visible = lines.slice(page * maxRows, (page + 1) * maxRows);
-  const counts = visible.map((line) => line.length);
+  const counts = lines.map((line) => line.length);
   const cols = Math.max(1, ...counts);
-  const deck = visible.flatMap((line, row) =>
+  const deck = lines.flatMap((line, row) =>
     line.map((id, i) => ({
       id,
       row,
@@ -56,12 +48,18 @@ export function deckLayout(ids, selected, width, height, scored = ids.length) {
   return {
     deck,
     cols,
-    rows: visible.length || 1,
-    page,
-    pages,
+    rows: lines.length || 1,
     counts,
-    first: lines.filter((_, i) => i % maxRows === 0).map((line) => line[0]),
   };
+}
+
+// The overhead approach starts in the clouds. After touchdown, let each
+// angle settle briefly before easing into the next one on a one-second beat.
+export function arrivalView(seconds) {
+  const beat = Math.min(2, Math.floor(seconds));
+  const t = Math.max(0, Math.min(1, (seconds - beat - 0.22) / 0.78));
+  const angle = Math.max(0, 2 - beat - t * t * (3 - 2 * t));
+  return { angle, preset: Math.round(angle), done: seconds >= 2 };
 }
 
 // The floor shader, nameplates, picking and 3D hulls share these normalized

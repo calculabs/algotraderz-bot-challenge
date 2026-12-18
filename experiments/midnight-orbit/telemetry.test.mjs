@@ -1,5 +1,7 @@
+import { gunzipSync } from 'node:zlib';
+import { clearance, orbitSeats, passingArc, separateShips } from './formation.mjs';
 import { createHangar, berth, eye } from './hangar.mjs';
-import { levels, deckLayout, deckCamera, projectRows, laneAngle } from './levels.mjs';
+import { levels, arrivalView, deckLayout, deckCamera, projectRows, laneAngle } from './levels.mjs';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { scored, simulate, simulation, clean } from './telemetry.mjs';
@@ -90,31 +92,28 @@ for (const [w, h] of [
   [1360, 850],
 ]) {
   const ids = Array.from({ length: 19 }, (_, i) => i);
-  const results = new Set();
-  for (const id of ids) {
-    const layout = deckLayout(ids, id, w, h, 13);
-    const { deck } = layout;
-    assert.equal(layout.first[layout.page], deck[0].id);
-    assert(deck.some((s) => s.id === id));
-    for (const slot of deck) {
-      assert(deck.filter((s) => s.row === slot.row).every((s) => s.id < 13 === slot.id < 13));
-      for (const tilt of [0, 0.25, 0.5, 0.75, 1]) {
-        const camera = deckCamera(layout, w, h, tilt);
-        const line = projectRows(layout, camera, w, h)[slot.row];
-        const x = 0.5 + (((slot.x - 0.5) * layout.cols) / 0.94) * line.spacing;
-        assert(x > 0 && x < 1 && line.center > 0.18 && line.center < 0.87);
-        assert(line.label > line.center && line.label < 0.9);
-        assert(line.radius > 0 && line.size > 0);
-      }
-      results.add(slot.id);
+  const layout = deckLayout(ids, w, h, 13);
+  const { deck } = layout;
+  assert.deepEqual(
+    deck.map((s) => s.id),
+    ids,
+  );
+  for (const slot of deck) {
+    assert(deck.filter((s) => s.row === slot.row).every((s) => s.id < 13 === slot.id < 13));
+    for (const tilt of [0, 0.25, 0.5, 0.75, 1]) {
+      const camera = deckCamera(layout, w, h, tilt);
+      const line = projectRows(layout, camera, w, h)[slot.row];
+      const x = 0.5 + (((slot.x - 0.5) * layout.cols) / 0.94) * line.spacing;
+      assert(x > 0 && x < 1 && line.center > 0.18 && line.center < 0.87);
+      assert(line.label > line.center && line.label < 0.9);
+      assert(line.radius > 0 && line.size > 0);
     }
   }
-  assert.deepEqual([...results], ids);
 }
 
 // A turntable gesture never moves the camera or its neighbours.
 const walk = createHangar();
-const bay = deckLayout(dollars.hangar, 4, 1400, 840, dollars.scored);
+const bay = deckLayout(dollars.hangar, 1400, 840, dollars.scored);
 walk.dragStart(4, 0);
 walk.dragMove(bay, 0, 1.7, 1, 0.4, 60);
 walk.release(70);
@@ -180,3 +179,61 @@ assert.deepEqual(places.orbit, [0, 1, 3]);
 assert(places.hangar.includes(2));
 assert.equal(capped[2].rank, 3);
 assert.equal(places.orbit.length + places.hangar.length, capped.length);
+
+// The descent moves continuously down through the three manual presets.
+assert.deepEqual(arrivalView(0), { angle: 2, preset: 2, done: false });
+assert.deepEqual(arrivalView(1), { angle: 1, preset: 1, done: false });
+assert.deepEqual(arrivalView(2), { angle: 0, preset: 0, done: true });
+assert.deepEqual(arrivalView(2.06), arrivalView(2));
+for (let i = 1; i <= 200; i++) {
+  const delta = arrivalView((i - 1) / 100).angle - arrivalView(i / 100).angle;
+  assert(delta >= 0 && delta < 0.02);
+}
+
+// A tap rotates all three slots. Reversing direction undoes the turn.
+const trio = [0, 1, 2];
+assert.deepEqual(orbitSeats(trio, 1, trio), [1, 2, 0]);
+assert.deepEqual(orbitSeats(trio, 2, trio), [2, 0, 1]);
+assert.deepEqual(orbitSeats(trio, 0, [1, 2, 0]), trio);
+assert.deepEqual(orbitSeats([0, 1], 1, [0, 1]), [1, 0]);
+for (const portrait of [true, false]) {
+  assert(passingArc(true, false, 2, portrait) > 0);
+  assert(passingArc(false, true, 2, portrait) < 0);
+  assert(passingArc(false, false, 3, portrait) > passingArc(true, false, 3, portrait));
+}
+
+// Verify clearance against the actual fitted meshes. A bank can rotate the
+// fins around their hinges, so include their entire sweep in the bound.
+const fleet = JSON.parse(readFileSync(new URL('fleet.json', import.meta.url)));
+for (const hull of Object.values(fleet)) {
+  const raw = gunzipSync(Buffer.from(hull.mesh, 'base64'));
+  const points = new Int16Array(raw.buffer, raw.byteOffset, hull.count * 7);
+  const [u, v] = hull.pivot;
+  let radius = 0;
+  for (let i = 0; i < points.length; i += 7) {
+    const x = points[i] / 10000,
+      y = points[i + 1] / 10000,
+      z = points[i + 2] / 10000;
+    const xy =
+      points[i + 6] & 32 ? Math.hypot(u, v) + Math.hypot(Math.abs(x) - u, y - v) : Math.hypot(x, y);
+    radius = Math.max(radius, Math.hypot(xy, z) * hull.fit.scale);
+  }
+  assert(radius <= 2.6);
+  assert(2 * radius * 1.055 + 0.24 < clearance);
+}
+for (const depth of [6, 9, 16, 32]) {
+  const testFrame = new Map([
+    [0, { x: 0, y: 0, d: 9 }],
+    [1, { x: 0, y: 0, d: depth }],
+    [2, { x: 0.02, y: 0.03, d: 9 }],
+  ]);
+  separateShips(testFrame, focal);
+  for (const [i, a] of testFrame)
+    for (const [j, b] of testFrame)
+      if (i < j) {
+        assert(
+          Math.hypot(a.x * a.d - b.x * b.d, a.y * a.d - b.y * b.d, (a.d - b.d) * focal) >=
+            clearance - 0.001,
+        );
+      }
+}

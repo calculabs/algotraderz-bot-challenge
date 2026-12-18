@@ -1,5 +1,6 @@
+import { orbitSeats, passingArc, separateShips } from './formation.mjs';
 import { createHangar, berth } from './hangar.mjs';
-import { levels, deckLayout, deckCamera, projectRows, laneAngle } from './levels.mjs';
+import { levels, arrivalView, deckLayout, deckCamera, projectRows, laneAngle } from './levels.mjs';
 import { installFlightViewer } from './flight-viewer.mjs';
 import { makeWorld, unpack } from './babylon.js';
 import { Vector2 } from '@babylonjs/core/Maths/math.vector.js';
@@ -25,7 +26,8 @@ export async function boot(snapshot) {
   let sortMetric = 'week_pnl',
     preset = 0,
     angle = 0,
-    change = null;
+    change = null,
+    arrival = null;
   const hangar = createHangar();
   const focal = 0.5 / Math.tan(world.cam.fov / 2);
   const canMove = () => landed && !travelling() && preset !== 2 && !account.open;
@@ -92,7 +94,9 @@ export async function boot(snapshot) {
         slot.label.classList.toggle('ignited', lit);
       }
       slot.label.classList.toggle('readout', slot.id === readout);
-      deck.heat[k] = hoverHeat(deck.heat[k], lit, dt);
+      const prev = deck.heat[k];
+      deck.heat[k] = hoverHeat(prev, lit, dt);
+      if (deck.heat[k] !== prev) deck.padsDirty = true;
     }
   }
   canvas.onpointerleave = canvas.onpointercancel = () => {
@@ -235,13 +239,14 @@ export async function boot(snapshot) {
       : status(r);
     $('#result').className = active(r) ? tone(r.week_return) : 'warn';
     $('#place').className = low ? 'warn' : '';
+    readout.classList.toggle('leader', !landed && r.rank === 1);
     readout.title = 'Weekly return and P&L · Click for full stats';
     readout.setAttribute('aria-label', r.name + ', ' + $('#result').textContent + '. View stats');
     for (const el of menu.children) el.setAttribute('aria-current', el.dataset.slot == selected);
     if (account.open) fillDetails();
   }
   const viewer = installFlightViewer(account);
-  function fillDetails() {
+  function fillDetails(origin) {
     const r = rows[selected],
       dd = r.drawdown,
       valid = r.source !== 'error',
@@ -257,7 +262,7 @@ export async function boot(snapshot) {
       ? dollars(r.account_size) + ' account'
       : '';
     for (const b of account.querySelectorAll('.cycle')) b.hidden = rows.length < 2;
-    viewer.show(r);
+    viewer.show(r, origin);
     const metrics = $('#metrics');
     metrics.replaceChildren();
     function stat(label, value, color = '') {
@@ -297,7 +302,8 @@ export async function boot(snapshot) {
         : 'Simulated results. Venture out opens the real account.'
       : (data.label || 'Board snapshot') + ' · ' + new Date(data.generated_at).toLocaleString();
   }
-  function details() {
+  function details(fromScene = true) {
+    queuedPilot = null;
     cancelTap();
     clearHover();
     hangar.keys.clear();
@@ -306,7 +312,31 @@ export async function boot(snapshot) {
       account.scrollTop = 0;
       account.querySelector('.flight-readouts').scrollTop = 0;
     }
-    fillDetails();
+    const item = craft.get(selected);
+    let origin;
+    if (fromScene && !paused && !reduced.matches && !travelling() && item?.ship.isEnabled()) {
+      const { position: p, scaling, rotationQuaternion } = item.ship;
+      const pixels = (innerHeight * focal) / -p.z;
+      const x = innerWidth / 2 + p.x * pixels,
+        y = innerHeight / 2 - p.y * pixels;
+      if (x >= 0 && x <= innerWidth && y >= 0 && y <= innerHeight) {
+        // Leave the original visible until the preview has compiled its shaders.
+        origin = {
+          x,
+          y,
+          scale: scaling.x * pixels,
+          rotation: rotationQuaternion.clone(),
+          direction: p.negate().normalize(),
+          release() {
+            if (craft.get(selected) !== item) return;
+            item.hide();
+            world.scene.render();
+          },
+        };
+        account.classList.add('boarding');
+      }
+    }
+    fillDetails(origin);
   }
   let cycling = false,
     queuedSteps = 0;
@@ -343,7 +373,7 @@ export async function boot(snapshot) {
       cycleShip();
     };
   }
-  readout.onclick = details;
+  readout.onclick = () => details();
   bindHover(readout, () => selected);
   $('#close').onclick = () => account.close();
   account.onclick = (e) => {
@@ -359,17 +389,24 @@ export async function boot(snapshot) {
   function stepPilot(direction) {
     const ids = landed ? groups.hangar : groups.orbit;
     if (!ids.length) return;
-    const next = ids[mod(ids.indexOf(selected) + direction, ids.length)];
+    const next = ids[mod(ids.indexOf(queuedPilot ?? selected) + direction, ids.length)];
     if (next !== undefined) select(next);
   }
-  function select(i) {
+  function select(i, immediate = false) {
     cancelTap();
     const next = mod(i, rows.length);
+    // Complete a crossing before starting another. Keep only the latest
+    // destination so repeated taps never build a backlog of turns.
+    if (!immediate && !account.open && !landed && motion && !paused && groups.orbit.includes(next)) {
+      queuedPilot = next === selected ? null : next;
+      showMenu(false);
+      return;
+    }
+    queuedPilot = null;
     if (selected !== next) {
       const old = selected,
         side = lastFrame.has(next) ? Math.sign(lastFrame.get(next).x) || 1 : i > old ? 1 : -1;
       selected = next;
-      flipped = !flipped;
       layout();
       if (landed && hangar.active) hangar.glide(deck, preset, ar, selected);
       if (!landed && !travelling() && groups.orbit.includes(old)) startMove(side, false, old);
@@ -433,7 +470,7 @@ export async function boot(snapshot) {
   $('#cam').onclick = () => {
     wide = !wide;
     zoom = 1;
-    startMove(1, true);
+    if (!motion) startMove(1, true);
     $('#cam').setAttribute('aria-pressed', wide);
     $('#cam').title = wide ? 'Chase view' : 'Wide view';
   };
@@ -743,12 +780,13 @@ export async function boot(snapshot) {
       scale * (1 + 0.055 * lift),
       enginePower,
       elapsed,
+      !landed && !motion && !reduced.matches && i === selected && rows[i].rank === 1,
     );
   }
   let seats = [],
     motion = null,
     lastFrame = new Map(),
-    flipped = false;
+    queuedPilot = null;
   const mod = (n, d) => ((n % d) + d) % d;
   const wingButtons = new Map();
   function bindHover(button, pilotId) {
@@ -799,10 +837,13 @@ export async function boot(snapshot) {
     document.body.classList.toggle('travelling', travelling());
     document.body.classList.toggle('landed', landed);
     const deckIds = groups.hangar;
-    deck = deckLayout(deckIds, selected, innerWidth, innerHeight, groups.scored);
+    deck = deckLayout(deckIds, innerWidth, innerHeight, groups.scored);
     plateFocus = plateHover = undefined;
-    deck.heat = new Float32Array(12); // three rows of up to four pads
-    $('#deck').classList.toggle('compact', deck.rows === 3);
+    deck.heat = new Float32Array(deckIds.length);
+    $('#deck').classList.toggle('compact', deck.rows >= 3 || deck.cols > 4);
+    const rowPixels = deckCamera(deck, innerWidth, innerHeight, 0).rowHeight * innerHeight;
+    $('#deck').classList.toggle('dense', rowPixels < 108 || innerWidth / deck.cols < 170);
+    $('#deck').classList.toggle('tight', rowPixels < 78 || innerWidth / deck.cols < 138);
     $('#sortBay').textContent = sortMetric === 'week_pnl' ? 'Weekly P&L ↓' : 'Return ↓';
     $('#sortBay').disabled = groups.scored < 2;
     deck.selected = deck.deck.findIndex((slot) => slot.id === selected);
@@ -813,8 +854,6 @@ export async function boot(snapshot) {
         : data.schedule.phase === 'pre'
           ? 'Awaiting the open'
           : 'Awaiting first trade';
-    $('#pages').hidden = deck.pages < 2;
-    $('#fraction').textContent = deck.page + 1 + ' / ' + deck.pages;
     const labels = deck.deck.map((slot) => {
       const { id } = slot;
       const b = nameplate(id, false);
@@ -826,9 +865,6 @@ export async function boot(snapshot) {
     wingButtons.clear();
     for (const id of groups.orbit) if (id !== selected) wingButtons.set(id, nameplate(id, true));
     $('#wingmen').replaceChildren(...wingButtons.values());
-  }
-  function switchBay(direction) {
-    select(deck.first[mod(deck.page + direction, deck.pages)]);
   }
   const windowPicker = $('#windowPicker');
   const windowButton = $('#windowButton');
@@ -879,16 +915,20 @@ export async function boot(snapshot) {
     if (hangar.active) setCamera(preset);
     else if (canMove()) hangar.start(deck, preset, ar);
   };
+  function showPreset(next) {
+    windowPicker.hidden = next === 2;
+    explore.hidden = next === 2;
+    preset = next;
+    for (const button of cameras) button.setAttribute('aria-pressed', +button.dataset.angle === preset);
+  }
   function setCamera(next) {
+    arrival = null;
     clearHover();
     cancelTap();
     hangar.reset();
     closeWindows();
-    windowPicker.hidden = next === 2;
-    explore.hidden = next === 2;
-    preset = next;
+    showPreset(next);
     change = { from: angle, elapsed: 0, duration: 0.86 + 0.28 * Math.abs(angle - next) };
-    for (const button of cameras) button.setAttribute('aria-pressed', +button.dataset.angle === preset);
   }
   for (const button of cameras) button.onclick = () => setCamera(+button.dataset.angle);
   $('#sortBay').onclick = () => {
@@ -897,11 +937,12 @@ export async function boot(snapshot) {
     updateLevels();
     drawMenu();
   };
-  $('#pageNext').onclick = () => switchBay(1);
-  $('#pageBack').onclick = () => switchBay(-1);
   $('#transfer').onclick = () => {
     const ids = landed ? groups.orbit : groups.hangar;
     const prior = landed ? lastLeader : lastDocked;
+    if (!landed && (paused || reduced.matches)) {
+      setCamera(0);
+    }
     if (ids.length) select(ids.includes(prior) ? prior : ids[0]);
   };
   function layout() {
@@ -913,6 +954,7 @@ export async function boot(snapshot) {
       document.body.classList.remove('exploring');
       closeWindows();
       landed = destination;
+      arrival = null;
       $('#transit').textContent = landed ? 'Descending to hangar' : 'Returning to orbit';
       motion = null;
       showAt = 0;
@@ -930,9 +972,8 @@ export async function boot(snapshot) {
     }
     if (landed) lastDocked = selected;
     else lastLeader = selected;
-    const crew = groups.orbit.filter((i) => i !== selected);
-    if (flipped) crew.reverse();
-    seats = landed ? groups.orbit : [selected, ...crew];
+    seats = landed ? groups.orbit : orbitSeats(groups.orbit, selected, seats);
+    if (landed || !groups.orbit.includes(queuedPilot)) queuedPilot = null;
     updateLevels();
   }
   function apply(next, reset = false) {
@@ -948,6 +989,8 @@ export async function boot(snapshot) {
     selected = match?.id ?? ranking[0].id;
     cancelTap();
     if (replace) {
+      queuedPilot = null;
+      seats = [];
       hangar.reset(true);
       lastFrame = new Map();
 
@@ -1105,13 +1148,14 @@ export async function boot(snapshot) {
       max(5.8, (max(8.91, 6.87 / ar) * max(view, small ? 0.855 : 0.7)) / magnification) *
       (1 + 0.16 * sp);
     // Only the camera waits. The lead keeps its gentle drift and bank.
+    const lead = rows[selected].rank === 1 && !reduced.matches ? closeUp : 0;
     frame.set(selected, {
       d,
       x: x * min(ar * 0.105, 0.166) + 0.009 * sin(0.62 * t),
       y: -0.081 + 0.009 * cos(t * 0.93) + y * 0.111 + sp * 0.04,
       pitch: 0.311 + 0.025 * sin(t * 0.72) + attitude.y * 0.135 + sp * 0.033,
-      roll: -0.041 + 0.053 * sin(0.65 * t) - attitude.x * 0.48,
-      yaw: -0.034 - 0.024 * cos(t * 0.49) - 0.18 * x,
+      roll: -0.041 + (0.053 + 0.115 * lead) * sin(0.65 * t) - attitude.x * 0.48,
+      yaw: -0.034 - (0.024 + 0.14 * lead) * cos(t * 0.49) - 0.18 * x,
       thrust: 0.88 + 0.74 * sp,
     });
     for (let k = 0; k < seats.length - 1; k++) {
@@ -1163,40 +1207,30 @@ export async function boot(snapshot) {
         arc = 4 * f * (1 - f);
       const dx = b.x - a.x,
         dy = b.y - a.y;
-      const cross = abs(dx) / width;
       const large = leader || wasLead;
       const passing = motion.promoted?.has(i);
       const strength = motion.reorder ? 1 : camera ? 0.3 : 1;
-      // Bow toward the outside of the turn. The lead pair passes low while
-      // ships exchanging sides on the upper deck clear the others overhead.
       const bank = clamp((dx / width) * 1.9, -1, 1);
-      const overhead = a.y > 0.14 && b.y > 0.14;
-      const bow = motion.reorder
-        ? large
-          ? -0.02
-          : passing
-            ? 0.093
-            : -0.039
-        : large
-          ? -0.092
-          : overhead && cross > 1.02
-            ? 0.196
-            : overhead && cross > 0.5
-              ? 0.008
-              : cross > 1.02
-                ? 0.166
-                : cross > 0.76
-                  ? 0.065
-                  : 0.028;
-      const bend = from.has(i) ? (a.x + b.x) * 0.17 * min(1, abs(dy) * 7) : 0;
+      const bow = !camera
+        ? passingArc(leader, wasLead, frame.size, small)
+        : motion.reorder
+          ? large
+            ? -0.02
+            : passing
+              ? 0.093
+              : -0.039
+          : 0;
+      const bend = !small && from.has(i) ? (a.x + b.x) * 0.17 * min(1, abs(dy) * 7) : 0;
       const carry = t * (1 - t) ** 3 * duration;
       const at = (k) => lerp(a[k], b[k], f) + (a.v?.[k] ?? 0) * carry;
-      // Interpolate apparent size in inverse depth, giving the outgoing craft
-      // room to peel off before the incoming craft fills the foreground.
+      // Let the outgoing ship shrink early. The crossing wing takes a
+      // wider, more distant arc so its wings clear the other two ships.
       const pull = camera ? f : wasLead ? f + 0.21 * arc : leader ? f - 0.18 * arc : f;
+      const retreat = large ? 0.14 : small ? 0.52 : 0.39;
       const inv =
-        (lerp(1 / a.d, 1 / b.d, pull) + (a.v?.inv ?? 0) * carry) *
-        (1 + (passing && !large ? 0.19 * arc : 0));
+        ((lerp(1 / a.d, 1 / b.d, pull) + (a.v?.inv ?? 0) * carry) *
+          (1 + (passing && !large ? 0.19 * arc : 0))) /
+        (camera ? 1 : 1 + arc * retreat);
       frame.set(i, {
         d: 1 / clamp(inv, 1 / 176, 1 / 5.8),
         x: at('x') + bend * arc * strength,
@@ -1210,6 +1244,7 @@ export async function boot(snapshot) {
   }
   function paintFormation(frame, dt, hot) {
     maneuver(frame);
+    separateShips(frame, focal);
     for (const [i, p] of frame) {
       const old = lastFrame.get(i);
       if (old && dt > 0) {
@@ -1237,17 +1272,29 @@ export async function boot(snapshot) {
       button.style.top = (0.5 - p.y - 1.26 / p.d) * innerHeight - 23 + 'px';
     }
     lastFrame = frame;
+    if (!motion && queuedPilot !== null) select(queuedPilot);
   }
 
   function projectDeck(dt) {
-    if (change) {
+    if (arrival !== null && (hangar.active || drag)) {
+      // Give an interactive gesture priority over the remaining camera moves.
+      arrival = null;
+      change = { from: angle, elapsed: 0, duration: 0.24 };
+    }
+    if (arrival !== null) {
+      if (descent === 1) arrival += dt;
+      const view = arrivalView(paused || reduced.matches ? 2 : arrival);
+      angle = view.angle;
+      if (preset !== view.preset) showPreset(view.preset);
+      if (view.done) arrival = null;
+    } else if (change) {
       change.elapsed += dt;
       const u = paused || reduced.matches ? 1 : min(1, change.elapsed / change.duration);
       angle = lerp(change.from, preset, ease(u));
       if (u === 1) change = null;
     }
     // Return to the deck horizon before climbing out through the clouds.
-    const step = angle * ease(clamp((descent - 0.7) / 0.3, 0, 1));
+    const step = arrival !== null ? angle : angle * ease(clamp((descent - 0.7) / 0.3, 0, 1));
     deck.eye = hangar.step(deck, dt, paused || reduced.matches);
     if (deck.eye) deck.eye.focal = focal;
     if (!!deck.eye !== (explore.getAttribute('aria-pressed') === 'true')) {
@@ -1420,8 +1467,15 @@ export async function boot(snapshot) {
       y = position.y,
       sp = enginePower;
     const target = landed ? 1 : 0;
+    const previous = descent;
     if (paused || reduced.matches) descent = target;
     else descent += clamp(target - descent, -dt / 2.6, dt / 2.6);
+    // Switch to the overhead camera under cloud cover. Direct links and
+    // stats navigation skip the flight and keep their chosen perspective.
+    if (previous <= 0.55 && descent > 0.55) {
+      change = null;
+      arrival = 0;
+    }
     const transit = travelling();
     document.body.classList.toggle('travelling', transit);
     if (transit || veil.style.opacity !== '0') {
@@ -1444,16 +1498,16 @@ export async function boot(snapshot) {
   }
   world.engine.runRenderLoop(() => render(performance.now()));
   // Let a local preview link open directly to the showcase.
-  if (location.hash === '#ship') requestAnimationFrame(details);
+  if (location.hash === '#ship') requestAnimationFrame(() => details(false));
 
   return {
     apply,
     inspect(url) {
       const target = rows.find((r) => r.url === url);
       if (!target) return;
-      select(target.id);
+      select(target.id, true);
       descent = landed ? 1 : 0;
-      details();
+      details(false);
     },
   };
 }

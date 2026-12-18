@@ -869,7 +869,6 @@ html:has(.flight-panel[open]) {
   background: var(--ink);
 }
 #terminal,
-#pages,
 #deck {
   display: none;
 }
@@ -902,23 +901,11 @@ html:has(.flight-panel[open]) {
   align-items: center;
   gap: 10px;
 }
-#pages button {
-  font: 24px system-ui;
-  width: 36px;
-  min-width: 36px;
-  height: 36px;
-  background: #0d132bd4;
-}
-#pages span {
-  text-shadow: 0 2px 6px #070b20;
-  letter-spacing: 1px;
-}
 body.landed #terminal,
 body.landed #deck {
   display: block;
 }
-body.landed #bayTools,
-body.landed #pages {
+body.landed #bayTools {
   display: flex;
 }
 body.landed #transfer svg {
@@ -1162,10 +1149,6 @@ body.travelling #flight {
   }
 }
 
-#pages {
-  gap: 8px;
-  align-items: center;
-}
 #views {
   display: none;
   pointer-events: auto;
@@ -1255,14 +1238,6 @@ body.landed #menu {
   }
   #bayTools {
     gap: 6px;
-  }
-  #pages {
-    gap: 5px;
-  }
-  #pages button {
-    width: 30px;
-    min-width: 30px;
-    height: 30px;
   }
   body.landed #transfer {
     top: auto;
@@ -1375,12 +1350,6 @@ body.exploring #deck button.readout {
 @media (max-width: 400px) {
   #bayTools {
     gap: 3px;
-  }
-  #pages {
-    gap: 2px;
-  }
-  #pages span {
-    font-size: 10px;
   }
   #terminal strong {
     font-size: 21px;
@@ -1521,4 +1490,63 @@ body.landed header {
   #windowChoices button {
     height: 35px;
   }
+}
+
+#readout.leader {
+  border-color: #f3c375bd;
+  background: linear-gradient(110deg, #38291df7, #11182ef5 48%, #0a1023eb);
+  box-shadow: 0 0 22px #ffba5026, inset 0 1px 14px #ffd38814;
+}
+#readout.leader.ignited {
+  border-color: #ffeab1;
+  box-shadow: 0 0 26px #ffbc5459, inset 0 0 16px #ffce772b;
+}
+#readout.leader #place {
+  color: #ffda8b;
+  text-shadow: 0 0 12px #ffc45d55;
+}
+
+#deck.dense button {
+  padding: 2px 4px;
+  gap: 0;
+}
+#deck.dense b {
+  font-size: 11px;
+}
+#deck.dense small {
+  font-size: 10px;
+}
+body:not(.exploring) #deck.tight small {
+  display: none;
+}
+#deck.tight em {
+  font-size: 13px;
+  margin-right: 4px;
+}
+
+/* Leave a clear route over the stats rail until the incoming ship settles. */
+.flight-panel.featured:is(.boarding, .boarded) {
+  animation: none;
+}
+.flight-panel.featured.boarding {
+  --arrival: 0;
+  background: transparent;
+  border-color: rgb(57 71 89 / var(--arrival));
+  box-shadow: none;
+}
+.flight-panel.boarding::backdrop {
+  background: rgb(2 4 10 / calc(var(--arrival) * 0.86));
+  backdrop-filter: blur(calc(var(--arrival) * 7px));
+}
+.boarding .display-case {
+  z-index: 1;
+  overflow: visible;
+  background: none;
+}
+.boarding :is(.flight-header, .flight-readouts, .cycle, .model-info),
+.boarding .display-case::after {
+  opacity: var(--arrival);
+}
+body:has(#details.boarding) :is(#readout, #wingmen, #deck) {
+  visibility: hidden;
 }
