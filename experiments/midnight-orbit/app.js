@@ -838,7 +838,7 @@ export async function boot(snapshot) {
   const scenes = [...windowPicker.querySelectorAll('#windowChoices button')];
   const startScene = new URLSearchParams(location.search).get('sky');
   const requested = scenes.findIndex((b) => b.dataset.sky === startScene);
-  const initial = requested >= 0 ? requested : scenes.findIndex((b) => b.dataset.sky === 'drifters');
+  const initial = requested >= 0 ? requested : scenes.findIndex((b) => b.dataset.sky === 'sunset');
   const outlook = { from: initial, to: initial, mix: 1 };
   function closeWindows() {
     $('#windowChoices').hidden = true;

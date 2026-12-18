@@ -8,9 +8,9 @@ The weekly leaders fly in orbit. When featured, the first-place AlgoShip banks f
 
 On the live board, choose **Week** or a trading day and **% Return** or **$ P&L**. The podium, hangar, pilot menu and Standings follow the same ranking. The official result stays on weekly percentage return. In the offline simulation the hangar has a separate weekly P&L or return sort. Unranked AlgoShips start on a separate row below all competing AlgoShips.
 
-Choose **Deck** for the skyline, **Launch** for a view over the engines, or **Above** for a straight overhead view. Press **C** to cycle through them. Open [the launch perspective](dist/Babylon.html#launch) or [the deck with Drifters](dist/Babylon.html#hangar) directly.
+Choose **Deck** for the skyline, **Launch** for a view over the engines, or **Above** for a straight overhead view. Press **C** to cycle through them. Open [the launch perspective](dist/Babylon.html#launch) or [the deck with the Sunset skyline](dist/Babylon.html#hangar) directly.
 
-In Deck, the fleet faces the windows along the perspective lines of the floor. Use the window picker beside Sound or press **V** to cycle through [Sunset](dist/Babylon.html?sky=sunset#hangar), [Lucent Tide](dist/Babylon.html?sky=tide#hangar), [Rose Veil](dist/Babylon.html?sky=rose#hangar), and [Drifters](dist/Babylon.html?sky=drifters#hangar). Drifters is the default. The window choice follows you through Deck, Launch and Explore until you reload. Above stays fixed.
+In Deck, the fleet faces the windows along the perspective lines of the floor. Use the window picker beside Sound or press **V** to cycle through [Sunset](dist/Babylon.html?sky=sunset#hangar), [Lucent Tide](dist/Babylon.html?sky=tide#hangar), [Rose Veil](dist/Babylon.html?sky=rose#hangar), and [Drifters](dist/Babylon.html?sky=drifters#hangar). Sunset is the default. The window choice follows you through Deck, Launch and Explore until you reload. Above stays fixed.
 
 Hover over any AlgoShip or its nameplate to flare its engines and highlight its stats. In the hangar, the pad also lights up. Keyboard focus on the nameplate does the same. On touchscreens, hold the AlgoShip for a moment and release to stop. The AlgoShip also lifts and tips its nose in Orbit, Deck, Launch and Explore. Above keeps the AlgoShips in place. Hover never changes the selected pilot, standings or trade state.
 
