@@ -21,23 +21,24 @@ export const DISCORD_INVITE = "https://discord.gg/rS75G8mbg";
 // Fetch the bot-owned roster: one row per entered account ([{ name, url, joinedAt, owner }],
 // owner = the Discord id that entered it; a person's extra accounts are named "alice #2").
 // Older Workers return the array directly. Only the fleet response includes seed records.
+// The browser can pass the in-flight seed request so both downloads run concurrently.
 export async function fetchRoster(seed, endpoint = ROSTER_ENDPOINT, { strict = false, signal } = {}) {
-  if (!endpoint) return mergeRoster(seed);
+  if (!endpoint) return mergeRoster(await seed);
   try {
     const url = new URL(endpoint);
     url.searchParams.set("fleet", "1");
-    const res = await fetch(url, { cache: "no-store", signal });
+    const [base, res] = await Promise.all([seed, fetch(url, { cache: "no-store", signal })]);
     if (!res.ok) throw new Error("Roster unavailable");
     const data = await res.json();
     const entries = (Array.isArray(data) ? data : data.roster || [])
       .map((e) => ({ name: e.name, url: e.url, ship: e.ship, slot: e.slot, record: e.record, joinedAt: e.joinedAt ?? null, owner: e.owner ?? null }))
       .filter((e) => e.name && e.url);
-    return mergeRoster(seed.map(p => ({
+    return mergeRoster(base.map(p => ({
       ...p, ship: data.designs?.[recordKey(p)] ?? p.ship, record: data.seeds?.[recordKey(p)]
     })), entries);
   } catch (error) {
     if (strict) throw error;
-    return mergeRoster(seed);
+    return mergeRoster(await seed);
   }
 }
 

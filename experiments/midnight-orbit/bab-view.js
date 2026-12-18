@@ -34,6 +34,29 @@ export function createViewer() {
     departure,
     flight,
     disabled;
+  // Retain just the last departure for a quick back step or reopen. Refresh
+  // telemetry even on a cache hit, since a live update can arrive mid-flight.
+  let spare;
+  const designKey = (row) => JSON.stringify([row.owner, ...craftKey(row)]);
+  function acquire(row) {
+    const design = designKey(row);
+    if (spare?.design === design) {
+      const craft = spare;
+      spare = null;
+      craft.setTelemetry(row);
+      craft.ship.setEnabled(true);
+      return craft;
+    }
+    const craft = w.create(row);
+    craft.design = design;
+    return craft;
+  }
+  function release(craft) {
+    if (!craft) return;
+    spare?.dispose();
+    craft.hide();
+    spare = craft;
+  }
   const touches = new Map();
   function reset() {
     touches.clear();
@@ -177,7 +200,7 @@ export function createViewer() {
     if (!item || !frame || reduced.matches || flight) return false;
     touches.clear();
     settle();
-    const incoming = w.create(next);
+    const incoming = acquire(next);
     const arrival = qx(startPitch).multiply(qy(startYaw));
     flight = {
       from: item,
@@ -226,7 +249,7 @@ export function createViewer() {
     } else f.from.hide();
     if (p >= 0.4 && item !== f.to) {
       item = f.to;
-      key = JSON.stringify(craftKey(f.next));
+      key = item.design;
       reset();
       disabled = !!f.next.drawdown?.breached;
       f.handoff();
@@ -262,7 +285,7 @@ export function createViewer() {
       1,
     );
     if (p === 1) {
-      f.from.dispose();
+      release(f.from);
       frame = f.toFrame;
       pose = f.arrival;
       opening = frame.opening;
@@ -435,7 +458,7 @@ export function createViewer() {
       host.closest('dialog').style.removeProperty('--arrival');
     }
     frame = null;
-    item?.dispose();
+    release(item);
     item = null;
     touches.clear();
     canvas.remove();
@@ -447,7 +470,7 @@ export function createViewer() {
     underside = flip;
     const keep = item && host === target && sameSide && !output;
     const prev = keep && { yaw, pitch, zoom };
-    const nextKey = JSON.stringify(craftKey(next));
+    const nextKey = designKey(next);
     disabled = !!next.drawdown?.breached;
     if (sameSide && item && key === nextKey && host === target) {
       item.setTelemetry(next);
@@ -458,7 +481,7 @@ export function createViewer() {
     host = target;
     output = host.closest('.display-case')?.querySelector('output');
     host.replaceChildren(canvas);
-    item = w.create(next);
+    item = acquire(next);
     reset();
     if (prev) {
       yaw = prev.yaw;

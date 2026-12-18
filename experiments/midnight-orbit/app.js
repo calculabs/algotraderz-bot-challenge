@@ -2,7 +2,7 @@ import { soundtrack } from './soundtrack.mjs';
 import { orbitSeats, passingArc, separateShips } from './formation.mjs';
 import { createHangar, berth } from './hangar.mjs';
 import { levels, arrivalView, deckLayout, deckCamera, projectRows, laneAngle } from './levels.mjs';
-import { installFlightViewer } from './flight-viewer.mjs';
+import { installFlightViewer, prepareViewer } from './flight-viewer.mjs';
 import { makeWorld, unpack } from './babylon.js';
 import { Vector2 } from '@babylonjs/core/Maths/math.vector.js';
 import { catalog as hulls } from '../../src/fleet.mjs';
@@ -1392,6 +1392,16 @@ export async function boot(snapshot) {
       drawDeck(t);
       return;
     }
+    // Stage one new hull per frame on the way down, before the cloud
+    // handoff would otherwise allocate the entire hangar at once.
+    if (landed) {
+      const next = groups.hangar.find((id) => !craft.has(id));
+      if (next !== undefined) {
+        const item = model(next);
+        item.hide();
+        item.ship.isReady(true);
+      }
+    }
     const progress = ease(clamp(descent / 0.55, 0, 1));
 
     // Start from the last rendered attitude, including a camera change mid-turn.
@@ -1489,6 +1499,7 @@ export async function boot(snapshot) {
     else paintFormation(formation(t, x, y, sp), paused ? 0 : dt, hot);
     if (!prepareReturn) world.scene.render();
   }
+  world.scene.onAfterRenderObservable.addOnce(prepareViewer);
   world.engine.runRenderLoop(() => render(performance.now()));
   // Let a local preview link open directly to the showcase.
   if (location.hash === '#ship') requestAnimationFrame(() => details(false));

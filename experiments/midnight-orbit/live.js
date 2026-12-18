@@ -1,4 +1,5 @@
 import { boot } from './app.js';
+import { unpack } from './babylon.js';
 import * as viewer from './flight-viewer.mjs';
 import { installHangar } from '../../src/hangar.mjs';
 import { fetchShareStats, shareOf, shareAccountId, shareLabel } from '../../src/share.mjs';
@@ -29,12 +30,12 @@ const request = async (url) => {
   return res.json();
 };
 async function loadRoster() {
-  const json = await request('./participants.json');
-  const base = Array.isArray(json) ? json : json.participants;
-  const participants = await fetchRoster(base, undefined, {
-    strict: true,
-    signal: AbortSignal.timeout(8000),
-  });
+  const config = request('./participants.json');
+  const base = config.then((json) => (Array.isArray(json) ? json : json.participants));
+  const [json, participants] = await Promise.all([
+    config,
+    fetchRoster(base, undefined, { strict: true, signal: AbortSignal.timeout(8000) }),
+  ]);
   return { challenge: json.challenge ?? {}, participants };
 }
 
@@ -211,6 +212,9 @@ async function snapshot() {
 async function refresh() {
   if (busy || document.hidden) return;
   busy = true;
+  // Start the one-time graphics work alongside the first network requests.
+  // boot() awaits the same promise and handles any 3D failure with standings.
+  if (!world) unpack().catch(() => {});
   try {
     if (
       !CONFIG ||

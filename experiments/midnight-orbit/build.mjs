@@ -1,11 +1,33 @@
+import { gzipSync, gunzipSync } from 'node:zlib';
+import { packMesh } from './fleet-codec.mjs';
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
 const read = (path) => readFileSync(path, 'utf8');
+// Keep fleet.json as the canonical bake. Both standalone pages embed the
+// same lossless, browser-optimized copy.
+const fleet = JSON.parse(read('fleet.json'));
+for (const model of Object.values(fleet)) {
+  const raw = gunzipSync(Buffer.from(model.mesh, 'base64'));
+  const words = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2);
+  model.mesh = gzipSync(packMesh(words, model.count), { level: 9 }).toString('base64');
+}
+const packed = JSON.stringify(fleet);
 for (const live of [true, false]) {
   const result = await build({
     define: { PRODUCTION: String(live) },
     entryPoints: [live ? 'live.js' : 'preview.js'],
+    plugins: [
+      {
+        name: 'packed-fleet',
+        setup(builder) {
+          builder.onLoad({ filter: /\/fleet\.json$/ }, () => ({
+            contents: packed,
+            loader: 'json',
+          }));
+        },
+      },
+    ],
     bundle: true,
     minify: true,
     write: false,
@@ -44,5 +66,8 @@ for (const live of [true, false]) {
     )
     .replace('SCRIPT_HERE', () => result.outputFiles[0].text.replaceAll('</script', '<\\/script'));
   mkdirSync('dist', { recursive: true });
-  writeFileSync(live ? 'dist/index.html' : 'dist/Babylon.html', html + '\n<!-- ' + credits + '\n-->');
+  writeFileSync(
+    live ? 'dist/index.html' : 'dist/Babylon.html',
+    html + '\n<!-- ' + credits + '\n-->',
+  );
 }

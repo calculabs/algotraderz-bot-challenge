@@ -85,3 +85,18 @@ test('roster accepts current and legacy bot responses and decorates seeded feeds
   assert.equal(account.ship.hull, 'phantom');
   assert.equal(account.slot, 2);
 });
+
+test('the live roster downloads while the seed loads and still honors seed and outage rules', async (t) => {
+  const seed = { name: 'Seed', url: 'https://example.org/share.html?feed=a' };
+  let resolveSeed;
+  const pending = new Promise((resolve) => { resolveSeed = resolve; });
+  const request = t.mock.method(globalThis, 'fetch', async () => Response.json([pilot]));
+  const roster = fetchRoster(pending);
+  assert.equal(request.mock.callCount(), 1);
+  resolveSeed([seed]);
+  assert.deepEqual((await roster).map((p) => p.name), ['Seed', pilot.name]);
+  request.mock.mockImplementation(async () => new Response(null, { status: 503 }));
+  assert.deepEqual(await fetchRoster(pending), [seed]);
+  await assert.rejects(fetchRoster(pending, undefined, { strict: true }), /Roster unavailable/);
+  await assert.rejects(fetchRoster(Promise.reject(Error('No seed'))), /No seed/);
+});

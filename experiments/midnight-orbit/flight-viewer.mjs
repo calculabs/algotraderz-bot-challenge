@@ -3,6 +3,25 @@ import { designOf, catalog, frostHull, titleCase } from '../../src/fleet.mjs';
 
 import { unpack } from './babylon.js';
 let viewer, loading, active;
+function loadViewer() {
+  return (loading ??= import('./bab-view.js')
+    .then(async (m) => {
+      await unpack();
+      return m.createViewer();
+    })
+    .catch((error) => {
+      loading = null;
+      throw error;
+    }));
+}
+// Prepare the detached canvas only when the browser has idle time. The
+// engine's render loop stays stopped until someone opens a preview.
+export function prepareViewer() {
+  if (navigator.deviceMemory < 4) return;
+  window.requestIdleCallback?.(() => {
+    if (!loading && !document.hidden) loadViewer().catch(() => {});
+  });
+}
 export function turnModel(delta) {
   viewer?.turn(delta);
 }
@@ -12,11 +31,7 @@ export function showModel(target, row, origin) {
     viewer.show(target, row, origin);
     return;
   }
-  loading ??= import('./bab-view.js').then(async (m) => {
-    await unpack();
-    return m.createViewer();
-  });
-  loading
+  loadViewer()
     .then((v) => {
       if (active !== target || !target.isConnected) return;
       viewer = v;

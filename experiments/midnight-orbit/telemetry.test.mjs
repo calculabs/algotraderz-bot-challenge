@@ -1,3 +1,4 @@
+import { packMesh, unpackMesh } from './fleet-codec.mjs';
 import { gunzipSync } from 'node:zlib';
 import { clearance, orbitSeats, passingArc, separateShips } from './formation.mjs';
 import { createHangar, berth, eye } from './hangar.mjs';
@@ -239,6 +240,8 @@ for (const portrait of [true, false]) {
 const fleet = JSON.parse(readFileSync(new URL('fleet.json', import.meta.url)));
 for (const hull of Object.values(fleet)) {
   const raw = gunzipSync(Buffer.from(hull.mesh, 'base64'));
+  const words = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2);
+  assert.deepEqual(Buffer.from(unpackMesh(packMesh(words, hull.count), hull.count)), raw);
   const points = new Int16Array(raw.buffer, raw.byteOffset, hull.count * 7);
   const [u, v] = hull.pivot;
   let radius = 0;
@@ -268,4 +271,38 @@ for (const depth of [6, 9, 16, 32]) {
             clearance - 0.001,
         );
       }
+}
+
+// Repeated hulls share GPU buffers, never materials or cross-context resources.
+// Use Babylon itself to exercise disposal when a pilot edits or leaves.
+{
+  const { NullEngine } = await import('@babylonjs/core/Engines/nullEngine.js');
+  const { Scene } = await import('@babylonjs/core/scene.js');
+  const { Mesh } = await import('@babylonjs/core/Meshes/mesh.js');
+  const { VertexData } = await import('@babylonjs/core/Meshes/mesh.vertexData.js');
+  const { applyGeometry } = await import('./geometry.mjs');
+  const engine = new NullEngine();
+  try {
+    const scene = new Scene(engine);
+    const data = new VertexData();
+    data.positions = [0, 0, 0, 1, 0, 0, 0, 1, 0];
+    data.indices = [0, 1, 2];
+    function create(target) {
+      const mesh = new Mesh('test', target);
+      applyGeometry(mesh, data);
+      return mesh;
+    }
+    const a = create(scene);
+    const b = create(scene);
+    const shared = a.geometry;
+    assert.equal(b.geometry, shared);
+    assert.notEqual(create(new Scene(engine)).geometry, shared);
+    a.dispose();
+    assert(!shared.isDisposed());
+    b.dispose();
+    assert(shared.isDisposed());
+    assert.notEqual(create(scene).geometry, shared);
+  } finally {
+    engine.dispose();
+  }
 }

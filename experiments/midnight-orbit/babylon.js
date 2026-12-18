@@ -7,12 +7,14 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
+import { applyGeometry } from './geometry.mjs';
 import { eye } from './hangar.mjs';
-import { skybox } from './bab-sky.js';
+import { prepareSky, skybox } from './bab-sky.js';
 import { createFrost } from './frost/render.js';
 import { options, designOf, frostHull } from '../../src/fleet.mjs';
 import { active } from './telemetry.mjs';
 import fleet from './fleet.json';
+import { unpackMesh } from './fleet-codec.mjs';
 import vs from './hull.vert';
 import fs from './hull.frag';
 import tv from './thrust.vert';
@@ -20,16 +22,19 @@ import tf from './thrust.frag';
 const hex = Color3.FromHexString;
 let ready;
 export function unpack() {
-  return (ready ??= decodeFleet());
+  return (ready ??= Promise.all([prepareSky(), decodeFleet()]));
 }
 async function decodeFleet() {
   await Promise.all(
     Object.values(fleet).map(async (m) => {
-      const bytes = Uint8Array.from(atob(m.mesh), (c) => c.charCodeAt(0));
-      const raw = await new Response(
+      const binary = atob(m.mesh);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const packed = await new Response(
         new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')),
       ).arrayBuffer();
       const n = m.count,
+        raw = unpackMesh(new Uint8Array(packed), n),
         src = new Int16Array(raw, 0, n * 7),
         data = new VertexData();
       data.indices = new Uint16Array(raw, n * 14);
@@ -115,7 +120,7 @@ export function makeWorld(canvas, exhibit = false) {
   const sky = skybox(scene, exhibit);
   function mesh(name, data, vertexSource, fragmentSource, attributes, uniforms, glow = false) {
     const m = new Mesh(name, scene);
-    data.applyToMesh(m);
+    applyGeometry(m, data);
     const s = new ShaderMaterial(
       name,
       scene,
@@ -162,7 +167,7 @@ export function makeWorld(canvas, exhibit = false) {
     mat.setVector2('pivot', new Vector2(...model.pivot));
     const jet = mesh(
       'plumes',
-      exhaust(model.ports),
+      (model.exhaust ??= exhaust(model.ports)),
       tv,
       tf,
       ['position', 'color'],
@@ -263,7 +268,8 @@ export function makeWorld(canvas, exhibit = false) {
           : 0) +
         heat * 0.98;
       const dt = t - prevTime;
-      if (!trail || dt > 0.16 || dt < 0 || exhibit) trail = ship.position.clone();
+      if (!trail) trail = ship.position.clone();
+      else if (dt > 0.16 || dt < 0 || exhibit) trail.copyFrom(ship.position);
       prevTime = t;
       Vector3.LerpToRef(trail, ship.position, 1 - Math.exp(-dt * 12), trail);
       ship.position.subtractToRef(trail, lag);

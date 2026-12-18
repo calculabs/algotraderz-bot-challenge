@@ -4,6 +4,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
+import { applyGeometry } from '../geometry.mjs';
 import { frostHelix } from './hull.js';
 import crystal from './crystal.frag';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
@@ -36,7 +37,12 @@ function geometry() {
   for (const { p, size, kind, alpha, t } of lights) quad(p, size, kind, alpha, t);
   Object.assign(flares, { positions, indices, colors, uvs });
 
+  const bytes = new Uint8Array(256 * 256 * 4);
+  let seed = 191;
+  for (let i = 0; i < bytes.length; i++)
+    bytes[i] = (seed = Math.imul(1664525, seed) + 1013904223) >>> 24;
   return (cached = {
+    bytes,
     data,
     flares,
     fit: { scale: 0.93 },
@@ -46,9 +52,9 @@ function geometry() {
 }
 export function createFrost(scene, design = { canopy: 'sapphire', engine: 'ice' }) {
   const model = geometry();
-  const { data, flares } = model;
+  const { data, flares, bytes } = model;
   const ship = new Mesh('Frost Helix', scene);
-  data.applyToMesh(ship);
+  applyGeometry(ship, data);
   const shader = new ShaderMaterial(
     'Glacial enamel',
     scene,
@@ -94,11 +100,6 @@ export function createFrost(scene, design = { canopy: 'sapphire', engine: 'ice' 
       samplers: ['grain'],
     },
   );
-  let seed = 191;
-  const bytes = Uint8Array.from(
-    { length: 256 * 256 * 4 },
-    () => (seed = Math.imul(1664525, seed) + 1013904223) >>> 24,
-  );
   const grain = RawTexture.CreateRGBATexture(
     bytes,
     256,
@@ -114,7 +115,7 @@ export function createFrost(scene, design = { canopy: 'sapphire', engine: 'ice' 
   shader.backFaceCulling = false;
 
   const dust = new Mesh('Refractions', scene);
-  flares.applyToMesh(dust);
+  applyGeometry(dust, flares);
   dust.parent = ship;
   dust.hasVertexAlpha = true;
   const halo = new ShaderMaterial(

@@ -5,12 +5,15 @@ import windows from './windows.glsl';
 const frag = space.replace('// LANDING', landing.replace('// WINDOWS', windows));
 let seed = 439;
 export const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-const bytes = Uint8Array.from({ length: 512 * 512 }, () => rnd() * 255);
-function stars() {
-  const canvas = document.createElement('canvas'),
-    W = (canvas.width = 3072),
-    H = (canvas.height = 1280),
-    c = canvas.getContext('2d');
+const bytes = new Uint8Array(512 * 512);
+for (let i = 0; i < bytes.length; i++) bytes[i] = rnd() * 255;
+
+const width = 3072,
+  height = 1280,
+  rows = Math.ceil(height * 0.61);
+// Self-contained so the inline worker and the no-Worker fallback use the
+// exact same arithmetic. Keep the seeded stars and JPEG encoder on canvas.
+function nebula(W, rows, H, bytes) {
   function noise(x, y) {
     const i = Math.floor(x),
       j = Math.floor(y),
@@ -36,9 +39,8 @@ function stars() {
     }
     return f;
   }
-  const img = c.createImageData(W, H),
-    d = img.data;
-  for (let j = 0; j < H * 0.61; j++)
+  const d = new Uint8ClampedArray(W * rows * 4);
+  for (let j = 0; j < rows; j++)
     for (let i = 0; i < W; i++) {
       const x = (i - W * 0.5) / H,
         y = (j - H * 0.5) / H,
@@ -55,7 +57,38 @@ function stars() {
       d[k + 2] = 18 + light * 151 + mist * 57;
       d[k + 3] = 255;
     }
-  c.putImageData(img, 0, 0);
+  return d;
+}
+
+async function background() {
+  let url, worker;
+  try {
+    // Both distributions are standalone HTML, including when opened on disk.
+    const source = `onmessage = e => {
+      const pixels = (${nebula})(...e.data);
+      postMessage(pixels, [pixels.buffer]);
+    }`;
+    url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+    worker = new Worker(url);
+    return await new Promise((resolve, reject) => {
+      worker.onmessage = (e) => resolve(e.data);
+      worker.onerror = worker.onmessageerror = reject;
+      worker.postMessage([width, rows, height, bytes]);
+    });
+  } catch {
+    return nebula(width, rows, height, bytes);
+  } finally {
+    worker?.terminate();
+    if (url) URL.revokeObjectURL(url);
+  }
+}
+
+function stars(pixels = nebula(width, rows, height, bytes)) {
+  const canvas = document.createElement('canvas'),
+    W = (canvas.width = width),
+    H = (canvas.height = height),
+    c = canvas.getContext('2d');
+  c.putImageData(new ImageData(pixels, W), 0, 0);
   c.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 26000; i++) {
     const x = rnd() * W,
@@ -90,7 +123,12 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
 import { Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector.js';
-let cosmos;
+let cosmos, preparing;
+export function prepareSky() {
+  return (preparing ??= background().then((pixels) => {
+    cosmos ??= stars(pixels);
+  }));
+}
 export function skybox(scene, exhibit) {
   const n = RawTexture.CreateRTexture(
     bytes,
