@@ -5,7 +5,7 @@ import { levels, arrivalView, deckLayout, deckCamera, projectRows, laneAngle } f
 import { installFlightViewer } from './flight-viewer.mjs';
 import { makeWorld, unpack } from './babylon.js';
 import { Vector2 } from '@babylonjs/core/Maths/math.vector.js';
-import { hulls } from '../../src/fleet.mjs';
+import { catalog as hulls } from '../../src/fleet.mjs';
 import {
   simulation,
   simulate,

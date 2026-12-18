@@ -1,5 +1,5 @@
 // Public viewer extracted from hangar.mjs
-import { designOf, hulls, titleCase } from '../../src/fleet.mjs';
+import { designOf, catalog, frostHull, titleCase } from '../../src/fleet.mjs';
 
 import { unpack } from './babylon.js';
 let viewer, loading, active;
@@ -53,7 +53,8 @@ export function installFlightViewer(dialog) {
       ['ArrowLeft', 'ArrowRight'].includes(event.key)
     ) {
       event.preventDefault();
-      if (!event.repeat) dialog.querySelector(event.key === 'ArrowLeft' ? '.prev' : '.next').click();
+      if (!event.repeat)
+        dialog.querySelector(event.key === 'ArrowLeft' ? '.prev' : '.next').click();
       return;
     }
     const action = {
@@ -78,7 +79,7 @@ export function installFlightViewer(dialog) {
   function show(row, origin) {
     const design = designOf(row);
     dialog.querySelector('.ship-spec path').setAttribute('d', icons[design.hull]);
-    dialog.querySelector('.class-label').textContent = hulls[design.hull][0];
+    dialog.querySelector('.class-label').textContent = catalog[design.hull][0];
     const r = row.record;
     dialog.querySelector('.honors').textContent = r?.weeks
       ? [
@@ -88,7 +89,9 @@ export function installFlightViewer(dialog) {
         ]
           .filter(Boolean)
           .join(' · ')
-      : titleCase(design.primary) + ' / ' + titleCase(design.accent);
+      : design.hull === frostHull
+        ? 'Signature AlgoShip'
+        : titleCase(design.primary) + ' / ' + titleCase(design.accent);
     showModel(host, row, origin);
   }
   function fly(row, direction, commit, done) {
@@ -101,6 +104,8 @@ export function installFlightViewer(dialog) {
 }
 
 export const icons = {
+  [frostHull]:
+    'M20 0 23 9 28 11 23 5 22 6 20 0 18 6 17 5 12 11 17 9 18 14 16 22 20 25 24 22 22 14 23 9Z M19 32 C-6 27 8 4 16 14 Q18 21 12 18 Q15 18 14 15 C8 12 5 24 19 32 M21 32 C46 27 32 4 24 14 Q22 21 28 18 Q25 18 26 15 C32 12 35 24 21 32',
   interceptor:
     'M20 1 25 14 31 19 37 5 36 23 29 24 28 30 23 30 20 26 17 30 12 30 11 24 4 23 3 5 9 19 15 14Z',
   vanguard:

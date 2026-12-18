@@ -8,6 +8,15 @@ export const hulls = {
   spectre: ['Spectre', 'Breakout', 'Three racing points with twin outer fins.'],
   oracle: ['Oracle', 'Adaptive', 'A tilted induction halo between curved sensor blades.'],
 };
+// Signature models can be displayed publicly. Keep them out of the hashed
+// default pool, public slash-command choices and standard hull exporter.
+export const frostOwner = '406645256063418383';
+export const frostHull = 'frost-helix';
+export const catalog = {
+  ...hulls,
+  [frostHull]: ['Frost Helix', 'Signature AlgoShip', 'ChilledAffect’s crystal spirals and gold trim. Choose a canopy and engine color.'],
+};
+export const hullsFor = owner => owner === frostOwner ? catalog : hulls;
 export const paints = {
   pearl: '#d4d6d5',
   graphite: '#39414e',
@@ -83,6 +92,9 @@ export function designOf(row) {
   for (const key of Object.keys(options)) {
     const value = row.ship?.[key];
     if (typeof value === 'string' && Object.hasOwn(options[key], value)) design[key] = value;
+  }
+  if (row.owner === frostOwner && row.ship?.hull === frostHull) {
+    Object.assign(design, { hull: frostHull, primary: 'ice', accent: 'pearl', lights: 'ice', underbelly: 'midnight-steel' });
   }
   // Older designs used the engine tint on the hull. Preserve that initial look
   // before the editor or /ship changes either channel independently.

@@ -511,3 +511,17 @@ html:has(#hangar[open]) {
     margin-top: 5px;
   }
 }
+
+.hulls button[data-value='frost-helix'] {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #bfeaff;
+  border-color: #477da6;
+  background: linear-gradient(115deg, #162544, #1a3252, #162544);
+}
+.hulls button[data-value='frost-helix'][aria-pressed='true'] {
+  border-color: #ffca84;
+  box-shadow: inset 0 0 16px #70caff33;
+}

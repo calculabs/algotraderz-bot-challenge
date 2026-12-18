@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import worker from "../src/index.js";
-import { designOf, recordKey } from "../../src/fleet.mjs";
+import { designOf, recordKey, frostOwner, frostHull, options } from "../../src/fleet.mjs";
 
 const alice = "111111111111111111", bob = "222222222222222222";
 const origin = "https://board.example";
@@ -152,4 +152,48 @@ test("an older Hangar tab preserves the slot's current underbelly color", async 
   assert.deepEqual(env.ROSTER.get("user:" + alice).accounts[1].ship, { ...legacy, underbelly });
   const reopened = await (await post("login", login)).json();
   assert.equal(reopened.accounts[1].ship.underbelly, underbelly);
+});
+
+test("signature access follows Discord identity and slot 1 can opt out", async t => {
+  const { post, store, user, env } = fixture(t, frostOwner);
+  const oracle = { ...ship, hull: "oracle" };
+  user.accounts[0].ship = user.accounts[1].ship = oracle;
+  store.delete("user:" + alice);
+  store.set("user:" + frostOwner, JSON.stringify({ ...user, name: "Renamed", discordId: frostOwner }));
+  const signIn = async () => (await post("login", login)).json();
+  const { token, accounts } = await signIn();
+  assert.equal(accounts[0].ship.hull, frostHull);
+  assert.equal(accounts[0].ship.engine, "ice");
+  assert.deepEqual(accounts[1].ship, oracle);
+  assert.deepEqual(env.ROSTER.get("user:" + frostOwner).accounts, user.accounts);
+  const first = { slot: 1, url: "first", ship: oracle };
+  assert.equal((await post("save", first, token)).status, 200);
+  assert.deepEqual((await signIn()).accounts[0].ship, oracle);
+  const custom = { ...ship, hull: frostHull, engine: "lagoon", canopy: "silver" };
+  const reply = await post("save", { ...save, ship: custom }, token);
+  assert.equal(reply.status, 200);
+  const after = (await signIn()).accounts;
+  assert.deepEqual(after[0].ship, oracle);
+  assert.equal(after[1].ship.hull, frostHull);
+  assert.equal(after[1].ship.engine, "lagoon");
+  assert.equal(after[1].ship.canopy, "silver");
+  assert.equal(after[1].ship.primary, "ice");
+  assert.equal(env.ROSTER.get("roster:all").find(e => e.discordId === frostOwner).accounts[1].ship.hull, frostHull);
+});
+
+test("no signature grant by display name, standard command choices or fleet management", async t => {
+  const { post, store } = fixture(t, manager);
+  const { token } = await (await post("login", login)).json();
+  const before = [...store];
+  const custom = { ...ship, hull: frostHull };
+  assert(!Object.hasOwn(options.hull, frostHull));
+  assert.notEqual(designOf({ name: "ChilledAffect", owner: alice, ship: custom }).hull, frostHull);
+  assert.equal((await post("save", { ...save, target: alice, ship: custom }, token)).status, 400);
+  assert.deepEqual([...store], before);
+});
+
+test("standard player cannot save a signature hull on their own slot", async t => {
+  const { post } = fixture(t);
+  const { token } = await (await post("login", login)).json();
+  assert.equal((await post("save", { ...save, ship: { ...ship, hull: frostHull } }, token)).status, 400);
 });

@@ -9,7 +9,8 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
 import { eye } from './hangar.mjs';
 import { skybox } from './bab-sky.js';
-import { options, designOf } from '../../src/fleet.mjs';
+import { createFrost } from './frost/render.js';
+import { options, designOf, frostHull } from '../../src/fleet.mjs';
 import { active } from './telemetry.mjs';
 import fleet from './fleet.json';
 import vs from './hull.vert';
@@ -131,9 +132,8 @@ export function makeWorld(canvas, exhibit = false) {
     m.isPickable = false;
     return m;
   }
-  function create(row) {
-    const d = designOf(row),
-      model = fleet[d.hull];
+  function standard(d, row) {
+    const model = fleet[d.hull];
     const ship = mesh(
       d.hull,
       model.data,
@@ -174,6 +174,12 @@ export function makeWorld(canvas, exhibit = false) {
     const fuel = hex(options.engine[d.engine]).toLinearSpace();
     fuel.scaleInPlace(1 / Math.max(fuel.r, fuel.g, fuel.b));
     jet.material.setFloat('exhibit', +exhibit).setColor3('fuel', fuel);
+    return { ship, model, jet };
+  }
+  function create(row) {
+    const d = designOf(row);
+    const { ship, model, jet, animate } = d.hull === frostHull ? createFrost(scene, d) : standard(d, row);
+    const mat = ship.material;
     const lag = Vector3.Zero();
     let reflection;
     function mirror(position, rotation, scale, strength) {
@@ -243,7 +249,8 @@ export function makeWorld(canvas, exhibit = false) {
     setTelemetry(row);
     function update(t, bank, speed, throttle, heat = 0, leader = false) {
       const competing = active(row);
-      jet.setEnabled(competing || (heat > 0.01 && !row.drawdown?.breached && row.source !== 'error'));
+      const burning = competing || (heat > 0.01 && !row.drawdown?.breached && row.source !== 'error');
+      jet?.setEnabled(burning);
       const burst = Math.max(0, 1 - (Date.now() - (row.flight?.ignition || 0)) / 1800);
       const peak = Math.max(0, 1 - (Date.now() - (row.flight?.pulse || 0)) / 1100);
       mat
@@ -263,7 +270,11 @@ export function makeWorld(canvas, exhibit = false) {
       lag.z = 0;
       if (lag.length() > 0.55) lag.normalize().scaleInPlace(0.55);
       const flicker = row.return_pct < 0 ? 0.84 + 0.16 * Math.sin(t * 7) : 1;
-      jet.material
+      if (animate) {
+        const intensity = burning ? (0.61 + power * 0.46) * flicker : 0;
+        animate(t, intensity, !!row.drawdown?.breached);
+      }
+      jet?.material
         .setFloat('time', t)
         .setFloat('power', power * flicker)
         .setFloat('speed', speed)

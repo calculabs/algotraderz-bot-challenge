@@ -1,6 +1,6 @@
 // Discord authorizes identity only. Exchange the one-use code here, discard the
 // Discord credentials, and give the page an opaque, short-lived paint session.
-import { designOf, options, recordKey } from "../../src/fleet.mjs";
+import { designOf, options, recordKey, frostOwner, frostHull, hullsFor } from "../../src/fleet.mjs";
 
 import participants from "../../participants.json" with { type: "json" };
 
@@ -24,8 +24,21 @@ async function editableAccounts(env, owner, { getState, getFleet, accountName })
   }
   const { entry } = await getState(owner);
   return (entry?.accounts ?? []).map(a => ({
-    name: accountName(entry.name, a.slot), owner, slot: a.slot, url: a.url, ship: designOf(a)
+    name: accountName(entry.name, a.slot), owner, slot: a.slot, url: a.url, ship: currentDesign(a, owner)
   }));
+}
+
+// Overlay the launch gift on slot 1 until the pilot makes an explicit choice.
+// This avoids a KV rewrite and leaves saved designs on other slots alone.
+export function equippedShip(account, owner) {
+  if (owner === frostOwner && account.slot === 1 && !account.signatureChosen) {
+    return designOf({ ...account, owner, ship: { hull: frostHull, canopy: "sapphire", engine: "ice" } });
+  }
+  return account.ship;
+}
+
+export function currentDesign(account, owner) {
+  return designOf({ ...account, owner, ship: equippedShip(account, owner) });
 }
 
 const TTL = 3600;
@@ -56,11 +69,12 @@ async function identify(env, { code, verifier }) {
   if (typeof id === "string" && /^\d{15,20}$/.test(id)) return id;
 }
 
-function validShip(ship) {
+function validShip(ship, owner) {
   if (!ship || typeof ship !== "object" || Array.isArray(ship)) return false;
   // Tabs opened before the underbelly picker send just the previous six fields.
   return Object.keys(ship).every(k => Object.hasOwn(options, k)) &&
     Object.entries(options).every(([k, choices]) => {
+      if (k === "hull") choices = hullsFor(owner);
       if (k === "underbelly" && !Object.hasOwn(ship, k)) return true;
       return typeof ship[k] === "string" && Object.hasOwn(choices, ship[k]);
     });
@@ -112,9 +126,9 @@ export async function handleHangar(request, env, services) {
     const { slot, url, ship } = body;
     const targeted = Object.hasOwn(body, "target");
     if (targeted && !managesFleet(env, session.owner)) return reply(403);
-    if (Object.keys(body).length !== (targeted ? 4 : 3) || !Number.isInteger(slot) ||
-        typeof url !== "string" || !validShip(ship)) return reply(400);
     const target = targeted ? body.target : session.owner;
+    if (Object.keys(body).length !== (targeted ? 4 : 3) || !Number.isInteger(slot) ||
+        typeof url !== "string" || !validShip(ship, target)) return reply(400);
     if (target === null) {
       const seed = seeds.find(a => a.url === url);
       if (slot !== 0 || !seed) return reply(409);
@@ -127,7 +141,8 @@ export async function handleHangar(request, env, services) {
       const { entry, found } = await services.getState(target);
       const account = entry?.accounts.find(a => a.slot === slot && a.url === url);
       if (!account || found.discordId !== target) return reply(409);
-      ship.underbelly ??= designOf(account).underbelly;
+      ship.underbelly ??= currentDesign(account, target).underbelly;
+      if (ship.hull === frostHull) Object.assign(ship, designOf({ owner: target, ship }));
       await services.saveShip(env, found, account, ship);
     }
     return reply(200, { ship });

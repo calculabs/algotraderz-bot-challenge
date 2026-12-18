@@ -16,13 +16,13 @@
 // A carried account that hasn't traded yet this week can still be swapped or dropped, so
 // nobody is stuck all week on an account they reset over the weekend.
 //
-import { handleHangar, seedDesigns } from "./hangar.js";
+import { handleHangar, seedDesigns, currentDesign, equippedShip } from "./hangar.js";
 import { weekSchedule } from "../../src/calendar.mjs";
 import { MAX_ACCOUNTS_PER_PERSON } from "../../src/roster.mjs";
 import { computeMetrics, podiumOf } from "../../src/leaderboard.mjs";
 import { fetchTradeRows, fetchWeekActivity } from "../../src/topstep-api.mjs";
 
-import { options, designOf, recordKey, awardWeek, titleCase } from "../../src/fleet.mjs";
+import { options, frostHull, frostOwner, hullsFor, recordKey, awardWeek, titleCase } from "../../src/fleet.mjs";
 
 const JSON_HEADERS = { "content-type": "application/json" };
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type" };
@@ -145,7 +145,7 @@ async function readRoster(env, sched) {
   const active = await readActive(env, sched);
   return all
     .flatMap((e) => liveAccounts(e, sched, active).map((a) => ({
-      name: accountName(e.name, a.slot), slot: a.slot, ship: a.ship, url: a.url, accountId: a.accountId, joinedAt: a.joinedAt, owner: e.discordId
+      name: accountName(e.name, a.slot), slot: a.slot, ship: equippedShip(a, e.discordId), url: a.url, accountId: a.accountId, joinedAt: a.joinedAt, owner: e.discordId
     })));
 }
 
@@ -363,8 +363,10 @@ async function personState(env, u, sched) {
 // Both Discord and the Hangar update the same slot without changing eligibility,
 // entry timestamps, inactive accounts or the competitor's display name.
 async function saveShip(env, found, account, ship) {
-  const current = designOf(account);
+  if (!Object.hasOwn(hullsFor(found.discordId), ship.hull)) throw Error("Unavailable hull");
+  const current = currentDesign(account, found.discordId);
   if (Object.keys(options).every(key => current[key] === ship[key])) return false;
+  if (found.discordId === frostOwner) account.signatureChosen = true;
   account.ship = ship;
   await env.ROSTER.put(rosterKey(found.discordId), JSON.stringify(found));
   await rebuildRoster(env);
@@ -473,14 +475,21 @@ const COMMANDS = {
     const slot = optionValue(interaction, "slot") ?? (entry.accounts.length === 1 ? entry.accounts[0].slot : null);
     const account = entry.accounts.find(a => a.slot === slot);
     if (!account) return reply("Choose your account with `slot`:\n" + entry.accounts.map(a => `**${a.slot}** · ${accountName(entry.name, a.slot)}`).join("\n"));
-    const ship = designOf(account);
+    const ship = currentDesign(account, found.discordId);
     for (const [key, choices] of Object.entries(options)) {
       const value = optionValue(interaction, key);
       if (value === undefined) continue;
       if (typeof value !== "string" || !Object.hasOwn(choices, value)) return reply("Choose a listed " + key + ".");
       ship[key] = value;
     }
+    if (ship.hull === frostHull && ["primary", "accent", "lights", "underbelly"].some(k => optionValue(interaction, k) !== undefined)) {
+      return reply("Frost Helix has fixed ice and gold armor. Choose canopy or engine, or switch hulls in Edit AlgoShip.");
+    }
     const changed = await saveShip(env, found, account, ship);
+    if (ship.hull === frostHull) {
+      return reply(`**${accountName(entry.name, slot)}** · Frost Helix · ${ship.canopy} canopy · ${ship.engine} engines\n` +
+        (changed ? "Saved. Allow a few minutes for the board to refresh." : "Use Edit AlgoShip on the board to switch signature designs."));
+    }
     return reply(`**${accountName(entry.name, slot)}** · ${ship.hull} · ${ship.primary} / ${ship.accent} · ${titleCase(ship.underbelly)} underbelly · ${ship.canopy} canopy · ${ship.lights} running lights · ${ship.engine} engines\n` +
       (changed ? "Saved. Allow a few minutes for the board to refresh." : "Use `/ship` to change the hull, primary, accent, underbelly, canopy, running lights or engine color."));
   },
