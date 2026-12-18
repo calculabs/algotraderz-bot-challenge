@@ -724,3 +724,393 @@ html:has(.flight-panel[open]) {
     padding: 8px 10px;
   }
 }
+
+/* Navigation between the flight and the landing deck. */
+#transfer {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 10px;
+  padding: 0 18px;
+  border-color: #94c3ff88;
+  background: linear-gradient(110deg, #193558ef, #201942ed);
+  box-shadow:
+    inset 0 1px 0 #a7dcff3b,
+    0 4px 25px #03081f66;
+  font: 700 12px system-ui;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+}
+#transfer svg {
+  color: #8bddff;
+}
+#transfer span {
+  color: #a4d4ff;
+  font: 600 12px monospace;
+  border-left: 1px solid #89baff50;
+  padding-left: 10px;
+}
+#transfer:hover {
+  border-color: white;
+  box-shadow: 0 0 24px #52adfc52;
+}
+#transfer:disabled {
+  opacity: 0.66;
+  cursor: default;
+}
+#deck,
+#wingmen {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#deck button,
+#wingmen button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  flex-direction: column;
+  height: auto;
+  min-width: 0;
+  gap: 3px;
+  border-radius: 14px;
+  font: 600 clamp(13px, 1.1vw, 18px) system-ui;
+  letter-spacing: 0;
+  padding: 7px 10px;
+  background: #081327a6;
+  text-shadow: 0 2px 5px #000;
+}
+#deck b,
+#wingmen b {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  white-space: pre;
+  overflow: hidden;
+}
+#deck em,
+#wingmen em {
+  font: italic 19px BC;
+  color: var(--ink);
+  margin-right: 8px;
+  vertical-align: -1px;
+}
+#deck small,
+#wingmen small {
+  font:
+    550 clamp(11px, 0.88vw, 14px) ui-monospace,
+    monospace;
+  white-space: nowrap;
+}
+#deck button {
+  background: linear-gradient(#090f22de, #05091ce6);
+  border: 1px solid #97ccff26;
+}
+#deck button[aria-current='true'],
+#deck button:hover,
+#wingmen button:hover {
+  border-color: var(--ink);
+  box-shadow: 0 0 22px #507ed447;
+}
+#wingmen button {
+  max-width: 29vw;
+  background: #09112cc2;
+}
+#wingmen button::after {
+  content: '';
+  position: absolute;
+  bottom: -14px;
+  height: 13px;
+  width: 1px;
+  background: var(--ink);
+}
+#terminal,
+#pages,
+#deck {
+  display: none;
+}
+#terminal {
+  position: fixed;
+  left: var(--pad);
+  top: 24%;
+  text-shadow: 0 2px 15px #01071d;
+  pointer-events: none;
+}
+#terminal strong {
+  display: block;
+  font: italic clamp(32px, 5.7vh, 66px) / 1 BC;
+  text-transform: uppercase;
+}
+#terminal small,
+#transit {
+  font:
+    700 11px ui-monospace,
+    monospace;
+  color: #ace0ff;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+#pages {
+  position: fixed;
+  right: var(--pad);
+  top: 26%;
+  align-items: center;
+  gap: 10px;
+}
+#pages button {
+  font: 24px system-ui;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  background: #0d132bd4;
+}
+#pages span {
+  text-shadow: 0 2px 6px #070b20;
+  letter-spacing: 1px;
+}
+body.landed #terminal,
+body.landed #deck {
+  display: block;
+}
+body.landed #pages {
+  display: flex;
+}
+body.landed #transfer svg {
+  transform: rotate(180deg);
+}
+body.landed #readout,
+body.landed #wingmen,
+body.landed #tags,
+body.landed footer nav {
+  display: none;
+}
+body.landed #flight {
+  cursor: default;
+}
+body.landed #pilot {
+  min-width: 110px;
+}
+#transit {
+  position: fixed;
+  left: 50%;
+  top: 83%;
+  transform: translateX(-50%);
+  opacity: 0;
+  white-space: nowrap;
+  padding: 10px 16px;
+  background: #09143199;
+  border-radius: 20px;
+  pointer-events: none;
+}
+body.travelling #transit {
+  opacity: 1;
+}
+body.travelling
+  :is(
+    #deck,
+    #wingmen,
+    #readout,
+    #tools,
+    #pages,
+    #asof,
+    #tags,
+    #terminal,
+    header,
+    footer,
+    #menu,
+    #notice
+  ) {
+  visibility: hidden;
+}
+body.travelling #flight {
+  pointer-events: none;
+}
+#notice {
+  pointer-events: none;
+}
+@media (max-width: 840px) {
+  #transfer {
+    gap: 6px;
+    padding: 0 11px;
+    font-size: 11px;
+  }
+  #transfer span {
+    padding-left: 6px;
+  }
+  #pilot {
+    min-width: 0;
+    max-width: 112px;
+  }
+  #name {
+    font-size: 16px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #wingmen button {
+    max-width: 34vw;
+    font-size: 12px;
+  }
+}
+@media (max-width: 680px) {
+  #transfer {
+    height: 36px;
+    bottom: 48px;
+  }
+  body.landed #transfer {
+    bottom: auto;
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+  body.landed #pilot {
+    min-width: 0;
+    max-width: 25vw;
+  }
+  #deck button,
+  #wingmen button {
+    font-size: 12px;
+    padding: 5px 6px;
+    gap: 1px;
+    border-radius: 10px;
+  }
+  #wingmen button {
+    max-width: 44vw;
+  }
+  #deck small,
+  #wingmen small {
+    font-size: 10px;
+  }
+  #terminal {
+    top: 25.5%;
+  }
+  #terminal small {
+    font-size: 8px;
+  }
+  #terminal strong {
+    font-size: 32px;
+  }
+  #readout {
+    top: min(73%, calc(100% - 140px)) !important;
+  }
+}
+@media (max-height: 620px) {
+  #wingmen button {
+    font-size: 11px;
+    padding: 3px 7px;
+  }
+  #wingmen button small {
+    display: none;
+  }
+  #terminal strong {
+    font-size: 26px;
+  }
+  #pages {
+    top: 23%;
+  }
+  #terminal {
+    top: 22%;
+  }
+  #terminal small {
+    display: none;
+  }
+  #transfer {
+    height: 34px;
+  }
+  #tools {
+    top: 59px;
+  }
+}
+@media (max-height: 510px) {
+  #tools {
+    display: none;
+  }
+  #wingmen button::after {
+    display: none;
+  }
+  #terminal,
+  #pages {
+    top: 21%;
+  }
+  #readout {
+    top: 74% !important;
+  }
+}
+#veil {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at 30% 44%, #b0c3f3, #949bd2 52%, #606898);
+}
+#deck b span,
+#wingmen b span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#deck b em,
+#wingmen b em {
+  flex: none;
+}
+#deck button[aria-current='true'] {
+  border-color: #ffb578aa;
+}
+#hull {
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: visible;
+}
+@media (max-width: 680px) {
+  #hull {
+    font-size: 8px;
+  }
+  #deck b,
+  #wingmen b {
+    font-size: clamp(10px, 2.87vw, 13px);
+  }
+  #deck em,
+  #wingmen em {
+    margin-right: 5px;
+  }
+}
+@media (max-width: 680px) and (min-height: 511px) and (max-height: 760px) {
+  #tools {
+    top: 97px;
+  }
+  #modes {
+    top: 56px;
+  }
+  #tools button {
+    height: 24px;
+  }
+  #terminal {
+    top: 26%;
+  }
+  #terminal small {
+    display: none;
+  }
+  #terminal strong {
+    font-size: 27px;
+  }
+  #pages {
+    top: 25%;
+  }
+}
+@media (max-height: 510px) {
+  #deck button {
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+  #deck small {
+    font-size: 10px;
+  }
+}
+@media (max-width: 680px) {
+  #pilot {
+    align-items: flex-start;
+    padding-left: 4px;
+    overflow: visible;
+  }
+  #hull {
+    padding-left: 1px;
+  }
+}

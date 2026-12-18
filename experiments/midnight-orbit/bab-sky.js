@@ -1,5 +1,7 @@
 import src from './earth.jpg';
-import frag from './bab-space.glsl';
+import space from './bab-space.glsl';
+import landing from './landing.glsl';
+const frag = space.replace('// LANDING', landing);
 let seed = 439;
 export const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 const bytes = Uint8Array.from({ length: 512 * 512 }, () => rnd() * 255);
@@ -85,7 +87,7 @@ import '@babylonjs/core/Engines/Extensions/engine.rawTexture.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
-import { Vector2 } from '@babylonjs/core/Maths/math.vector.js';
+import { Vector2, Vector4 } from '@babylonjs/core/Maths/math.vector.js';
 let cosmos;
 export function skybox(scene, exhibit) {
   const n = RawTexture.CreateRTexture(
@@ -117,7 +119,17 @@ export function skybox(scene, exhibit) {
     { vertexSource, fragmentSource: frag },
     {
       attributes: ['position'],
-      uniforms: ['showcase', 'clock', 'aspect', 'thrust', 'orbit', 'zoomOut', 'drift'],
+      uniforms: [
+        'showcase',
+        'clock',
+        'aspect',
+        'thrust',
+        'orbit',
+        'zoomOut',
+        'drift',
+        'descent',
+        'bays',
+      ],
       samplers: ['galaxy', 'earth', 'noiseTex'],
     },
   ));
@@ -128,14 +140,17 @@ export function skybox(scene, exhibit) {
     .setTexture('noiseTex', n)
     .setTexture('earth', earth)
     .setTexture('galaxy', galaxy);
-  const drift = new Vector2();
-  return (ar, t, sp, o, x, y, z) => {
+  const drift = new Vector2(),
+    bays = new Vector4();
+  return (ar, t, sp, o, x, y, z, descent = 0, deck = null) => {
     mat
       .setFloat('aspect', ar)
       .setFloat('clock', t)
       .setFloat('thrust', sp)
       .setFloat('orbit', o * 0.0024)
-      .setFloat('zoomOut', z);
+      .setFloat('zoomOut', z)
+      .setFloat('descent', descent);
+    if (deck) mat.setVector4('bays', bays.set(deck.cols, deck.rows, deck.deck.length, deck.selected));
     mat.setVector2(
       'drift',
       drift.set(x * 0.046 * Math.min(1, ar), exhibit ? 0.295 + 0.036 * y : y * 0.027),

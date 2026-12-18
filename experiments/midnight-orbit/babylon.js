@@ -229,9 +229,24 @@ export function makeWorld(canvas, exhibit = false) {
       .multiply(Quaternion.RotationAxis(Vector3.Up(), Math.PI + yaw));
     m.update(t, roll, speed, strength);
   }
+  // Face each pad toward its own line of sight. Outboard ships would otherwise
+  // show their sides and the lower row would appear to stand on its nose.
+  function dock(m, dist, x, y, yaw, t) {
+    const s = m.ship;
+    s.setEnabled(true);
+    s.position.set(x * dist, y * dist, -dist / Math.tan(cam.fov / 2) / 2);
+    const axis = s.position.negate().normalize();
+    const horizontal = Math.atan2(axis.x, axis.z);
+    const vertical = -Math.asin(axis.y);
+    s.rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), horizontal)
+      .multiply(Quaternion.RotationAxis(Vector3.Right(), vertical + 0.445))
+      .multiply(Quaternion.RotationAxis(Vector3.Up(), yaw));
+    s.scaling.setAll(m.model.fit.scale / Math.sqrt(1 + 0.58 * x * x));
+    m.update(t, 0.08, 0, 0.29);
+  }
   function resize(w, h) {
     const ratio = Math.min(1.8, devicePixelRatio, Math.sqrt(2630000 / (w * h)));
     engine.setSize(Math.floor(w * ratio), Math.floor(h * ratio));
   }
-  return { engine, scene, cam, create, sky, fly, resize };
+  return { engine, scene, cam, create, sky, fly, dock, resize };
 }

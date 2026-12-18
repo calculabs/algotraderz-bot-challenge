@@ -11,10 +11,17 @@ float mist(vec2 p){
  return sum;
 }
 float sat(float v){return clamp(v,0.,1.);}
+// LANDING
 void main(){
  vec2 pos=(coords-.5)*vec2(aspect,1.);
  vec2 p=pos*(1.+.078*thrust+.075*(zoomOut-1.))+drift;
- float scale=min(1.,aspect);
+ if(descent>.55){
+  gl_FragColor=vec4(cloudLayer(pos,spaceport(coords)),1.);return;
+ }
+ float dive=smoothstep(.01,.58,descent);
+ float tilt=.136*sin(5.71*descent);
+ p=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*p;
+ p=p*exp(-2.4*dive)+vec2(-.073,-.26)*dive;
  vec2 tc=(p+vec2(.002*cos(clock*.034),.002*sin(clock*.069)))*vec2(.31,.8)+.5;
  tc.y=mix(tc.y,.64+pos.y*.62+(drift.y-.295),showcase);
  vec3 sky=texture2D(galaxy,tc).rgb;
@@ -100,5 +107,5 @@ void main(){
  color*=1.-.29*pow(length(coords-.5)*1.3,2.);
  color*=1.-showcase*.46*exp(-abs(height)*6.);
  color+=.011*(noise(gl_FragCoord.xy)-.5);
- gl_FragColor=vec4(color,1.);
+ gl_FragColor=vec4(cloudLayer(pos,color),1.);
 }

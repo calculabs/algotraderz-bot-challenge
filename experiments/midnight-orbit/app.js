@@ -1,3 +1,4 @@
+import { levels, deckLayout } from './levels.mjs';
 import { installFlightViewer } from './flight-viewer.mjs';
 import { makeWorld, unpack } from './babylon.js';
 import { Vector2 } from '@babylonjs/core/Maths/math.vector.js';
@@ -13,15 +14,26 @@ async function boot() {
     canvas = $('#flight'),
     { sin, cos, PI, abs, max, min } = Math;
   const world = makeWorld(canvas);
-  let ar, small;
+  let ar,
+    small,
+    deck,
+    groups,
+    landed = false,
+    descent = 0,
+    lastLeader,
+    lastDocked;
+  const veil = $('#veil');
+  const reduced = matchMedia('(prefers-reduced-motion:reduce)');
+  const travelling = () => descent !== (landed ? 1 : 0);
   function size() {
     ar = innerWidth / innerHeight;
     small = ar < 1;
     world.resize(innerWidth, innerHeight);
+    if (groups) updateLevels();
   }
   size();
   addEventListener('resize', size);
-  let paused = matchMedia('(prefers-reduced-motion:reduce)').matches,
+  let paused = reduced.matches,
     held = false,
     enginePower = 0,
     wide = false,
@@ -44,7 +56,11 @@ async function boot() {
   canvas.onpointerup = (e) => {
     if (drag && Math.hypot(drag[0] - e.clientX, drag[1] - e.clientY) < 6) {
       const hit = pick(e.clientX, e.clientY);
-      if (hit) hit.i === selected ? details() : select(hit.i);
+      if (!hit || travelling()) return;
+      if (landed) {
+        select(hit.i);
+        details();
+      } else hit.i === selected ? details() : select(hit.i);
     }
   };
 
@@ -125,7 +141,7 @@ async function boot() {
   function pilotInfo() {
     const r = rows[selected];
     $('#name').textContent = hulls[r.ship.hull][0];
-    $('#hull').textContent = 'Fleet';
+    $('#hull').textContent = landed ? 'Hangar' : 'Top three';
     $('#place').textContent = rankText(r);
     $('#readname').textContent = r.name;
     const low =
@@ -226,6 +242,12 @@ async function boot() {
     )
       account.close();
   };
+  function stepPilot(direction) {
+    const ids = landed ? groups.hangar : groups.orbit;
+    if (!ids.length) return;
+    const next = ids[mod(ids.indexOf(selected) + direction, ids.length)];
+    if (next !== undefined) select(next);
+  }
   function select(i) {
     const next = mod(i, rows.length);
     if (selected !== next) {
@@ -234,7 +256,8 @@ async function boot() {
       selected = next;
       flipped = !flipped;
       layout();
-      startMove(side, false, old);
+      if (!landed && !travelling() && groups.orbit.includes(old)) startMove(side, false, old);
+      else motion = null;
       showAt = motion ? arrivedAt + holdSeconds + zoomSeconds - 0.22 : 0;
       readout.classList.toggle('fading', !!motion);
       clearTags();
@@ -289,8 +312,8 @@ async function boot() {
     }
   }
   pilot.onclick = () => showMenu(menu.hidden);
-  $('#prev').onclick = () => select(selected - 1);
-  $('#next').onclick = () => select(selected + 1);
+  $('#prev').onclick = () => stepPilot(-1);
+  $('#next').onclick = () => stepPilot(1);
   $('#cam').onclick = () => {
     wide = !wide;
     zoom = 1;
@@ -333,7 +356,7 @@ async function boot() {
     return max(1, Math.hypot(a.x - b.x, a.y - b.y));
   }
   canvas.onpointerdown = (e) => {
-    if (e.button !== 0 || touches.size >= 2) return;
+    if (travelling() || e.button !== 0 || touches.size >= 2) return;
     if (!menu.hidden) {
       showMenu(false);
       return;
@@ -360,7 +383,7 @@ async function boot() {
       const d = spread();
       zoom = clamp((zoom * gap) / d, 0.7, 1.34);
       gap = d;
-    } else if (drag)
+    } else if (drag && !landed)
       aim.set(
         clamp(((pt.x - drag[0]) / innerWidth) * 3.8, -1, 1),
         clamp(((drag[1] - pt.y) / innerHeight) * 4, -1, 1),
@@ -375,6 +398,7 @@ async function boot() {
   canvas.addEventListener(
     'wheel',
     (e) => {
+      if (landed) return;
       e.preventDefault();
       zoom = clamp(zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.009 : 0.0015)), 0.7, 1.34);
     },
@@ -382,11 +406,13 @@ async function boot() {
   );
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || account.open) return;
+    if (e.key.toLowerCase() === 'h') $('#transfer').click();
+    if (travelling()) return;
     if (e.key === 'Escape') showMenu(false);
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
-      select(selected + (e.key === 'ArrowRight' ? 1 : -1));
-    if (e.key === 'Shift' || e.key === 'ArrowUp') pedal(true);
-    if (e.key === 'c') $('#cam').click();
+    if (landed && e.key === 'Enter' && document.activeElement.tagName !== 'BUTTON') details();
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') stepPilot(e.key === 'ArrowRight' ? 1 : -1);
+    if (!landed && (e.key === 'Shift' || e.key === 'ArrowUp')) pedal(true);
+    if (!landed && e.key === 'c') $('#cam').click();
     if (e.key === ' ' && document.activeElement.tagName !== 'BUTTON') {
       e.preventDefault();
       togglePause();
@@ -515,20 +541,97 @@ async function boot() {
   let seats = [],
     motion = null,
     lastFrame = new Map(),
-    visitor = null,
     flipped = false;
   const mod = (n, d) => ((n % d) + d) % d;
+  const wingButtons = new Map();
+  function nameplate(id, wing) {
+    const r = rows[id],
+      b = document.createElement('button'),
+      name = document.createElement('b'),
+      rank = document.createElement('em'),
+      result = document.createElement('small');
+    b.dataset.pilot = id;
+    b.style.setProperty('--ink', { 1: '#ffc47c', 2: '#a4e6ff', 3: '#ffb6a1' }[r.rank] || '#90dcff');
+    rank.textContent = rankText(r);
+    const text = document.createElement('span');
+    const suffix = r.name.match(/ #\d+$/)?.[0] || '';
+    text.textContent = r.name.slice(0, r.name.length - suffix.length);
+    name.append(rank, text, suffix);
+    result.textContent = active(r) ? percent(r.week_return) + '  ·  ' + cash(r.week_pnl) : status(r);
+    result.className = active(r) ? tone(r.week_return) : 'warn';
+    b.append(name, result);
+    b.title = r.name + (wing ? ' • Take the lead camera' : ' • View stats');
+    b.setAttribute('aria-current', id === selected);
+    b.onclick = () => {
+      select(id);
+      if (!wing) details();
+    };
+    return b;
+  }
+  function updateLevels() {
+    const transfer = $('#transfer');
+    const dest = landed ? groups.orbit : groups.hangar;
+    transfer.querySelector('strong').textContent = landed ? 'Orbit' : 'Hangar';
+    transfer.querySelector('span').textContent = dest.length;
+    transfer.disabled = dest.length === 0;
+    document.body.classList.toggle('travelling', travelling());
+    document.body.classList.toggle('landed', landed);
+    const deckIds = groups.hangar;
+    deck = deckLayout(deckIds, selected, innerWidth, innerHeight);
+    deck.selected = deck.deck.findIndex((slot) => slot.id === selected);
+    $('#station').textContent = groups.orbit.length
+      ? 'Launch bay · ' + deckIds.length
+      : 'Awaiting first trade';
+    $('#pages').hidden = deck.pages < 2;
+    $('#fraction').textContent = deck.page + 1 + ' / ' + deck.pages;
+    const labels = deck.deck.map(({ id, x, y }) => {
+      const b = nameplate(id, false);
+      b.style.left = x * 100 + '%';
+      b.style.top = (y + (deck.rows === 1 && innerHeight < 510 ? 0.15 : 0.235 / deck.rows)) * 100 + '%';
+      b.style.maxWidth = 91 / deck.cols + 'vw';
+      return b;
+    });
+    $('#deck').replaceChildren(...labels);
+    wingButtons.clear();
+    for (const id of groups.orbit) if (id !== selected) wingButtons.set(id, nameplate(id, true));
+    $('#wingmen').replaceChildren(...wingButtons.values());
+  }
+  function switchBay(direction) {
+    select(groups.hangar[mod(deck.page + direction, deck.pages) * deck.capacity]);
+  }
+  $('#pageNext').onclick = () => switchBay(1);
+  $('#pageBack').onclick = () => switchBay(-1);
+  $('#transfer').onclick = () => {
+    const ids = landed ? groups.orbit : groups.hangar;
+    const prior = landed ? lastLeader : lastDocked;
+    if (ids.length) select(ids.includes(prior) ? prior : ids[0]);
+  };
   function layout() {
-    const crew = ranking
-      .filter(
-        (r) => r.id !== selected && !r.drawdown?.breached && (!r.url.startsWith('demo:') || r.traded),
-      )
-      .map((r) => r.id);
-    // The closest pair is the highest-ranked pair. Flip the lanes on a new focus.
-    if (flipped)
-      for (let k = 0; k + 1 < crew.length; k += 2) [crew[k], crew[k + 1]] = [crew[k + 1], crew[k]];
-    seats = [selected, ...crew];
-    if (visitor && seats.indexOf(visitor.id) < 5) visitor.id = null;
+    groups = levels(ranking);
+    const destination = groups.hangar.includes(selected);
+    if (destination !== landed) {
+      landed = destination;
+      $('#transit').textContent = landed ? 'Descending to hangar' : 'Returning to orbit';
+      motion = null;
+      showAt = 0;
+      arrivedAt = -Infinity;
+      clearTags();
+      readout.classList.remove('fading');
+      aim.set(0, 0);
+      attitude.set(0, 0);
+      position.set(0, 0);
+      pedal(false);
+      enginePower = 0;
+      zoom = 1;
+      view = wide ? 1.52 : 1;
+      if (account.open || paused || reduced.matches) descent = landed ? 1 : 0;
+    }
+    if (landed) lastDocked = selected;
+    else lastLeader = selected;
+    const crew = groups.orbit.filter((i) => i !== selected);
+    if (flipped) crew.reverse();
+    seats = landed ? groups.orbit : [selected, ...crew];
+    updateLevels();
   }
   function apply(next, reset = false) {
     const current = rows[selected],
@@ -540,10 +643,10 @@ async function boot() {
     indexRows();
     const match = rows.find((r) => r.url === current.url && r.name === current.name);
     if (!match && account.open) account.close();
-    selected = match?.id ?? 0;
+    selected = match?.id ?? ranking[0].id;
     if (replace) {
       lastFrame = new Map();
-      visitor = null;
+
       motion = null;
       showAt = 0;
       arrivedAt = -Infinity;
@@ -561,6 +664,8 @@ async function boot() {
     layout();
     if (
       !replace &&
+      !landed &&
+      !travelling() &&
       (prior !== seats.join(',') || !!current.drawdown?.breached !== !!rows[selected].drawdown?.breached)
     ) {
       startMove(1, true);
@@ -574,14 +679,14 @@ async function boot() {
         );
       }
     }
-    if (reset) clearTags();
+    if (reset || landed || travelling()) clearTags();
     else tags(old);
     drawMenu();
     pilotInfo();
   }
   function scenario(event) {
     if (!sim) return;
-    if (paused && !matchMedia('(prefers-reduced-motion:reduce)').matches) togglePause();
+    if (paused && !reduced.matches) togglePause();
     if (event === 'reset') {
       apply(simulation(board), true);
       announce('Simulation reset');
@@ -590,7 +695,7 @@ async function boot() {
     let id = selected;
     if (event === 'pass') {
       const wingmen = ranking.filter((r) => r.id !== selected && active(r));
-      const passer = wingmen[2] || wingmen.at(-1);
+      const passer = wingmen.find((r) => r.rank > 3) || wingmen.at(-1);
       if (!passer || passer.rank === 1) {
         announce('Reset to restore the field for an overtake');
         return;
@@ -703,55 +808,19 @@ async function boot() {
       yaw: -0.034 - 0.024 * cos(t * 0.49) - 0.18 * x,
       thrust: 0.88 + 0.74 * sp,
     });
-    const lead = frame.get(selected);
-    if (rows[selected].drawdown?.breached) {
-      Object.assign(lead, {
-        x: ar * 0.19,
-        y: -0.015,
-        d: 28 / min(1, ar * 1.4),
-        roll: 0.54 + 0.06 * sin(t * 0.5),
-        pitch: 0.09,
-      });
-    }
-    for (let k = 0; k < min(wide ? 10 : 4, seats.length - 1); k++) {
-      const side = k % 2 === 0 ? -1 : 1,
-        j = k >> 1;
-      let dx = (small ? [0.61, 0.29, 0.69, 0.33, 0] : [0.585, 0.32, 0.788, 0.44, 0])[j] * sep;
-      let dy = [0.024, 0.115, 0.17, 0.247, 0.28][j] + (small ? 0.041 : 0);
-      const r = rows[seats[k + 1]];
-      const depth =
-        ([25, 46, 57, 71, 83][j] * (active(r) ? 1 + 0.066 * (k % 2) : 1.29)) / min(1, ar * 1.38);
-      const flow = k * 1.67 + t * 0.43;
+    for (let k = 0; k < seats.length - 1; k++) {
+      const side = k === 0 ? -1 : 1,
+        flow = k * 1.67 + t * 0.43;
+      const depth = max(16, 10 / ar) * (1 + 0.07 * sin(flow) + sp * 0.18) * min(1.15, view);
       frame.set(seats[k + 1], {
-        d: depth * (1 + 0.07 * sin(flow) + sp * 0.18) * min(1.3, view),
-        x: (side * (dx + 0.037 * sep * cos(flow * 0.84))) / max(0.91, view ** 0.43) - x * 0.066 * sep,
-        y: dy + 0.022 * sin(flow) - y * 0.052,
-        pitch: 0.14 + 0.04 * sin(flow),
-        roll: side * (0.09 + 0.23 * sin(flow * 0.72)),
-        yaw: -side * 0.09,
+        d: depth,
+        x: side * (min(ar * 0.303, 0.64) + 0.019 * sep * cos(flow * 0.84)) - x * 0.052 * sep,
+        y: (small ? 0.108 : 0.046) + 0.014 * sin(flow) - y * 0.04,
+        pitch: 0.18 + 0.04 * sin(flow),
+        roll: side * (0.09 + 0.21 * sin(flow * 0.72)),
+        yaw: -side * 0.14,
         thrust: 0.79 + sp * 0.48,
       });
-    }
-    // A passing pilot keeps the same identity through the flyby, unless recruited.
-    const cycle = Math.floor(t / 15),
-      q = t % 15;
-    if (!wide && q > 5 && seats.length > 5) {
-      if (visitor?.cycle !== cycle) visitor = { cycle, id: seats[5 + (cycle % (seats.length - 5))] };
-      const i = visitor.id;
-      if (frame.has(i)) visitor.id = null;
-      if (visitor.id != null) {
-        const a = (q - 5) / 10,
-          side = cycle % 2 === 0 ? -1 : 1;
-        frame.set(i, {
-          d: (6.6 + 82 * a) / min(1, 1.3 * ar),
-          x: side * (0.16 + 0.36 * (1 - a) ** 2 + 0.99 * a ** 4) * ar,
-          y: (1 - a) ** 12 * 0.71 + 0.19 + 0.06 * sin(a * PI) + 0.06 * a,
-          pitch: 0.16,
-          roll: side * 0.39 * cos(a * PI),
-          yaw: side * 0.11,
-          thrust: 1 + sp * 0.6,
-        });
-      }
     }
     return frame;
   }
@@ -849,12 +918,90 @@ async function boot() {
     }
     hitZones.sort((a, b) => a.depth - b.depth);
     overlay(frame);
+    for (const [id, button] of wingButtons) {
+      const p = frame.get(id);
+      button.hidden = !p || !!motion;
+      if (button.hidden) continue;
+      const margin = (button.plateWidth ??= button.offsetWidth) / 2 + 9;
+      button.style.left = clamp((0.5 + p.x / ar) * innerWidth, margin, innerWidth - margin) + 'px';
+      button.style.top = (0.5 - p.y - 1.26 / p.d) * innerHeight - 23 + 'px';
+    }
     lastFrame = frame;
   }
 
+  function drawDeck(t) {
+    const brake = 1 - ease(clamp((descent - 0.57) / 0.43, 0, 1));
+    const factor = 1 + 0.72 * brake;
+    const size = min((0.94 * ar) / deck.cols, (0.525 / deck.rows) * 1.82, 0.54);
+    const radius = min(((0.94 * ar) / deck.cols) * 0.422, (0.525 / deck.rows) * 0.77, 0.228);
+    for (const [k, slot] of deck.deck.entries()) {
+      const { id, x, y } = slot;
+      const a = sin(t * 0.54 + k * 1.25);
+      const depth = (5.82 * factor) / size;
+      const lateral = ((x - 0.5) * ar) / factor;
+      const elevation =
+        0.165 +
+        (0.335 - y - 0.19 * brake) / factor +
+        0.013 +
+        0.004 * a +
+        (innerHeight < 510 ? 0.035 : 0);
+      const yaw = (x > 0.5 ? 0.63 : -0.63) + 0.088 * a;
+      world.dock(model(id), depth, lateral, elevation, yaw, t);
+      hitZones.push({
+        i: id,
+        x: 0.5 + lateral / ar,
+        y: 0.5 - elevation,
+        w: 0.43 / deck.cols,
+        h: min(radius * 0.76, 0.115),
+      });
+    }
+  }
+  // The same lead model dives through the atmosphere and reappears on ascent.
+  function passage(t) {
+    if (descent > 0.55) {
+      drawDeck(t);
+      return;
+    }
+    const progress = ease(clamp(descent / 0.55, 0, 1));
+
+    // Start from the last rendered attitude, including a camera change mid-turn.
+    // On ascent, interpolate back into the live formation at its current phase.
+    const frame = landed ? lastFrame : formation(t, position.x, position.y, enginePower);
+    const arc = sin(progress * PI);
+    for (const [id, p] of frame) {
+      if (!rows[id]) continue;
+      if (id === lastLeader) {
+        fly(
+          id,
+          p.d * (1 + 1.15 * progress),
+          lerp(p.x, 0, progress) + 0.1 * arc * min(ar, 1),
+          lerp(p.y, -0.33, progress) + 0.087 * arc,
+          p.pitch - 0.41 * arc,
+          p.roll - 0.64 * arc,
+          p.yaw + 0.2 * arc,
+          p.thrust + arc,
+        );
+      } else {
+        const side = Math.sign(p.x) || 1;
+        fly(
+          id,
+          p.d * (1 + progress),
+          p.x + side * progress * ar,
+          p.y + progress,
+          p.pitch,
+          p.roll + side * arc,
+          p.yaw,
+          p.thrust + arc,
+        );
+      }
+    }
+  }
+  selected = ranking[0].id;
   layout();
+  descent = landed ? 1 : 0;
+  document.body.classList.remove('travelling');
   drawMenu();
-  select(0);
+  pilotInfo();
   function render(now) {
     let dt = prev ? clamp((now - prev) * 0.001, 0, 0.064) : 0;
     prev = now;
@@ -874,14 +1021,25 @@ async function boot() {
       x = position.x,
       y = position.y,
       sp = enginePower;
-    world.sky(ar, t, sp, orbit, x, y, view);
+    const target = landed ? 1 : 0;
+    if (paused || reduced.matches) descent = target;
+    else descent += clamp(target - descent, -dt / 2.6, dt / 2.6);
+    const transit = travelling();
+    document.body.classList.toggle('travelling', transit);
+    if (transit || veil.style.opacity !== '0') {
+      veil.style.opacity = String(ease(clamp((0.14 - abs(descent - 0.55)) / 0.12, 0, 1)));
+    }
+    const rush = sin(descent * PI);
+    world.sky(ar, t, sp + rush * 0.86, orbit, x, y, view, descent, deck);
     craft.forEach(({ ship }) => ship.setEnabled(false));
     hitZones.length = 0;
     if (live && !paused) {
-      motor.frequency.setTargetAtTime(72 + sp * 284, audio.currentTime, 0.09);
+      motor.frequency.setTargetAtTime(72 + sp * 284 + rush * 190, audio.currentTime, 0.09);
       hum.gain.setTargetAtTime(0.022 + sp * 0.059, audio.currentTime, 0.09);
     }
-    paintFormation(formation(t, x, y, sp), paused ? 0 : dt);
+    if (transit) passage(t);
+    else if (landed) drawDeck(t);
+    else paintFormation(formation(t, x, y, sp), paused ? 0 : dt);
     world.scene.render();
   }
   world.engine.runRenderLoop(() => render(performance.now()));

@@ -140,7 +140,12 @@ FLIGHT_STYLE
 </style>
 <body>
 <canvas id="flight" aria-label="Drag to steer, scroll to zoom, hold Shift to boost. Use left and right arrows to change pilot."></canvas>
-<aside></aside>
+<aside></aside><div id="veil"></div>
+<div id="wingmen"></div>
+<div id="deck"></div>
+<div id="terminal"><small id="station"></small><strong>Hangar</strong></div>
+<div id="pages"><button id="pageBack" aria-label="Previous hangar bay">‹</button><span id="fraction"></span><button id="pageNext" aria-label="Next hangar bay">›</button></div>
+<div id="transit" role="status"></div>
 <header><h1><svg viewBox="0 0 46 40" fill="none" stroke-width="1.7"><circle cx="23" cy="20" r="14" stroke="#d6e7ff"/><path d="M28 9L17 25l6-2 6 2-1-16Z" fill="#cbaaff" transform="rotate(15 23 20)"/><path d="M9 21C-11 42 42 21 44 10Q45 5 33 9" stroke="#97caff"/></svg>MIDNIGHT <b>ORBIT</b></h1>
 <div id="modes"><button id="sim" aria-pressed="true">Simulation</button><button id="board" aria-pressed="false">Board</button></div>
 <nav>
@@ -200,7 +205,9 @@ FLIGHT_STYLE
 <section><button id="prev" title="Previous ship (←)" aria-label="Previous ship"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
 <button id="pilot" aria-expanded="false" aria-controls="menu" title="Select ship"><span id="hull"></span><strong id="name"></strong></button>
 <button id="next" title="Next ship (→)" aria-label="Next ship"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></section>
-<div id="tips">DRAG TO STEER <i>·</i> CLICK SHIP FOR STATS</div>
+<button id="transfer" title="Travel between orbit and the hangar (H)">
+<svg viewBox="0 0 24 24"><path d="M5 6l7 6 7-6M5 12l7 6 7-6"/></svg>
+<strong>Hangar</strong><span></span></button>
 <nav><button id="cam" aria-label="Toggle wide view" title="Wide view (C)"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v12H2Z"/><circle cx="12" cy="13" r="3.7"/></svg></button>
 <button id="boost" title="Hold to boost (Shift)"><svg viewBox="0 0 24 24"><path d="M5 19l7-7 7 7M5 12l7-7 7 7"/></svg>BOOST</button></nav>
 </footer>
