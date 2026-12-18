@@ -1,7 +1,6 @@
-import { rankByScope } from '../../src/leaderboard.mjs';
 import { options } from '../../src/fleet.mjs';
 import { icons } from './flight-viewer.mjs';
-import { active } from './telemetry.mjs';
+import { rankingFor } from './telemetry.mjs';
 
 export function esc(s) {
   return String(s).replace(
@@ -29,14 +28,11 @@ const money = (n) =>
 const label = (key, value) => '<div><small>' + key + '</small>' + value + '</div>';
 const date = (d, format) =>
   new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', ...format });
-export function standings(inspect) {
+export function standings(inspect, changeRanking) {
   const $ = (id) => document.getElementById(id);
   const panel = $('standings'),
     scores = $('scores');
-  let data,
-    ready,
-    scope = 'overall',
-    metric = 'pct';
+  let data, ready, view;
   panel.querySelector('.dismiss').onclick = () => panel.close();
   function draw() {
     if (!data) {
@@ -44,9 +40,10 @@ export function standings(inspect) {
       for (const id of ['boardCount', 'days', 'timestamp', 'rules']) $(id).textContent = '';
       return;
     }
+    const { scope, metric } = view;
     const { schedule, rows } = data,
       week = scope === 'overall';
-    const ranked = rankByScope(rows, scope, schedule.currentDay, metric);
+    const ranked = rankingFor(data, view);
     const staleLinks = new Set(rows.filter((r) => r.stale).map((r) => r.url));
     const opened = new Set([...scores.querySelectorAll('details[open]')].map((d) => d.dataset.url));
     const tabs = [
@@ -67,7 +64,14 @@ export function standings(inspect) {
           '</button>',
       )
       .join('');
-    $('boardCount').textContent = rows.length + ' accounts';
+    for (const b of panel.querySelectorAll('.metrics button'))
+      b.setAttribute('aria-pressed', b.dataset.sort === metric);
+    $('boardCount').textContent =
+      rows.length +
+      ' accounts · ' +
+      (week && metric === 'pct'
+        ? 'Official'
+        : view.label + (metric === 'pct' ? ' return' : ' P&L') + ' preview');
     const stamp = (d) => date(d.date, { month: 'short', day: 'numeric' });
     $('timestamp').textContent =
       stamp(schedule.days[0]) +
@@ -94,14 +98,20 @@ export function standings(inspect) {
     const heading =
       '<div class="line labels"><span>#</span><span>Competitor</span>' +
       head('pct', 'Return') +
-      head('wpl', 'Week P&L') +
-      (week ? head('today', 'Today') : '<span>Day P&L</span>') +
+      head('pnl', week ? 'Week P&L' : 'Day P&L') +
+      (week && !schedule.currentDay
+        ? '<span>Today</span>'
+        : '<button data-jump="' +
+          (week ? schedule.currentDay : 'overall') +
+          '">' +
+          (week ? 'Today' : 'Week P&L') +
+          '</button>') +
       '<span>Trades</span><span>Room to limit</span></div>';
     scores.innerHTML =
       heading +
       ranked
         .map((r) => {
-          const rank = active(r) ? String(r.rank).padStart(2, '0') : '—';
+          const rank = r.rank ? String(r.rank).padStart(2, '0') : '—';
           const dd = r.drawdown,
             ship = r.ship;
           const stale = staleLinks.has(r.url);
@@ -125,8 +135,8 @@ export function standings(inspect) {
       <div class="callsign"><svg viewBox="0 0 40 32" aria-hidden="true" style="color:${color}"><path d="${icons[ship.hull]}" fill="currentColor"/></svg>
       <div><strong>${esc(r.name)}</strong><span>${r.account_size ? money(r.account_size / 1000) + 'k · ' : ''}${status}</span></div></div>
       <div>${signed(r.traded ? r.return_pct : null, true)}</div>
-      <div>${signed(r.days_traded ? r.week_pnl : null)}</div>
-      <div>${signed(week ? (r.days_traded ? r.today_pnl : null) : r.traded ? r.pnl : null)}</div>
+      <div>${signed(r.traded ? r.pnl : null)}</div>
+      <div>${signed(r.days_traded ? (week ? r.today_pnl : r.week_pnl) : null)}</div>
       <div>${r.source === 'error' ? '—' : r.trades}</div>
       <div class="reserve">${room}<i style="--width:${width}%;--tint:${width < 25 ? '#ffad78' : '#7edbfa'}"></i></div>
      </summary>
@@ -150,19 +160,18 @@ export function standings(inspect) {
       inspect(b.closest('details').dataset.url);
       return;
     }
-    if (b.dataset.day) {
-      scope = b.dataset.day;
-      metric = 'pct';
-    } else if (b.dataset.sort) metric = b.dataset.sort;
-    else return;
-    draw();
-    panel
-      .querySelector(b.dataset.day ? '[data-day="' + scope + '"]' : '[data-sort="' + metric + '"]')
-      ?.focus({ preventScroll: true });
+    const { day, sort, jump } = b.dataset;
+    if (!day && !sort && !jump) return;
+    const header = b.closest('.labels');
+    changeRanking(day ?? jump ?? view.scope, jump ? 'pnl' : (sort ?? view.metric));
+    if (day || header)
+      panel
+        .querySelector(day ? '[data-day="' + day + '"]' : '.labels [data-sort="' + view.metric + '"]')
+        ?.focus({ preventScroll: true });
   });
   return {
-    update(next, canView) {
-      if (data?.week.start !== next?.week.start) scope = 'overall';
+    update(next, canView, selection) {
+      view = selection;
       data = next;
       ready = canView;
       if (panel.open) draw();

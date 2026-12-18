@@ -11,7 +11,7 @@ import {
   DISCORD_INVITE,
   MAX_ACCOUNTS_PER_PERSON,
 } from '../../src/roster.mjs';
-import { safe } from './telemetry.mjs';
+import { safe, official } from './telemetry.mjs';
 import { standings, esc } from './standings.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -85,7 +85,57 @@ async function buildLive(config) {
   };
 }
 
-const scores = standings((url) => world?.inspect(url));
+let view = official;
+const scores = standings((url) => world?.inspect(url), changeRanking);
+const bar = $('rankBar');
+$('rankControls').append(bar);
+document.querySelector('body > header nav').prepend($('modes'));
+function changeRanking(scope, metric) {
+  if (!board || (scope === view.scope && metric === view.metric)) return;
+  const day = board.schedule.days.find((d) => String(d.day) === scope && d.state !== 'future');
+  if (scope !== 'overall' && !day) return;
+  view = { scope, metric, label: day ? weekday(day.date) : 'Week' };
+  world?.apply(board, false, view);
+  updateStatus();
+}
+const weekday = (date) =>
+  new Date(date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+bar.onclick = (e) => {
+  const b = e.target.closest('button');
+  if (b) changeRanking(b.dataset.day ?? view.scope, b.dataset.sort ?? view.metric);
+};
+$('period').onchange = (e) => changeRanking(e.target.value, view.metric);
+function updateRanking(schedule) {
+  const days = [
+    { day: 'overall', label: 'Week' },
+    ...schedule.days.map((d) => ({ ...d, label: weekday(d.date) })),
+  ];
+  const signature = days.map((d) => d.label + d.state).join();
+  if (bar.dataset.days !== signature) {
+    bar.dataset.days = signature;
+    const buttons = [],
+      options = [];
+    for (const d of days) {
+      const b = document.createElement('button');
+      const option = new Option(d.label, d.day);
+      b.textContent = d.label;
+      b.dataset.day = d.day;
+      b.disabled = option.disabled = d.state === 'future';
+      if (d.date) b.title = d.date + (d.state === 'live' ? ' · In progress' : '');
+      buttons.push(b);
+      options.push(option);
+    }
+    $('flightDays').replaceChildren(...buttons);
+    $('period').replaceChildren(...options);
+  }
+  $('period').value = view.scope;
+  for (const b of bar.querySelectorAll('button'))
+    b.setAttribute(
+      'aria-pressed',
+      b.dataset.day ? b.dataset.day === view.scope : b.dataset.sort === view.metric,
+    );
+  bar.hidden = !world || !board.rows.length;
+}
 function message(text, join = true) {
   document.body.classList.add('waiting');
   loading.querySelector('strong').textContent = text;
@@ -100,12 +150,14 @@ function updateStatus() {
     done: 'Final standings',
     break: 'Session break',
   }[s.phase];
-  $('asof').hidden = false;
-  $('asof').textContent = phase + '  ·  ' + board.label + ' ' + time(board.generated_at);
-  scores.update(board, !!world);
+  updateRanking(s);
+  $('session').textContent = board.label + ' ' + time(board.generated_at);
+  $('session').title = phase;
+  scores.update(board, !!world, view);
 }
 async function publish(next) {
   for (const r of next.rows) r.ship = designOf(r);
+  if (board?.week.start !== next.week.start) view = official;
   board = next;
   if (!board.rows.length) {
     updateStatus();
@@ -114,11 +166,11 @@ async function publish(next) {
     return;
   }
   try {
-    if (world) world.apply(board);
+    if (world) world.apply(board, false, view);
     else {
       const initial = board;
       world = await boot(initial);
-      if (initial !== board) world.apply(board);
+      if (initial !== board || view !== official) world.apply(board, false, view);
     }
     document.body.classList.remove('waiting');
   } catch (error) {
@@ -175,7 +227,7 @@ async function refresh() {
         await publish(await snapshot());
       } catch {
         board = null;
-        $('asof').hidden = true;
+        bar.hidden = true;
         scores.update(null, false);
         message('Standings unavailable');
       }

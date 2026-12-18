@@ -1,11 +1,28 @@
+body > header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 12px;
+}
+body > header h1 {
+  white-space: nowrap;
+}
+body > header nav {
+  justify-self: end;
+  align-items: center;
+}
+#rankControls,
 #modes {
   white-space: nowrap;
 }
-#modes #standingsBtn {
+#modes {
+  position: static;
+  transform: none;
+}
+#rankControls #standingsBtn {
   color: #d8f6ff;
   background: linear-gradient(130deg, #59adf340, #8395fa29);
 }
-#modes #standingsBtn:before {
+#standingsBtn:before {
   content: '';
   display: inline-block;
   width: 3px;
@@ -19,12 +36,6 @@
 }
 #modes #manageBtn {
   color: #ffd1a1;
-}
-#asof {
-  letter-spacing: 0.05em;
-  font:
-    11px ui-monospace,
-    monospace;
 }
 body.waiting
   > :is(
@@ -41,7 +52,7 @@ body.waiting
     #tags,
     aside
   ),
-body.waiting header nav,
+body.waiting header nav > :not(#modes),
 body:not(.waiting) #loading {
   display: none !important;
 }
@@ -410,7 +421,7 @@ body:not(.waiting) #loading {
   body > header nav {
     gap: 3px;
   }
-  body > header nav button {
+  body > header nav > button {
     min-width: 35px;
     width: 35px;
     height: 35px;
@@ -477,10 +488,6 @@ body:not(.waiting) #loading {
   .board-head small {
     font-size: 9px;
   }
-  #asof {
-    font-size: 10px;
-    padding: 5px 8px;
-  }
 }
 @media (max-width: 490px) {
   .line {
@@ -492,5 +499,210 @@ body:not(.waiting) #loading {
   }
   #panel {
     padding: 20px;
+  }
+}
+
+/* One ranking across the formation, the deck and the standings. */
+#rankControls,
+#rankBar,
+#flightDays,
+.metrics {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+#rankControls {
+  pointer-events: auto;
+  padding: 4px;
+  gap: 6px;
+  border-radius: 24px;
+  border: 1px solid #a3ccff38;
+  background: #070d23d9;
+  backdrop-filter: blur(14px);
+}
+#rankBar {
+  gap: 6px;
+}
+#rankControls button,
+.metrics button,
+#period {
+  min-width: 0;
+  height: 34px;
+  font: 600 12px system-ui;
+  color: #becce3;
+  padding: 0 11px;
+  border: none;
+  background: none;
+  backdrop-filter: none;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+#rankBar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#rankControls button:enabled:hover,
+.metrics button:hover {
+  color: white;
+  background: #7db5f123;
+}
+#rankBar button[aria-pressed='true'],
+.metrics button[aria-pressed='true'] {
+  background: #3886c047;
+  color: #b9ecff;
+  box-shadow: inset 0 0 0 1px #86d8ff69;
+}
+#flightDays,
+#rankBar .metrics {
+  flex-shrink: 0;
+  padding-right: 6px;
+  border-right: 1px solid #a4bddb3b;
+}
+#session {
+  max-width: 16ch;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  margin: 0 9px 0 4px;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.period-picker {
+  display: none;
+}
+.board-bar {
+  flex-wrap: wrap;
+}
+.board-bar .metrics {
+  border: 1px solid #a3ccff38;
+  border-radius: 24px;
+  padding: 2px;
+  margin-right: auto;
+  background: #070d238c;
+}
+@media (max-width: 1199px) {
+  #flightDays {
+    display: none;
+  }
+  .period-picker {
+    display: flex;
+    position: relative;
+  }
+  .period-picker::after {
+    content: '⌄';
+    position: absolute;
+    right: 8px;
+    top: 5px;
+    font: 14px system-ui;
+    color: #a2e2ff;
+    pointer-events: none;
+  }
+  #period {
+    appearance: none;
+    color-scheme: dark;
+    background: #1b3450;
+    color: #b9ecff;
+    border-radius: 18px;
+    padding-right: 25px;
+  }
+}
+@media (max-width: 760px) {
+  .board-bar {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 9px;
+    align-items: center;
+  }
+  #days {
+    grid-column: 1 / -1;
+  }
+  #timestamp {
+    text-align: right;
+  }
+  .metrics button {
+    font-size: 11px;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 1399px) {
+  #rankControls button,
+  #modes button {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 1549px) {
+  #windowButton span,
+  #windowButton svg {
+    display: none;
+  }
+  #windowButton {
+    padding: 0;
+  }
+}
+@media (max-width: 1299px) {
+  #session {
+    display: none;
+  }
+  #rankBar .metrics {
+    padding-right: 0;
+    border: 0;
+  }
+}
+@media (max-width: 980px) {
+  #modes button,
+  #rankControls button,
+  #period {
+    height: 28px;
+    font-size: 11px;
+  }
+  #modes,
+  #rankControls {
+    padding: 3px;
+  }
+}
+@media (max-width: 760px) {
+  body > header {
+    display: flex;
+    gap: 6px;
+  }
+  body > header h1 {
+    font-size: 10px;
+    gap: 5px;
+  }
+  #rankControls {
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 6px);
+    transform: translateX(-50%);
+  }
+}
+@media (min-width: 390px) and (max-width: 479px) {
+  body > header h1 {
+    display: grid;
+    grid-template-columns: auto auto;
+    row-gap: 0;
+    font-size: 9px;
+  }
+  body > header h1 svg {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 389px) {
+  body > header h1 {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 360px) {
+  #rankControls button,
+  #modes button {
+    padding-inline: 6px;
+  }
+  #rankControls,
+  #rankBar {
+    gap: 2px;
+  }
+  #standingsBtn:before {
+    display: none;
   }
 }

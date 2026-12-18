@@ -40,6 +40,10 @@ export function installFlightViewer(dialog) {
     };
   });
   dialog.onkeydown = (event) => {
+    if (dialog.classList.contains('returning')) {
+      event.preventDefault();
+      return;
+    }
     if (active !== host) return;
     if (
       !event.shiftKey &&
@@ -68,7 +72,7 @@ export function installFlightViewer(dialog) {
   };
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
-    dialog.classList.remove('boarding', 'boarded');
+    dialog.classList.remove('boarding', 'boarded', 'returning');
     if (active === host) hideModel();
   });
   function show(row, origin) {
@@ -90,7 +94,10 @@ export function installFlightViewer(dialog) {
   function fly(row, direction, commit, done) {
     return active === host && viewer?.fly(row, direction, commit, done);
   }
-  return { show, fly };
+  function depart(slot, landed, done) {
+    return active === host && viewer?.depart(slot, landed, done);
+  }
+  return { show, fly, depart };
 }
 
 export const icons = {

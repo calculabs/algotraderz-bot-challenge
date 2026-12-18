@@ -4,7 +4,7 @@ import { createHangar, berth, eye } from './hangar.mjs';
 import { levels, arrivalView, deckLayout, deckCamera, projectRows, laneAngle } from './levels.mjs';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { scored, simulate, simulation, clean } from './telemetry.mjs';
+import { scored, simulate, simulation, clean, official, rankingFor } from './telemetry.mjs';
 const d = JSON.parse(readFileSync(new URL('snapshot.json', import.meta.url)));
 const copy = JSON.stringify(d);
 const initial = simulation(d),
@@ -85,6 +85,38 @@ assert.deepEqual(dollars.hangar, [4, 3, 5, 6, 7]);
 assert.deepEqual(byReturn.hangar, [3, 4, 5, 6, 7]);
 assert.equal(dollars.scored, 4);
 assert.equal(ranked.find((r) => r.id === 4).rank, 5);
+
+// Different account sizes give different leaders for the same trading session.
+const sessions = structuredClone(mixed);
+sessions.schedule.currentDay = 2;
+for (const [i, r] of sessions.rows.entries()) {
+  const pnl = [-50, 900, 0, 450, null, 300, 150, 2000][i];
+  r.days = {
+    1: {
+      traded: pnl !== null,
+      pnl: pnl ?? 0,
+      return_pct: ((pnl ?? 0) / r.account_size) * 100,
+      trades: pnl === null ? 0 : 2,
+    },
+    2: { traded: true, pnl: 100, return_pct: (100 / r.account_size) * 100, trades: 1 },
+  };
+  if (i === 7) r.drawdown = { breached: true };
+}
+const untouched = structuredClone(sessions);
+const dailyPct = rankingFor(sessions, { scope: '1', metric: 'pct' });
+const dailyCash = rankingFor(sessions, { scope: '1', metric: 'pnl' });
+assert.deepEqual(levels(dailyPct, null).orbit, [3, 1, 5]);
+assert.deepEqual(levels(dailyCash, null).orbit, [1, 3, 5]);
+assert.deepEqual(levels(dailyCash, null).hangar, [6, 2, 0, 4, 7]);
+assert.deepEqual(
+  dailyCash.map((r) => r.rank),
+  [1, 2, 3, 4, 5, 6, null, null],
+);
+assert.equal(dailyCash[0].pnl, 900);
+assert.equal(dailyCash[0].today_pnl, 100);
+assert.equal(dailyCash[0].week_pnl, 3750);
+assert.equal(rankingFor(sessions, official)[0].id, 0);
+assert.deepEqual(sessions, untouched);
 for (const [w, h] of [
   [320, 568],
   [390, 844],

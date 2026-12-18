@@ -6,7 +6,7 @@ Run `npm ci` and `npm run build` in this directory. Open [Midnight Orbit](dist/B
 
 The weekly leaders fly in orbit. When featured, the first-place ship banks farther and catches a gold glint. Its stats have a gold frame. Select a wingman to bring it forward. The outgoing leader banks low and the far ship crosses above. If you select another ship during the turn, the fleet finishes the crossing before moving to your latest selection. Click the lead ship or its readout for the featured viewer. Use **Hangar** or press **H** to descend through the atmosphere. The camera comes through the clouds in Above, eases through Launch, then settles on Deck. Choose a view to take over during the approach. The hangar holds everyone outside the top three, including pilots waiting for their first trade. Click a ship or its nameplate to inspect it. All pads share one deck that fits the screen. Smaller nameplates show full stats on tap.
 
-The hangar sorts by **Weekly P&L** in descending dollar order. Click the sort button to switch to **Return**. Ranks and the top three always follow weekly percentage return. Unranked ships start on a separate row below all competing ships.
+On the live board, choose **Week** or a trading day and **% Return** or **$ P&L**. The podium, hangar, pilot menu and Standings follow the same ranking. The official result stays on weekly percentage return. In the offline simulation the hangar has a separate weekly P&L or return sort. Unranked ships start on a separate row below all competing ships.
 
 Choose **Deck** for the skyline, **Launch** for a view over the engines, or **Above** for a straight overhead view. Press **C** to cycle through them. Open [the launch perspective](dist/Babylon.html#launch) or [the deck with Drifters](dist/Babylon.html#hangar) directly.
 
@@ -14,7 +14,7 @@ In Deck, the fleet faces the windows along the perspective lines of the floor. U
 
 Hover over any ship or its nameplate to flare its engines and highlight its stats. In the hangar, the pad also lights up. Keyboard focus on the nameplate does the same. On touchscreens, hold the ship for a moment and release to stop. The ship also lifts and tips its nose in Orbit, Deck, Launch and Explore. Above keeps the ships in place. Hover never changes the selected pilot, standings or trade state.
 
-In **Deck** or **Launch**, drag a ship to spin it on its pad. Click once to inspect it, or double-click or double-tap to glide closer. Drag empty space or choose **Explore** to orbit the current bay. Scroll or pinch to zoom, then move with WASD or a two-finger drag. The arrow buttons cycle between ships. Click **Reset** beside the sort button, choose a camera preset, or press **Esc** to return to the arranged view. **Above** stays fixed and still opens ship details on click.
+In **Deck** or **Launch**, drag a ship to spin it on its pad. Click once to inspect it, or double-click or double-tap to glide closer. Drag empty space or choose **Explore** to orbit the current bay. Scroll or pinch to zoom, then move with WASD or a two-finger drag. The arrow buttons cycle between ships. Click **Reset**, choose a camera preset, or press **Esc** to return to the arranged view. **Above** stays fixed and still opens ship details on click.
 
 Use **Orbit** or **H** to go back. The pilot menu at bottom left lists both groups. If the selected pilot changes groups, the camera follows them. A paused flight or a reduced motion preference skips the trip. The button shows the number of pilots at the destination and is disabled when the destination is empty.
 
@@ -36,11 +36,11 @@ Scenario amounts and cushion changes illustrate the graphics. They do not model 
 
 Board checks the published leaderboard JSON when opened, when the tab becomes visible, and every 60 seconds while visible. The timestamp is when the snapshot was generated. It can lag the interactive leaderboard. If the request fails, the last snapshot stays on screen. No polling occurs in Simulation.
 
-Rank is the weekly percentage rank from the standings. Pilots with no eligible trade have no rank. Venture out opens the real account’s public stats page, including from Simulation. Demo ships have no external link.
+Rank follows the selected period and metric in Standings. Pilots with no eligible trade have no rank. Venture out opens the real account’s public stats page, including from Simulation. Demo ships have no external link.
 
 ## Ship showcase
 
-Click the focused ship or its readout to fly from its current position into the viewer. Selecting a hangar ship does the same. Paused flight, reduced motion and links from Standings open the preview directly. The viewer shows the ship with the selected pilot’s paint, honors, rank and stats. Drag to orbit, pinch or scroll to zoom, and use 0 to reset. Babylon keeps the opening camera scale through the turn and widens only when the hull needs room. The side buttons and left/right arrow keys fly the next or previous ship into view. Hold Shift with the arrow keys to rotate the current ship. With reduced motion enabled, switching ships is immediate. Browsing the fleet keeps the original scene and ship selected. Close the preview with × or Esc to return to that view. Add #ship to the file URL for a direct preview.
+Click the focused ship or its readout to fly from its current position into the viewer. Selecting a hangar ship does the same. Paused flight, reduced motion and links from Standings open the preview directly. The viewer shows the ship with the selected pilot’s paint, honors, rank and stats. Drag to orbit, pinch or scroll to zoom, and use 0 to reset. Babylon keeps the opening camera scale through the turn and widens only when the hull needs room. The side buttons and left/right arrow keys fly the next or previous ship into view. Hold Shift with the arrow keys to rotate the current ship. With reduced motion enabled, switching ships is immediate. Browsing the fleet keeps the original scene and ship selected. Close with ×, Esc or a click outside to send the ship back to its formation slot or hangar pad. If its home is in the other scene, it flies off toward that scene while the camera stays put. Add #ship to the file URL for a direct preview.
 
 ## Flight controls
 

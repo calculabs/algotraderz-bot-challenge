@@ -90,10 +90,14 @@ function resetIdle(r, day) {
   r.days_traded = 0;
 }
 export const active = (r) => r.traded && !r.drawdown?.breached && r.source !== 'error';
-export function scored(data, previous, now = Date.now()) {
+export const official = { scope: 'overall', metric: 'pct', label: 'Week' };
+export function scored(data, previous, now = Date.now(), view = official) {
   trackFlights(data, previous, now);
+  return rankingFor(data, view);
+}
+export function rankingFor(data, { scope, metric }) {
   const byURL = new Map(data.rows.map((r, i) => [r.url, i]));
-  const sorted = rankByScope(data.rows, 'overall', data.schedule.currentDay, 'pct');
+  const sorted = rankByScope(data.rows, scope, data.schedule.currentDay, metric);
   return sorted.map((r) => ({ ...r, id: byURL.get(r.url), rank: active(r) ? r.rank : null }));
 }
 export function simulate(data, id, event) {

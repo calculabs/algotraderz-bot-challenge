@@ -249,6 +249,7 @@ export function flattenScope(row, scope, currentDay = 0) {
 // Rank the rows: highest wins, rows with no data sink to the bottom. `metric`
 // picks the sort key:
 //   "pct"   — % return on account size for the selected day/overall window (default)
+//   "pnl"   — net dollar P&L for the selected day/overall window
 //   "wpl"   — week-to-date dollar P&L
 //   "today" — today's dollar P&L
 //
@@ -259,7 +260,7 @@ export function flattenScope(row, scope, currentDay = 0) {
 //                    down on the day and hand an untouched account the leader's spot.
 //   2  breached    — out of the competition (they become practice accounts), so always last
 // Within a tier, the metric decides.
-const METRIC_KEY = { pct: "return_pct", wpl: "week_pnl", today: "today_pnl" };
+const METRIC_KEY = { pct: "return_pct", pnl: "pnl", wpl: "week_pnl", today: "today_pnl" };
 const rankTier = (r) => (r.drawdown?.breached ? 2 : r.traded ? 0 : 1);
 export function rankRows(rows, metric = "pct") {
   const key = METRIC_KEY[metric] ?? "return_pct";

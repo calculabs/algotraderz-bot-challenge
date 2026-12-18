@@ -7,17 +7,17 @@ static [GitHub Pages](https://pages.github.com/) site.
 - **Week:** every week resets to 0 and follows the futures session clock, **Sunday 3pm →
   Friday 2pm** (5 daily sessions of 3pm → 2pm; the account size is snapped from the balance).
 - Anyone can click a ship to explore the fleet in 3D and see account stats. Only configuring ships in **Edit ship** requires Discord sign-in. Choose from six ship classes with separate primary, accent, underbelly, canopy, running light and engine colors. Class themes are cosmetic. Choose **Sign in with Discord**, select your entered account and click **Save design**. You can also use `/ship` in Discord. Both save to the same roster slot. The local preview uses a standalone demo ship. Test flight simulations never change stats or standings.
-- **Ship effects** use weekly return for brighter exhaust or a soft flicker in the chosen engine color. A broken shield appears below 25% of the loss cushion. Breached accounts power down and remain accessible in Standings. A new trade count at refresh triggers ignition. A new weekly peak triggers a pulse, using trade history where available and observed weekly totals otherwise. Reduced motion disables automatic rotation and pulses.
+- **Ship effects** use the selected period’s return for brighter exhaust or a soft flicker in the chosen engine color. A broken shield appears below 25% of the loss cushion. Breached accounts power down and remain accessible in Standings. A new trade count at refresh triggers ignition. A new weekly peak triggers a pulse, using trade history where available and observed weekly totals otherwise. Reduced motion disables automatic rotation and pulses.
 - **Flight records** begin with the first clean Friday result after setup. Each weekly win adds gold bands (up to four), and two consecutive wins unlock permanent gold trim. Records follow the account and owner, including across inactive weeks.
 - **Midnight Orbit** shows the weekly podium, respecting each player's podium limit. Use **Hangar** to visit the other competitors. Before the first eligible trade, the hangar shows the whole field. Use **Explore** to look around the city. Select any ship for its stats and **Venture out** link.
-- **Standings** opens from either scene. Expand a row for details and use **View ship** for a close-up. Changing the standings sort leaves the weekly podium intact.
+- **Standings** opens from either scene. Expand a row for details and use **View ship** for a close-up. Changing the period or metric previews a new podium and reorders the hangar. Weekly percentage return still determines official winners.
 - **Day navigation:** click any day to see that session's standings; the current, unfinished
   day updates **in motion**. Each expanded row shows **week-to-date** and **today's** P&L, and a session's
-  **trades**, **MFE** and **MAE** (today's on Overall, the day's on a day tab): the highest and lowest the running net P&L reached from that session's open, from the
+  **trades**, **MFE** and **MAE** (today's on Week, the day's on a day tab): the highest and lowest the running net P&L reached from that session's open, from the
   account's closed trades in order (realized only: TopstepX's public trades carry no prices, so an
   open position's swing isn't visible).
 - **Rank by:** a toggle switches the ordering between **% return** and **raw $ P&L**, within
-  whatever time window (Overall or a single day) is selected.
+  whatever time window (Week or a single day) is selected.
 - **Data:** read straight from TopstepX's public JSON API — no login, no browser, no
   password / API key / cookie. Only the numeric account id from a shared stats page is used.
 - **Inputs:** literally just a **share link + name** per competitor. Everything else

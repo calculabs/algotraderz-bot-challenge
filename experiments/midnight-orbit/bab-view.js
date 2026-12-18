@@ -31,6 +31,7 @@ export function createViewer() {
     pose,
     frame,
     entry,
+    departure,
     flight,
     disabled;
   const touches = new Map();
@@ -270,6 +271,87 @@ export function createViewer() {
       f.done();
     }
   }
+  function cancelPass() {
+    if (!flight) return;
+    const cancelled = flight;
+    flight = null;
+    (cancelled.from === item ? cancelled.to : cancelled.from).dispose();
+    cancelled.done(true);
+  }
+  // Convert a perspective slot into the parallel camera used by the viewer.
+  function slotPose(slot) {
+    const correction = Quaternion.FromUnitVectorsToRef(
+      slot.direction,
+      Vector3.Forward(),
+      new Quaternion(),
+    );
+    return correction.multiply(slot.rotation);
+  }
+  function depart(slot, landed, done) {
+    if (!item || !frame || !W || !H || (entry && !entry.started)) return false;
+    touches.clear();
+    cancelPass();
+    const dialog = host.closest('dialog');
+    const box = host.getBoundingClientRect();
+    const opacity = entry ? Number(dialog.style.getPropertyValue('--arrival')) : 1;
+    settle();
+    const target = host.getBoundingClientRect();
+    const center = target.left + target.width / 2;
+    const dx = (slot?.x ?? innerWidth * 0.58) - center;
+    const dy = (slot?.y ?? (landed ? -0.12 : 1.12) * innerHeight) - target.top - target.height / 2;
+    const ship = item.ship;
+    departure = {
+      dialog,
+      done,
+      elapsed: 0,
+      opacity,
+      dx,
+      dy,
+      x: box.left - target.left,
+      y: box.top - target.top,
+      position: ship.position.clone(),
+      rotation: ship.rotationQuaternion.clone(),
+      scale: ship.scaling.x,
+      endScale: slot ? (6 * slot.scale) / H : 0.06,
+      pose: slot ? slotPose(slot) : qx(landed ? 0.94 : -0.94).multiply(qy(Math.PI)),
+    };
+    dialog.classList.add('boarding', 'returning');
+    dialog.style.setProperty('--arrival', opacity);
+    return true;
+  }
+  function returnToScene(dt) {
+    const d = departure;
+    d.elapsed += dt;
+    const p = reduced.matches ? 1 : Math.min(1, d.elapsed / 0.9);
+    const move = smooth(0.04, 1, p);
+    const bank = Math.sin(Math.PI * move);
+    const x = d.x + (d.dx - d.x) * move;
+    const y = d.y + (d.dy - d.y) * move - H * 0.075 * bank;
+    host.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+    d.dialog.style.setProperty('--arrival', d.opacity * (1 - smooth(0, 0.36, p)));
+    const ship = item.ship;
+    ship.scaling.setAll(d.scale + (d.endScale - d.scale) * smooth(0, 0.96, p));
+    ship.position.copyFrom(d.position).scaleInPlace(1 - move);
+    ship.position.z -= 10 * move;
+    ship.rotationQuaternion = qz(-Math.sign(d.dx) * 0.32 * bank).multiply(
+      Quaternion.Slerp(d.rotation, d.pose, smooth(0, 0.92, p)),
+    );
+    item.update(t, 0.09, 0, 0.76, bank);
+    const fade = 1 - smooth(0, 0.45, p);
+    w.sky(
+      W / H,
+      t,
+      0,
+      t,
+      Math.sin(yaw - startYaw),
+      -Math.sin(pitch - startPitch),
+      1,
+      0,
+      null,
+      d.opacity * fade,
+    );
+    if (p === 1) d.done();
+  }
   function settle() {
     if (!entry) return;
     const { dialog } = entry;
@@ -327,14 +409,15 @@ export function createViewer() {
       if (flight) flight.toFrame = fit(flight.to, flight.arrival, null, 1);
       dirty = true;
     }
-    if (dirty && !flight) orient();
+    if (dirty && !flight && !departure) orient();
     const now = performance.now();
     const dt = Math.min(0.075, (now - last) / 1000);
     if (!reduced.matches) t += dt;
     last = now;
     const bob = reduced.matches ? 0 : 0.059 * Math.sin(1.5 * t);
     if (entry && !entry.started && !item.ship.isReady(true)) return;
-    if (entry) approach(dt, bob);
+    if (departure) returnToScene(dt);
+    else if (entry) approach(dt, bob);
     else if (flight) pass(dt, bob);
     else {
       place(item, frame, rested(pose, disabled), 0, 0, 0, 1, bob, pitch, 0);
@@ -345,11 +428,11 @@ export function createViewer() {
   function hide() {
     settle();
     w.engine.stopRenderLoop(render);
-    if (flight) {
-      (flight.from === item ? flight.to : flight.from).dispose();
-      const cancelled = flight;
-      flight = null;
-      cancelled.done(true);
+    cancelPass();
+    if (departure) {
+      departure = null;
+      host.style.removeProperty('transform');
+      host.closest('dialog').style.removeProperty('--arrival');
     }
     frame = null;
     item?.dispose();
@@ -386,24 +469,18 @@ export function createViewer() {
       const box = host.getBoundingClientRect();
       const dx = origin.x - box.left - box.width / 2;
       const dy = origin.y - box.top - box.height / 2;
-      // Rebase the off-axis perspective onto the preview's parallel camera.
-      const correction = Quaternion.FromUnitVectorsToRef(
-        origin.direction,
-        Vector3.Forward(),
-        new Quaternion(),
-      );
       entry = {
         ...origin,
         dx,
         dy,
         side: Math.sign(dx) || 1,
         elapsed: 0,
-        pose: correction.multiply(origin.rotation),
+        pose: slotPose(origin),
         dialog: host.closest('dialog'),
       };
     }
     last = performance.now();
     w.engine.runRenderLoop(render);
   }
-  return { show, hide, adjust, fly, turn: (delta) => orbit(delta, 0) };
+  return { show, hide, adjust, fly, depart, turn: (delta) => orbit(delta, 0) };
 }

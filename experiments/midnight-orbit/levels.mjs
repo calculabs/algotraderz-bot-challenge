@@ -1,6 +1,5 @@
 import { podiumOf } from '../../src/leaderboard.mjs';
-// Board rank always comes from percentage return. Apply the chosen hangar
-// order to both the deck and pilot navigation.
+// The live deck follows the ranked field. Simulation can also sort just the deck.
 export function levels(ranking, metric = 'week_pnl', cap = 3) {
   const podium = podiumOf(
     ranking.filter((r) => r.rank > 0),
@@ -14,7 +13,7 @@ export function levels(ranking, metric = 'week_pnl', cap = 3) {
     else if (row.rank > 0 && Number.isFinite(row.week_pnl)) results.push(row);
     else waiting.push(row.id);
   }
-  results.sort((a, b) => b[metric] - a[metric] || a.rank - b.rank);
+  if (metric) results.sort((a, b) => b[metric] - a[metric] || a.rank - b.rank);
   return { orbit, hangar: [...results.map((r) => r.id), ...waiting], scored: results.length };
 }
 

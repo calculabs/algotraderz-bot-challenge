@@ -1550,3 +1550,13 @@ body:not(.exploring) #deck.tight small {
 body:has(#details.boarding) :is(#readout, #wingmen, #deck) {
   visibility: hidden;
 }
+.flight-panel.returning {
+  pointer-events: none;
+  overflow: clip;
+}
+.boarding .flight-header {
+  z-index: 2;
+}
+.returning .flight-close {
+  opacity: var(--arrival);
+}

@@ -2,6 +2,19 @@
   <span>Algo Traderz · Weekly Bot Challenge</span><strong>Loading algos</strong
   ><button hidden>How to join</button>
 </div>
+<div id="modes">
+  <button id="hangarBtn">Edit ship</button>
+  <button id="manageBtn">Join</button>
+</div>
+<div id="rankBar" hidden>
+  <div id="flightDays" role="group" aria-label="Trading period"></div>
+  <label class="period-picker"><select id="period" aria-label="Trading period"></select></label>
+  <div class="metrics" role="group" aria-label="Rank ships by">
+    <button data-sort="pct">% Return</button>
+    <button data-sort="pnl">$ P&amp;L</button>
+  </div>
+  <span id="session"></span>
+</div>
 <dialog id="standings" aria-labelledby="boardTitle" class="space-panel">
   <div class="horizon"></div>
   <div class="board-head">
@@ -14,6 +27,10 @@
   </div>
   <div class="board-bar">
     <div id="days" role="group" aria-label="Scoring period"></div>
+    <div class="metrics" role="group" aria-label="Rank standings by">
+      <button data-sort="pct">% Return</button>
+      <button data-sort="pnl">$ P&amp;L</button>
+    </div>
     <span id="timestamp"></span>
   </div>
   <div id="scores"></div>

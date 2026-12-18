@@ -252,7 +252,7 @@ export function makeWorld(canvas, exhibit = false) {
         .setFloat('glint', leader ? ((t + 0.45) % 6.5) * 3.8 - 3 : -5);
       const power =
         (competing
-          ? throttle + 0.11 * Math.min(2, Math.max(0, row.week_return || 0)) + 0.72 * burst
+          ? throttle + 0.11 * Math.min(2, Math.max(0, row.return_pct || 0)) + 0.72 * burst
           : 0) +
         heat * 0.98;
       const dt = t - prevTime;
@@ -262,7 +262,7 @@ export function makeWorld(canvas, exhibit = false) {
       ship.position.subtractToRef(trail, lag);
       lag.z = 0;
       if (lag.length() > 0.55) lag.normalize().scaleInPlace(0.55);
-      const flicker = row.week_return < 0 ? 0.84 + 0.16 * Math.sin(t * 7) : 1;
+      const flicker = row.return_pct < 0 ? 0.84 + 0.16 * Math.sin(t * 7) : 1;
       jet.material
         .setFloat('time', t)
         .setFloat('power', power * flicker)

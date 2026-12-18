@@ -29,7 +29,7 @@ for (const live of [true, false]) {
     .replace(
       '<!-- MODES -->',
       live
-        ? '<div id="modes"><button id="standingsBtn">Standings</button><button id="hangarBtn">Edit ship</button><button id="manageBtn">Join</button></div>'
+        ? '<div id="rankControls"><button id="standingsBtn" aria-haspopup="dialog">Full standings</button></div>'
         : read('simulation.html').split('\n')[0],
     )
     .replace('<!-- TOOLS -->', live ? '' : read('simulation.html').split('\n').slice(1).join('\n'))
