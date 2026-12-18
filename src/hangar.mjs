@@ -80,10 +80,10 @@ export function installHangar(getRows, apply) {
   const button = document.querySelector('#hangarBtn');
   const q = (selector) => dialog.querySelector(selector);
   const colors = (key, label = titleCase(key)) =>
-    `<div class="paint-row" data-palette="${key}"><span>${label}</span><div>${Object.entries(options[key])
+    `<div class="paint-row" data-palette="${key}"><span>${label}${key === 'underbelly' ? '<small></small>' : ''}</span><div>${Object.entries(options[key])
       .map(
         ([k, hex]) =>
-          `<button data-key="${key}" data-value="${k}" style="--paint:${hex}" aria-label="${label} ${k}" title="${titleCase(k)}"></button>`,
+          `<button data-key="${key}" data-value="${k}" style="--paint:${hex}" aria-label="${label} ${titleCase(k)}" title="${titleCase(k)}"></button>`,
       )
       .join('')}</div></div>`;
   dialog.innerHTML = `
@@ -99,7 +99,7 @@ export function installHangar(getRows, apply) {
       <div class="showroom">
         <div class="model-title"><small></small><h3></h3></div>
         <div class="ship-view"></div>
-        <div class="spin"><button data-turn="-1" aria-label="Rotate left">‹</button><span>Drag to rotate</span><button data-turn="1" aria-label="Rotate right">›</button></div>
+        <div class="spin"><button data-turn="-1" aria-label="Rotate left">‹</button><button class="flip"></button><button data-turn="1" aria-label="Rotate right">›</button></div>
         <div class="simulation"><label for="effect">Test flight</label>
           <select id="effect">
             <option value="live">Account stats</option><option value="profit">Profitable</option>
@@ -119,7 +119,7 @@ export function installHangar(getRows, apply) {
           .join('')}</div>
         <p class="spec"></p>
         <h3>Colors</h3>
-        ${colors('primary')}${colors('accent')}${colors('canopy')}${colors('lights', 'Running lights')}${colors('engine')}
+        ${colors('primary')}${colors('accent')}${colors('underbelly')}${colors('canopy')}${colors('lights', 'Running lights')}${colors('engine')}
         <div class="save-row"><button class="reset">Reset</button>
         <button class="apply"></button></div>
         <div class="account-tools" ${local ? 'hidden' : ''}>
@@ -133,6 +133,7 @@ export function installHangar(getRows, apply) {
   let session = local ? { accounts: [{ name: 'Demo ship', url: 'demo' }] } : null;
   let row, design, rows, expiry;
   const drafts = new Map();
+  let underside = false;
   const submit = q('.apply'), note = q('.save-note'), gate = q('.hangar-login');
   const bench = q('.workbench'), connect = q('.sign-in');
   function controls() {
@@ -180,10 +181,14 @@ export function installHangar(getRows, apply) {
           break;
       }
     }
+    q('.flip').textContent = underside ? 'View top' : 'View underside';
+    q('.ship-view').classList.toggle('underside', underside);
+    q('[data-palette=underbelly] small').textContent = titleCase(design.underbelly);
     showModel(q('.ship-view'), demo);
     controls();
   }
   function select() {
+    underside = false;
     row = rows[pilot.selectedIndex];
     design = drafts.get(recordKey(row)) ?? designOf(row);
     effect.value = 'live';
@@ -214,6 +219,10 @@ export function installHangar(getRows, apply) {
   button.onclick = () => open();
   pilot.onchange = select;
   effect.onchange = render;
+  q('.flip').onclick = () => {
+    underside = !underside;
+    render();
+  };
   q('.reset').onclick = () => {
     drafts.delete(recordKey(row));
     select();
@@ -224,6 +233,8 @@ export function installHangar(getRows, apply) {
     if (!session) return;
     if (b?.dataset.turn) viewer?.turn((Number(b.dataset.turn) * Math.PI) / 4);
     if (b?.dataset.key) {
+      if (b.dataset.key === 'underbelly') underside = true;
+      if (['primary', 'canopy'].includes(b.dataset.key)) underside = false;
       design[b.dataset.key] = b.dataset.value;
       drafts.set(recordKey(row), design);
       render();

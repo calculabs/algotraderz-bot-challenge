@@ -7,7 +7,7 @@ const alice = "111111111111111111", bob = "222222222222222222";
 const origin = "https://board.example";
 const manager = "444444444444444444";
 const login = { code: "test-code", verifier: "a".repeat(43) };
-const ship = { ...designOf({}), primary: "obsidian", canopy: "garnet", engine: "rose", lights: "ice" };
+const ship = { ...designOf({}), primary: "obsidian", underbelly: "brushed-copper", canopy: "garnet", engine: "rose", lights: "ice" };
 const save = { slot: 2, url: "second", ship };
 
 function fixture(t, owner = alice) {
@@ -72,11 +72,12 @@ test("Hangar uses restricted CORS and never trusts a supplied Discord id", async
   assert.ok(!JSON.stringify([...store]).includes(result.token));
 });
 
-test("only a current owned slot may save, with all six valid design fields and no stats", async t => {
+test("only a current owned slot may save, with valid design fields and no stats", async t => {
   const { post, env, user, store } = fixture(t);
   const { token } = await (await post("login", login)).json();
   const before = [...store];
   for (const bad of [{ ...save, owner: bob }, { ...save, ship: { ...ship, trades: 7 } },
+    { ...save, ship: { ...ship, underbelly: null } }, { ...save, ship: { ...ship, underbelly: "invalid" } },
     { ...save, ship: { ...ship, primary: "constructor" } }, { ...save, ship: { hull: "oracle" } }]) {
     assert.equal((await post("save", bad, token)).status, 400);
   }
@@ -138,4 +139,17 @@ test("sole fleet owner can edit current ships across players and save the seeded
   assert.deepEqual((await (await post("login", login)).json()).accounts[0].ship, ship);
   env.HANGAR_OWNER_ID = "";
   assert.equal((await post("save", fixed, token)).status, 403);
+});
+
+test("an older Hangar tab preserves the slot's current underbelly color", async t => {
+  const { post, env } = fixture(t);
+  const { token } = await (await post("login", login)).json();
+  assert.equal((await post("save", save, token)).status, 200);
+  const { underbelly, ...legacy } = ship;
+  legacy.primary = "petrol";
+  const saved = await post("save", { ...save, ship: legacy }, token);
+  assert.equal(saved.status, 200);
+  assert.deepEqual(env.ROSTER.get("user:" + alice).accounts[1].ship, { ...legacy, underbelly });
+  const reopened = await (await post("login", login)).json();
+  assert.equal(reopened.accounts[1].ship.underbelly, underbelly);
 });

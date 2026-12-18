@@ -192,11 +192,32 @@ const vanguardWing = [
   [1.31, 0.005, 0.061, 0.075, 0.21],
 ];
 
+// A single narrow texture gives the two brushed metals fine longitudinal
+// grain. Use the same projected coordinates across all curved armor plates.
+function bellyArmor(finish) {
+  const brushed = finish.startsWith('brushed-');
+  const armor = paint(options.underbelly[finish], brushed ? 0.68 : 0.47, brushed ? 0.32 : 0.4, 0.16);
+  if (brushed) {
+    const grain = new Uint8Array(256 * 4);
+    for (let i = 0; i < 256; i++) {
+      const shade = 230 + Math.round(22 * Math.sin(i * i * 0.73));
+      grain.set([shade, shade, shade, 255], i * 4);
+    }
+    const map = new THREE.DataTexture(grain, 256, 1);
+    map.wrapS = THREE.RepeatWrapping;
+    map.generateMipmaps = true;
+    map.minFilter = THREE.LinearMipmapLinearFilter;
+    map.magFilter = THREE.LinearFilter;
+    map.needsUpdate = true;
+    armor.map = map;
+  }
+  return armor;
+}
+
 // Build each mirrored pair directly on the craft's curved lower skins. The
 // gaps between raised plates expose the darker base shell. Batch by finish so
 // each additional vent or light doesn't add another draw call to the fleet.
-function underside(ship, model, hull, pod, foils, alloy, lamp) {
-  const armor = paint('#34455f', 0.47, 0.4, 0.16);
+function underside(ship, model, hull, pod, foils, armor, alloy, lamp) {
   const rib = paint('#566980', 0.63, 0.34, 0.21);
   const batches = new Map();
   // Each station is [z, inner angle from belly, outer angle, relief]. The
@@ -257,6 +278,11 @@ function underside(ship, model, hull, pod, foils, alloy, lamp) {
   for (const [material, { positions, indices }] of batches) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    if (material.map) {
+      const uv = [];
+      for (let i = 0; i < positions.length; i += 3) uv.push(Math.abs(positions[i]), 0.5);
+      geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    }
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
     part(ship, geometry, material).name = hulls[model][0] + ' underside';
@@ -505,6 +531,9 @@ export function createCraft(row, place = 0) {
     jetColor = jets[design.engine];
   const body = paint(options.primary[design.primary], 0.61, 0.26, 0.55);
   const lower = paint('#172032', 0.72, 0.29, 0.32);
+  const armor = bellyArmor(design.underbelly);
+  const belly = design.underbelly === 'midnight-steel' ? lower
+    : paint(armor.color.clone().multiplyScalar(0.38), 0.72, 0.29, 0.32);
   const alloy = paint(color, 0.46, 0.23, 0.55);
   const trim = paint(row.record?.best >= 2 ? '#ffbe48' : '#c3d1de', 0.85, 0.21);
   const glass = paint(options.canopy[design.canopy], 0.52, 0.105, 1);
@@ -529,7 +558,7 @@ export function createCraft(row, place = 0) {
     [0.52, 0.18, 0.22, 0.389],
     [0.93, 0.008, 0.18, 0.19],
   ];
-  part(ship, skin(hull), lower);
+  part(ship, skin(hull), belly);
   part(ship, skin(hull, -0.22, Math.PI + 0.22, 0.004), body);
   part(ship, skin(hull, 0.28, 0.324, 0.009), alloy);
   part(ship, skin(hull, Math.PI - 0.324, Math.PI - 0.28, 0.009), alloy);
@@ -584,7 +613,7 @@ export function createCraft(row, place = 0) {
     const wing = new THREE.Group();
     wing.scale.x = sign;
     ship.add(wing);
-    const foils = airframe(wing, design.hull, body, alloy, lower, lamp);
+    const foils = airframe(wing, design.hull, body, alloy, belly, lamp);
     const turbine = new THREE.Group();
     turbine.scale.set(radius, radius, 1);
     turbine.position.x = podX * (1 - radius);
@@ -601,9 +630,9 @@ export function createCraft(row, place = 0) {
       // The turbine scales about its own center. Match that transform before
       // combining its intakes with the other plates in ship coordinates.
       const shell = pod.map(([z, w, low, high]) => [z, w * radius, low * radius, high * radius, podX]);
-      underside(ship, design.hull, hull, shell, foils, alloy, lamp);
+      underside(ship, design.hull, hull, shell, foils, armor, alloy, lamp);
     }
-    part(turbine, skin(pod), lower);
+    part(turbine, skin(pod), belly);
     part(turbine, skin(pod, 0.25, Math.PI - 0.25, 0.005), body);
     part(turbine, skin(pod, 1.2, 1.88, 0.009), alloy);
     if (gold)

@@ -124,7 +124,7 @@ export function createViewer() {
     if (!w || !h) return;
     if (showcase) frameHull();
     else {
-      const height = Math.max(3.68, (5.64 * h) / w);
+      const height = pitch < 0 ? Math.max(5.25, (6.18 * h) / w) : Math.max(3.68, (5.64 * h) / w);
       Object.assign(camera, {
         left: (-height * w) / h / 2,
         right: (height * w) / h / 2,
@@ -192,6 +192,7 @@ export function createViewer() {
       }
       const id = JSON.stringify(craftKey(next));
       if (switched || (showcase && key !== id)) reset();
+      if (!showcase) pitch = host.classList.contains('underside') ? -1.16 : Math.atan2(4.7, 7.9);
       row = next;
       if (id !== key) {
         if (model) disposeGroup(model.ship);

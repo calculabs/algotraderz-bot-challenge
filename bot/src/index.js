@@ -22,7 +22,7 @@ import { MAX_ACCOUNTS_PER_PERSON } from "../../src/roster.mjs";
 import { computeMetrics, podiumOf } from "../../src/leaderboard.mjs";
 import { fetchTradeRows, fetchWeekActivity } from "../../src/topstep-api.mjs";
 
-import { options, designOf, recordKey, awardWeek } from "../../src/fleet.mjs";
+import { options, designOf, recordKey, awardWeek, titleCase } from "../../src/fleet.mjs";
 
 const JSON_HEADERS = { "content-type": "application/json" };
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type" };
@@ -481,8 +481,8 @@ const COMMANDS = {
       ship[key] = value;
     }
     const changed = await saveShip(env, found, account, ship);
-    return reply(`**${accountName(entry.name, slot)}** · ${ship.hull} · ${ship.primary} / ${ship.accent} · ${ship.canopy} canopy · ${ship.lights} running lights · ${ship.engine} engines\n` +
-      (changed ? "Saved. Allow a few minutes for the board to refresh." : "Use `/ship` to change the hull, primary, accent, canopy, running lights or engine color."));
+    return reply(`**${accountName(entry.name, slot)}** · ${ship.hull} · ${ship.primary} / ${ship.accent} · ${titleCase(ship.underbelly)} underbelly · ${ship.canopy} canopy · ${ship.lights} running lights · ${ship.engine} engines\n` +
+      (changed ? "Saved. Allow a few minutes for the board to refresh." : "Use `/ship` to change the hull, primary, accent, underbelly, canopy, running lights or engine color."));
   },
   join: joinAccount,
   link: swapAccount,

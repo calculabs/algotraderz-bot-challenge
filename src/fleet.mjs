@@ -54,11 +54,17 @@ export const options = {
   hull: hulls,
   primary: { ...paints, ...darkPaints },
   accent: paints,
+  underbelly: {
+    'midnight-steel': '#34455f',
+    'brushed-titanium': '#929da8',
+    'brushed-copper': '#bb8063',
+    ...darkPaints,
+  },
   canopy: canopyTints,
   lights,
   engine: jets,
 };
-export const titleCase = (s) => s[0].toUpperCase() + s.slice(1);
+export const titleCase = (s) => s.split('-').map(word => word[0].toUpperCase() + word.slice(1)).join(' ');
 
 export function designOf(row) {
   let hash = 0;
@@ -73,7 +79,7 @@ export function designOf(row) {
     spectre: ['cobalt', 'solar', 'ice'],
     oracle: ['lagoon', 'pearl', 'lagoon'],
   }[hull];
-  const design = { hull, primary, accent, canopy: 'ocean', engine };
+  const design = { hull, primary, accent, underbelly: 'midnight-steel', canopy: 'ocean', engine };
   for (const key of Object.keys(options)) {
     const value = row.ship?.[key];
     if (typeof value === 'string' && Object.hasOwn(options[key], value)) design[key] = value;

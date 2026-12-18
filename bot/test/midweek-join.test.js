@@ -227,7 +227,7 @@ test("signed /ship edits only the caller's selected slot without changing entry 
   await command('join',1001);
   await command('join',2002);
   const before=env.ROSTER.get('user:trader');
-  const designs={slot:2,hull:'oracle',primary:'midnight',accent:'rose',canopy:'amber',lights:'ice',engine:'iris'};
+  const designs={slot:2,hull:'oracle',primary:'midnight',underbelly:'brushed-titanium',accent:'rose',canopy:'amber',lights:'ice',engine:'iris'};
   assert.match(await ship({hull:'phantom'}),/Choose your account/);
   assert.match(await ship({slot:3,hull:'phantom'}),/Choose your account/);
   assert.match(await ship({slot:2,hull:'__proto__'}),/Choose a listed/);
@@ -239,7 +239,8 @@ test("signed /ship edits only the caller's selected slot without changing entry 
   assert.deepEqual(env.ROSTER.get('roster:all')[0],after);
   delete after.accounts[1].ship;
   assert.deepEqual(after,before);
-  assert.match(await ship({slot:2}),/oracle.*midnight.*amber canopy.*ice running lights.*iris engines/);
+  assert.match(await ship({slot:2}),/oracle.*midnight.*Brushed Titanium underbelly.*amber canopy.*ice running lights.*iris engines/);
+  assert.match(await ship({slot:2,underbelly:'invalid'}),/Choose a listed/);
   assert.match(await ship({slot:2,lights:'invalid'}),/Choose a listed/);
   assert.match(await ship({slot:2,lights:'graphite'}),/Saved/);
   assert.deepEqual(env.ROSTER.get('user:trader').accounts[1].ship,{...paint,lights:'graphite'});

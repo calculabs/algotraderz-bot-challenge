@@ -57,9 +57,13 @@ async function identify(env, { code, verifier }) {
 }
 
 function validShip(ship) {
-  return ship && typeof ship === "object" &&
-    Object.keys(ship).length === Object.keys(options).length &&
-    Object.entries(options).every(([k, choices]) => typeof ship[k] === "string" && Object.hasOwn(choices, ship[k]));
+  if (!ship || typeof ship !== "object" || Array.isArray(ship)) return false;
+  // Tabs opened before the underbelly picker send just the previous six fields.
+  return Object.keys(ship).every(k => Object.hasOwn(options, k)) &&
+    Object.entries(options).every(([k, choices]) => {
+      if (k === "underbelly" && !Object.hasOwn(ship, k)) return true;
+      return typeof ship[k] === "string" && Object.hasOwn(choices, ship[k]);
+    });
 }
 
 export async function handleHangar(request, env, services) {
@@ -115,6 +119,7 @@ export async function handleHangar(request, env, services) {
       const seed = seeds.find(a => a.url === url);
       if (slot !== 0 || !seed) return reply(409);
       const designs = await seedDesigns(env);
+      ship.underbelly ??= designOf({ ...seed, ship: designs[recordKey(seed)] ?? seed.ship }).underbelly;
       designs[recordKey(seed)] = ship;
       await env.ROSTER.put(seedKey, JSON.stringify(designs));
     } else {
@@ -122,6 +127,7 @@ export async function handleHangar(request, env, services) {
       const { entry, found } = await services.getState(target);
       const account = entry?.accounts.find(a => a.slot === slot && a.url === url);
       if (!account || found.discordId !== target) return reply(409);
+      ship.underbelly ??= designOf(account).underbelly;
       await services.saveShip(env, found, account, ship);
     }
     return reply(200, { ship });

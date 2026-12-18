@@ -10,7 +10,7 @@ const weekly = (trades, pnl) => ({ trades, pnl, return_pct: pnl / 500 });
 test('design follows the same account through day tabs, rank and name changes', () => {
   const original = designOf(pilot);
   assert.deepEqual(designOf({ ...pilot, name: 'Other', rank: 3 }), original);
-  const ship = { hull: 'oracle', engine: 'iris', lights: 'pearl', canopy: 'amber', primary: 'midnight', accent: 'ice' };
+  const ship = { hull: 'oracle', underbelly: 'midnight', engine: 'iris', lights: 'pearl', canopy: 'amber', primary: 'midnight', accent: 'ice' };
   const row = buildRow(
     { ...pilot, ship },
     11,
@@ -24,6 +24,8 @@ test('design follows the same account through day tabs, rank and name changes', 
 test('dark hull finishes and canopy tints are independent of the accent palette', () => {
   const old = designOf({ ...pilot, ship: { primary: 'graphite' } });
   assert.equal(old.canopy, 'ocean');
+  assert.equal(old.underbelly, 'midnight-steel');
+  assert.deepEqual(designOf({ ...pilot, ship: { ...old, underbelly: 'constructor' } }), old);
   const ship = { ...old, primary: 'obsidian', canopy: 'jade' };
   assert.deepEqual(designOf({ ...pilot, ship: { ...ship, accent: 'obsidian' } }), ship);
   assert.equal(designOf({ ...pilot, ship: { ...ship, canopy: 'invalid' } }).canopy, 'ocean');

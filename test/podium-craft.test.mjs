@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { hulls, jets, lights } from '../src/fleet.mjs';
+import { hulls, jets, lights, options } from '../src/fleet.mjs';
 import { createCraft } from '../src/podium-craft.mjs';
 import { Box3 } from '../src/vendor/three/three.module.min.js';
 
@@ -80,3 +80,16 @@ for (const hull of Object.keys(hulls)) {
     assert.equal(lamp.color.getHexString(), lights.ice.slice(1));
   });
 }
+
+test('underbelly finishes change armor independently from the accent and running lights', () => {
+  for (const [underbelly, color] of Object.entries(options.underbelly)) {
+    const { ship } = createCraft({ ship: { hull: 'vanguard', underbelly, accent: 'iris', lights: 'rose' } });
+    const panels = ship.children.filter(m => m.name === 'Vanguard underside');
+    const armor = panels.find(m => m.material.color.getHexString() === color.slice(1));
+    assert.ok(armor, underbelly);
+    assert.equal(!!armor.material.map, underbelly.startsWith('brushed-'));
+    if (armor.material.map) assert.equal(armor.geometry.attributes.uv.count, armor.geometry.attributes.position.count);
+    assert.ok(panels.some(m => m.material.color.getHexString() === options.accent.iris.slice(1)));
+    assert.ok(panels.some(m => m.material.color.getHexString() === lights.rose.slice(1)));
+  }
+});
