@@ -1,0 +1,513 @@
+#hangar {
+  --display: BC;
+  --mono: ui-monospace, monospace;
+  --ink: #eaf3ff;
+  --orange: #ffb979;
+  --muted: #a6bcd1;
+  font: 14px system-ui;
+  letter-spacing: 0;
+}
+#hangar header {
+  position: static;
+  pointer-events: auto;
+}
+#hangar :is(h2, h3, p) {
+  margin: 0;
+}
+:where(#hangar) button {
+  min-width: 0;
+  height: auto;
+  letter-spacing: 0;
+  touch-action: manipulation;
+  backdrop-filter: none;
+}
+#hangar .flight-close {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  font-size: 20px;
+}
+#hangar .paint-row button {
+  display: block;
+}
+.nav-actions,
+#hangarBtn,
+#hangar header,
+.spin,
+.simulation,
+.paint-row,
+.paint-row > div,
+.save-row,
+.model-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#hangarBtn {
+  color: #ffd1a5;
+  gap: 7px;
+  border-color: #81593d;
+}
+#hangarBtn svg {
+  width: 17px;
+  color: var(--orange);
+}
+#hangarBtn:disabled {
+  opacity: 0.45;
+}
+html:has(#hangar[open]) {
+  overflow: hidden;
+}
+#hangar {
+  max-width: none;
+  width: min(960px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border-radius: 16px;
+  border: 1px solid #394452;
+  background: #0e141e;
+  color: var(--ink);
+  box-shadow: 0 28px 100px #000a;
+}
+#hangar.locked {
+  width: min(418px, calc(100% - 24px));
+}
+#hangar [hidden] {
+  display: none;
+}
+.hangar-login {
+  padding: 24px;
+  font: 15px/1.5 system-ui;
+}
+.hangar-login small {
+  display: block;
+  color: #afbdd0;
+  font-size: 12px;
+}
+.sign-in {
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  margin: 18px 0 14px;
+  padding: 13px;
+  color: white;
+  background: #4752c4;
+  font: 650 15px system-ui;
+}
+.sign-in:hover {
+  background: #545fdd;
+}
+#hangar::backdrop {
+  background: #02060bd9;
+  backdrop-filter: blur(6px);
+}
+#hangar header {
+  background: #101721;
+  padding: 12px 18px 12px 26px;
+  border-bottom: 1px solid #2a3544;
+}
+#hangar h2,
+.model-title h3 {
+  font: italic 800 29px/1 var(--display);
+  text-transform: uppercase;
+}
+#hangar h2 {
+  margin-right: auto;
+}
+#hangar select {
+  min-width: 0;
+  color: #e9edf7;
+  font: 600 13px system-ui;
+  background: #141d2a;
+  border: 1px solid #39485d;
+  border-radius: 7px;
+  padding: 8px 10px;
+}
+.workbench {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+}
+.showroom {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 52% 46%, #397eac69, transparent 66%),
+    linear-gradient(150deg, #0e2133, #050d1b 65%, #0c2339);
+  overflow: hidden;
+}
+.showroom::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background-image:
+    linear-gradient(#87d5ff15 1px, transparent 1px),
+    linear-gradient(90deg, #87d5ff15 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(ellipse, #000 30%, transparent 89%);
+}
+.showroom::after {
+  content: '';
+  position: absolute;
+  width: 76%;
+  height: 17%;
+  left: 12%;
+  bottom: 24%;
+  z-index: -1;
+  border-radius: 50%;
+  border: 1px solid #6bbdee65;
+  box-shadow:
+    0 0 0 7px #5fc5ff13,
+    0 0 0 8px #90dcff28,
+    inset 0 0 17px #5ac8ff35;
+  background: radial-gradient(ellipse, #0a1827b3 32%, transparent 66%);
+}
+.model-title {
+  position: absolute;
+  top: 26px;
+  left: 28px;
+  pointer-events: none;
+  z-index: 1;
+}
+.model-title h3 {
+  font-size: clamp(38px, 5vw, 57px);
+  margin-top: 4px;
+  letter-spacing: -0.015em;
+}
+.model-title small,
+.builder h3,
+.spin span,
+.simulation label {
+  font: 600 10px/1.4 var(--mono);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: #a8c9e7;
+}
+.model-title small {
+  color: #8adfff;
+}
+#hangar .ship-view {
+  position: absolute;
+  inset: 15% 0 19%;
+}
+#hangar .ship-view canvas {
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: pan-y;
+  display: block;
+}
+#hangar .ship-view canvas:active {
+  cursor: grabbing;
+}
+#hangar .ship-view.offline::after {
+  content: '3D preview unavailable';
+  position: absolute;
+  inset: 46% 0 auto;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+.spin {
+  position: absolute;
+  bottom: 74px;
+  justify-content: center;
+  gap: 17px;
+  width: 100%;
+}
+.spin button {
+  width: 34px;
+  height: 32px;
+  border: 1px solid #35495f;
+  background: #111e30;
+  border-radius: 6px;
+  font-size: 20px;
+}
+.spin .flip {
+  width: 124px;
+  font: 600 12px system-ui;
+  color: #cae3fa;
+}
+.spin button:hover {
+  background: #263d57;
+}
+.simulation {
+  position: absolute;
+  bottom: 0;
+  justify-content: space-between;
+  width: 100%;
+  padding: 12px 24px;
+  border-top: 1px solid #324861;
+  background: #0a1422ab;
+}
+.builder {
+  padding: 26px;
+  border-left: 1px solid #2a3544;
+}
+.builder h3 {
+  color: #b2bbcb;
+  margin-bottom: 14px;
+}
+.hulls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.hulls button {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  background: #161f2c;
+  border: 1px solid #2a3647;
+  color: #c5d2e3;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 12px 0;
+  min-width: 0;
+}
+.hulls button:hover {
+  border-color: #8597af;
+}
+.hulls svg {
+  width: 36px;
+  height: 29px;
+}
+.hulls [aria-pressed='true'] {
+  color: #ffb77c;
+  border-color: #fa9d5f;
+  background: linear-gradient(140deg, #4c3026, #211d20);
+}
+.spec,
+.save-note {
+  font: 12px/1.45 system-ui;
+  color: #9fadc1;
+}
+.spec {
+  margin: 12px 0 20px;
+  min-height: 34px;
+}
+.paint-row {
+  justify-content: space-between;
+  font: 500 13px system-ui;
+  min-height: 36px;
+}
+.paint-row > div {
+  gap: clamp(5px, 0.87vw, 10px);
+}
+.paint-row[data-palette='primary'] > div {
+  display: grid;
+  grid-template-columns: repeat(9, auto);
+  row-gap: 8px;
+  margin-block: 6px;
+}
+.paint-row[data-palette='underbelly'] > div {
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  row-gap: 8px;
+  margin-block: 6px;
+}
+.paint-row[data-palette='underbelly'] small {
+  display: block;
+  font-size: 10px;
+  color: #a8bdd2;
+  margin-top: 3px;
+}
+.paint-row[data-palette='underbelly'] button:nth-child(-n + 3)::before {
+  background: linear-gradient(125deg, #fff2, #fffa 38%, transparent 55%, #00152e45);
+}
+.paint-row button {
+  width: 23px;
+  height: 23px;
+  padding: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--paint) content-box;
+}
+.paint-row[data-palette='underbelly'] button::before,
+.paint-row[data-palette='primary'] button:nth-child(n + 10)::before,
+.paint-row[data-palette='canopy'] button::before {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #ffffff38;
+}
+.paint-row[data-palette='canopy'] button::before {
+  background: linear-gradient(150deg, #ffffff55, transparent 46%, #0004 65%, #ffffff20);
+}
+.paint-row button:hover {
+  box-shadow: 0 0 0 1px #738295;
+}
+.paint-row button[aria-pressed='true'] {
+  box-shadow: 0 0 0 1.5px #c7d0dc;
+}
+.save-row {
+  margin-top: 19px;
+  border-top: 1px solid #ffffff20;
+  padding-top: 20px;
+}
+.save-row button {
+  padding: 12px 16px;
+  border: 1px solid #344256;
+  border-radius: 7px;
+  font: 650 13px system-ui;
+  background: #162231;
+}
+.save-row .apply {
+  flex: 1;
+  color: #211507;
+  background: var(--orange);
+  border-color: var(--orange);
+}
+.account-tools:not([hidden]) {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+.account-tools button {
+  background: transparent;
+  border: 0;
+  color: #bfcee0;
+  font: 600 12px system-ui;
+  padding: 5px 0;
+}
+.account-tools button:hover {
+  color: var(--orange);
+}
+.save-row button:hover {
+  filter: brightness(1.12);
+}
+.save-note {
+  margin-top: 10px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 761px) and (max-height: 870px) {
+  #hangar header {
+    padding-block: 7px;
+  }
+  .workbench .builder {
+    padding-block: 14px;
+  }
+  .hulls button {
+    padding-block: 8px;
+  }
+  .spec {
+    margin: 8px 0 10px;
+  }
+  .builder h3 {
+    margin-bottom: 8px;
+  }
+  .paint-row {
+    min-height: 33px;
+  }
+  .save-row {
+    margin-top: 10px;
+    padding-top: 12px;
+  }
+}
+@media (max-width: 880px) {
+  .paint-row button {
+    width: 20px;
+    height: 20px;
+  }
+  .builder {
+    padding: 18px;
+  }
+}
+@media (max-width: 760px) {
+  .workbench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #hangar {
+    width: min(485px, calc(100% - 16px));
+  }
+  #hangar header {
+    padding: 6px 8px 6px 14px;
+    gap: 6px;
+  }
+  #hangar h2 {
+    font-size: 22px;
+    white-space: nowrap;
+  }
+  #hangar select {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .showroom {
+    height: clamp(265px, 35svh, 374px);
+  }
+  .showroom .ship-view {
+    inset: 0 0 10%;
+  }
+  .showroom .ship-view.underside {
+    inset: 3% 0 21%;
+  }
+  .model-title {
+    top: 10px;
+    left: 16px;
+  }
+  .model-title h3 {
+    font-size: 31px;
+    margin-top: 1px;
+  }
+  .model-title small {
+    font-size: 8px;
+  }
+  .spin {
+    bottom: 55px;
+  }
+  .simulation {
+    padding: 7px 15px;
+  }
+  .builder {
+    border: 0;
+    padding: 12px;
+  }
+  .builder h3 {
+    margin-bottom: 6px;
+  }
+  .hulls button {
+    padding: 5px 0;
+    font-size: 11px;
+    gap: 4px;
+  }
+  .hulls svg {
+    width: 30px;
+    height: 23px;
+  }
+  .spec {
+    min-height: 0;
+    margin: 7px 0 9px;
+    font-size: 11px;
+  }
+  .paint-row {
+    min-height: 30px;
+    font-size: 12px;
+  }
+  .paint-row > div {
+    gap: clamp(5px, 1.9vw, 10px);
+  }
+  .paint-row:is([data-palette='primary'], [data-palette='underbelly']) > div {
+    row-gap: 5px;
+    margin-block: 4px;
+  }
+  .paint-row {
+    gap: 4px;
+  }
+  .paint-row button {
+    width: clamp(17px, 5.2vw, 23px);
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .save-row {
+    margin-top: 6px;
+    padding-top: 8px;
+  }
+  .save-note {
+    margin-top: 5px;
+  }
+}

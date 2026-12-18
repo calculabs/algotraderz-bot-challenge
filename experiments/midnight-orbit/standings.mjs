@@ -1,0 +1,176 @@
+import { rankByScope } from '../../src/leaderboard.mjs';
+import { options } from '../../src/fleet.mjs';
+import { icons } from './flight-viewer.mjs';
+import { active } from './telemetry.mjs';
+
+export function esc(s) {
+  return String(s).replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
+}
+const signed = (n, pct = false) => {
+  if (!Number.isFinite(n)) return '—';
+  const value = Math.abs(n).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return (
+    '<span class="' +
+    (n < 0 ? 'neg' : n > 0 ? 'pos' : '') +
+    '">' +
+    (n < 0 ? '−' : n > 0 ? '+' : '') +
+    (pct ? value + '%' : '$' + value) +
+    '</span>'
+  );
+};
+const money = (n) =>
+  Number.isFinite(n) ? '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—';
+const label = (key, value) => '<div><small>' + key + '</small>' + value + '</div>';
+const date = (d, format) =>
+  new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', ...format });
+export function standings(inspect) {
+  const $ = (id) => document.getElementById(id);
+  const panel = $('standings'),
+    scores = $('scores');
+  let data,
+    ready,
+    scope = 'overall',
+    metric = 'pct';
+  panel.querySelector('.dismiss').onclick = () => panel.close();
+  function draw() {
+    if (!data) {
+      scores.textContent = 'Waiting for standings';
+      for (const id of ['boardCount', 'days', 'timestamp', 'rules']) $(id).textContent = '';
+      return;
+    }
+    const { schedule, rows } = data,
+      week = scope === 'overall';
+    const ranked = rankByScope(rows, scope, schedule.currentDay, metric);
+    const staleLinks = new Set(rows.filter((r) => r.stale).map((r) => r.url));
+    const opened = new Set([...scores.querySelectorAll('details[open]')].map((d) => d.dataset.url));
+    const tabs = [
+      { day: 'overall', name: 'Week' },
+      ...schedule.days.map((d) => ({ ...d, name: date(d.date, { weekday: 'short' }) })),
+    ];
+    $('days').innerHTML = tabs
+      .map(
+        (d) =>
+          '<button data-day="' +
+          d.day +
+          '" aria-pressed="' +
+          (scope === String(d.day)) +
+          '" ' +
+          (d.state === 'future' ? 'disabled' : '') +
+          '>' +
+          d.name +
+          '</button>',
+      )
+      .join('');
+    $('boardCount').textContent = rows.length + ' accounts';
+    const stamp = (d) => date(d.date, { month: 'short', day: 'numeric' });
+    $('timestamp').textContent =
+      stamp(schedule.days[0]) +
+      ' – ' +
+      stamp(schedule.days.at(-1)) +
+      '   ·   ' +
+      data.label +
+      ' ' +
+      new Date(data.generated_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    $('rules').textContent =
+      data.challenge.rules.join('   ·   ') +
+      '   ·   ' +
+      data.challenge.podiumMaxPerPerson +
+      ' podium spots per player';
+    const head = (key, text) =>
+      '<button data-sort="' +
+      key +
+      '" aria-pressed="' +
+      (metric === key) +
+      '">' +
+      text +
+      (metric === key ? ' ↓' : '') +
+      '</button>';
+    const heading =
+      '<div class="line labels"><span>#</span><span>Competitor</span>' +
+      head('pct', 'Return') +
+      head('wpl', 'Week P&L') +
+      (week ? head('today', 'Today') : '<span>Day P&L</span>') +
+      '<span>Trades</span><span>Room to limit</span></div>';
+    scores.innerHTML =
+      heading +
+      ranked
+        .map((r) => {
+          const rank = active(r) ? String(r.rank).padStart(2, '0') : '—';
+          const dd = r.drawdown,
+            ship = r.ship;
+          const stale = staleLinks.has(r.url);
+          const status =
+            r.source === 'error'
+              ? 'Unavailable'
+              : stale
+                ? 'Last known'
+                : dd?.breached
+                  ? 'Breached'
+                  : r.traded
+                    ? 'Competing'
+                    : 'No trades';
+          const room = dd?.breached ? 'Breached' : money(dd?.cushion);
+          const width = dd?.mll ? Math.min(100, Math.max(0, (100 * dd.cushion) / dd.mll)) : 0;
+          const url = esc(r.url);
+          const color = options.accent[ship.accent];
+          return `<details data-url="${url}" ${opened.has(r.url) ? 'open' : ''}>
+     <summary class="line">
+      <em data-rank="${rank}">${rank}</em>
+      <div class="callsign"><svg viewBox="0 0 40 32" aria-hidden="true" style="color:${color}"><path d="${icons[ship.hull]}" fill="currentColor"/></svg>
+      <div><strong>${esc(r.name)}</strong><span>${r.account_size ? money(r.account_size / 1000) + 'k · ' : ''}${status}</span></div></div>
+      <div>${signed(r.traded ? r.return_pct : null, true)}</div>
+      <div>${signed(r.days_traded ? r.week_pnl : null)}</div>
+      <div>${signed(week ? (r.days_traded ? r.today_pnl : null) : r.traded ? r.pnl : null)}</div>
+      <div>${r.source === 'error' ? '—' : r.trades}</div>
+      <div class="reserve">${room}<i style="--width:${width}%;--tint:${width < 25 ? '#ffad78' : '#7edbfa'}"></i></div>
+     </summary>
+     <div class="expanded">
+       ${label('Week P&L', signed(r.week_pnl))}${label('Week return', signed(r.week_return, true))}
+       ${label(week ? 'Today' : 'Day P&L', signed(week ? r.today_pnl : r.pnl))}${label(week ? 'Today return' : 'Day return', signed(week ? r.today_return : r.return_pct, true))}
+       ${label(week ? 'Today MFE' : 'Day MFE', signed(week ? r.today_mfe : r.mfe))}${label(week ? 'Today MAE' : 'Day MAE', signed(week ? r.today_mae : r.mae))}
+       ${label(week ? 'Today trades' : 'Day trades', r.source === 'error' ? '—' : week ? r.today_trades : r.trades)}
+       ${label('Room to limit', room)}
+       <div class="destinations">${ready ? '<button data-ship>View ship ↗</button>' : ''}<a href="${url}" target="_blank" rel="noreferrer">Account stats ↗</a></div>
+     </div></details>`;
+        })
+        .join('') +
+      (rows.length ? '' : '<p>No entries this week yet.</p>');
+  }
+  panel.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.hasAttribute('data-ship')) {
+      panel.close();
+      inspect(b.closest('details').dataset.url);
+      return;
+    }
+    if (b.dataset.day) {
+      scope = b.dataset.day;
+      metric = 'pct';
+    } else if (b.dataset.sort) metric = b.dataset.sort;
+    else return;
+    draw();
+    panel
+      .querySelector(b.dataset.day ? '[data-day="' + scope + '"]' : '[data-sort="' + metric + '"]')
+      ?.focus({ preventScroll: true });
+  });
+  return {
+    update(next, canView) {
+      if (data?.week.start !== next?.week.start) scope = 'overall';
+      data = next;
+      ready = canView;
+      if (panel.open) draw();
+    },
+    open() {
+      draw();
+      panel.showModal();
+      panel.scrollTop = 0;
+    },
+  };
+}

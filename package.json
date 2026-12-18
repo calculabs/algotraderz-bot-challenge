@@ -6,6 +6,7 @@
   "description": "Weekly bot-trading leaderboard from public TopstepX share links, served as a static GitHub Pages site.",
   "scripts": {
     "scrape": "node src/scrape-shares.mjs",
-    "serve": "node src/serve.mjs"
+    "build": "npm --prefix experiments/midnight-orbit run build",
+    "serve": "npm run build && node src/serve.mjs"
   }
 }

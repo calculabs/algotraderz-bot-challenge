@@ -1,11 +1,11 @@
-import { levels, deckLayout } from './levels.mjs';
+import { createHangar, berth } from './hangar.mjs';
+import { levels, deckLayout, deckCamera, projectRows, laneAngle } from './levels.mjs';
 import { installFlightViewer } from './flight-viewer.mjs';
 import { makeWorld, unpack } from './babylon.js';
 import { Vector2 } from '@babylonjs/core/Maths/math.vector.js';
 import { hulls } from '../../src/fleet.mjs';
-import snapshot from './snapshot.json';
 import { simulation, simulate, scored, active, feed, clean } from './telemetry.mjs';
-async function boot() {
+export async function boot(snapshot) {
   await unpack();
   const lerp = (a, b, t) => a + (b - a) * t,
     damp = (a, b, k, t) => lerp(a, b, 1 - Math.exp(-k * t)),
@@ -22,6 +22,13 @@ async function boot() {
     descent = 0,
     lastLeader,
     lastDocked;
+  let sortMetric = 'week_pnl',
+    preset = 0,
+    angle = 0,
+    change = null;
+  const hangar = createHangar();
+  const focal = 0.5 / Math.tan(world.cam.fov / 2);
+  const canMove = () => landed && !travelling() && preset !== 2 && !account.open;
   const veil = $('#veil');
   const reduced = matchMedia('(prefers-reduced-motion:reduce)');
   const travelling = () => descent !== (landed ? 1 : 0);
@@ -53,14 +60,82 @@ async function boot() {
       py = y / innerHeight;
     return hitZones.find((z) => ((px - z.x) / z.w) ** 2 + ((py - z.y) / z.h) ** 2 < 1);
   }
+  // Hover is transient. It must never change the selected pilot or a trade event.
+  let cursor = null,
+    plateHover,
+    plateFocus;
+  function clearHover() {
+    cursor = null;
+    plateHover = plateFocus = undefined;
+    if (drag) clearTimeout(drag.hold);
+  }
+  function highlightDeck(dt) {
+    const hover = drag
+      ? drag.touch && !drag.held
+        ? undefined
+        : drag.id
+      : (plateHover ?? (cursor && pick(cursor.x, cursor.y)?.i) ?? plateFocus);
+    const hot = landed && !travelling() && !change && menu.hidden ? hover : undefined;
+    const readout = deck.eye ? (hot ?? hangar.focused) : undefined;
+    for (const [k, slot] of deck.deck.entries()) {
+      const lit = slot.id === hot;
+      if (lit !== slot.lit) {
+        slot.lit = lit;
+        slot.label.classList.toggle('ignited', lit);
+      }
+      slot.label.classList.toggle('readout', slot.id === readout);
+      const heat = deck.heat[k];
+      deck.heat[k] =
+        paused || reduced.matches || Math.abs(+lit - heat) < 0.001
+          ? +lit
+          : damp(heat, +lit, lit ? 8 : 5, dt);
+    }
+  }
+  canvas.onpointerleave = canvas.onpointercancel = () => {
+    cursor = null;
+  };
+  let pending = null;
+  function cancelTap() {
+    clearTimeout(pending?.timer);
+    pending = null;
+  }
   canvas.onpointerup = (e) => {
-    if (drag && Math.hypot(drag[0] - e.clientX, drag[1] - e.clientY) < 6) {
-      const hit = pick(e.clientX, e.clientY);
-      if (!hit || travelling()) return;
-      if (landed) {
-        select(hit.i);
-        details();
-      } else hit.i === selected ? details() : select(hit.i);
+    if (
+      !drag ||
+      drag.held ||
+      drag.moved ||
+      travelling() ||
+      Math.hypot(drag.x - e.clientX, drag.y - e.clientY) >= 6
+    )
+      return;
+    const hit = pick(e.clientX, e.clientY);
+    if (!hit) return;
+    if (!landed) {
+      hit.i === selected ? details() : select(hit.i);
+      return;
+    }
+    if (!canMove()) {
+      select(hit.i);
+      details();
+      return;
+    }
+    // Reserve the second tap for a camera flight. Nameplates still open instantly.
+    const twice = pending?.id === hit.i;
+    cancelTap();
+    if (twice) {
+      select(hit.i);
+      hangar.glide(deck, preset, ar, hit.i);
+    } else {
+      pending = {
+        id: hit.i,
+        timer: setTimeout(() => {
+          pending = null;
+          if (canMove() && deck.deck.some((s) => s.id === hit.i)) {
+            select(hit.i);
+            details();
+          }
+        }, 285),
+      };
     }
   };
 
@@ -77,8 +152,8 @@ async function boot() {
     return craft.get(i);
   }
   let board = snapshot,
-    sim = true,
-    data = simulation(snapshot),
+    sim = !PRODUCTION,
+    data = PRODUCTION ? snapshot : simulation(snapshot),
     ranking = scored(data),
     rows = [],
     pollController = null;
@@ -125,12 +200,17 @@ async function boot() {
   }
   function drawMenu() {
     menu.replaceChildren();
-    for (const r of ranking) {
+    for (const id of [...groups.orbit, ...groups.hangar]) {
+      const r = rows[id];
       const b = document.createElement('button'),
         label = document.createElement('small');
       b.dataset.slot = r.id;
       b.textContent = rankText(r) + '  ' + r.name;
-      label.textContent = active(r) ? percent(r.week_return) : status(r);
+      label.textContent = active(r)
+        ? r.rank > 3 && sortMetric === 'week_pnl'
+          ? cash(r.week_pnl)
+          : percent(r.week_return)
+        : status(r);
       label.className = active(r) ? tone(r.week_return) : 'warn';
       b.append(label);
       b.setAttribute('aria-current', r.id === selected);
@@ -156,7 +236,7 @@ async function boot() {
     for (const el of menu.children) el.setAttribute('aria-current', el.dataset.slot == selected);
     if (account.open) fillDetails();
   }
-  const showShip = installFlightViewer(account);
+  const viewer = installFlightViewer(account);
   function fillDetails() {
     const r = rows[selected],
       dd = r.drawdown,
@@ -173,7 +253,7 @@ async function boot() {
       ? dollars(r.account_size) + ' account'
       : '';
     for (const b of account.querySelectorAll('.cycle')) b.hidden = rows.length < 2;
-    showShip(r);
+    viewer.show(r);
     const metrics = $('#metrics');
     metrics.replaceChildren();
     function stat(label, value, color = '') {
@@ -211,9 +291,12 @@ async function boot() {
       ? link.hidden
         ? 'Demo ship · Simulated results only.'
         : 'Simulated results. Venture out opens the real account.'
-      : 'Board snapshot · ' + new Date(data.generated_at).toLocaleString();
+      : (data.label || 'Board snapshot') + ' · ' + new Date(data.generated_at).toLocaleString();
   }
   function details() {
+    cancelTap();
+    clearHover();
+    hangar.keys.clear();
     if (!account.open) {
       account.showModal();
       account.scrollTop = 0;
@@ -221,13 +304,39 @@ async function boot() {
     }
     fillDetails();
   }
+  let cycling = false,
+    queuedSteps = 0;
+  function cycleShip() {
+    if (cycling || !account.open || !queuedSteps) return;
+    const order = [...groups.orbit, ...groups.hangar];
+    const step = Math.sign(queuedSteps);
+    const id = order[mod(order.indexOf(selected) + queuedSteps, order.length)];
+    queuedSteps = 0;
+    if (id === selected) return;
+    const target = rows[id];
+    const commit = () => {
+      if (!account.open) return;
+      const next = rows.find((r) => r.url === target.url);
+      if (next) select(next.id);
+    };
+    cycling = viewer.fly(target, step, commit, (cancelled) => {
+      cycling = false;
+      if (cancelled) queuedSteps = 0;
+      cycleShip();
+    });
+    if (!cycling) commit();
+  }
+  account.addEventListener('close', () => {
+    cycling = false;
+    queuedSteps = 0;
+  });
   for (const [button, step] of [
     ['.prev', -1],
     ['.next', 1],
   ]) {
     account.querySelector(button).onclick = () => {
-      const current = ranking.findIndex((r) => r.id === selected);
-      select(ranking[mod(current + step, ranking.length)].id);
+      queuedSteps += step;
+      cycleShip();
     };
   }
   readout.onclick = details;
@@ -249,6 +358,7 @@ async function boot() {
     if (next !== undefined) select(next);
   }
   function select(i) {
+    cancelTap();
     const next = mod(i, rows.length);
     if (selected !== next) {
       const old = selected,
@@ -256,6 +366,7 @@ async function boot() {
       selected = next;
       flipped = !flipped;
       layout();
+      if (landed && hangar.active) hangar.glide(deck, preset, ar, selected);
       if (!landed && !travelling() && groups.orbit.includes(old)) startMove(side, false, old);
       else motion = null;
       showAt = motion ? arrivedAt + holdSeconds + zoomSeconds - 0.22 : 0;
@@ -350,7 +461,8 @@ async function boot() {
   turbo.onkeyup = () => pedal(false);
   const touches = new Map();
   let drag = null,
-    gap;
+    gap,
+    pinchOrigin;
   function spread() {
     const [a, b] = touches.values();
     return max(1, Math.hypot(a.x - b.x, a.y - b.y));
@@ -364,33 +476,79 @@ async function boot() {
     canvas.setPointerCapture(e.pointerId);
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size === 2) {
+      cancelTap();
+      clearHover();
+      hangar.release(e.timeStamp);
       gap = spread();
+      const [a, b] = touches.values();
+      const x = (a.x + b.x) / 2,
+        y = (a.y + b.y) / 2;
+      pinchOrigin = { x, y, id: pick(x, y)?.i ?? (small ? selected : null) };
       drag = null;
       return;
     }
-    drag = [e.clientX, e.clientY];
+    const id = pick(e.clientX, e.clientY)?.i;
+    drag = { x: e.clientX, y: e.clientY, moved: false, id, touch: e.pointerType === 'touch' };
+    if (landed && drag.touch && id != null) {
+      const heldShip = drag;
+      drag.hold = setTimeout(() => {
+        if (drag !== heldShip) return;
+        drag.held = true;
+        cancelTap();
+      }, 320);
+    }
+    if (canMove()) hangar.dragStart(id, e.timeStamp);
   };
   canvas.onpointermove = (e) => {
+    if (e.pointerType !== 'touch') cursor = { x: e.clientX, y: e.clientY };
     const pt = touches.get(e.pointerId);
     if (!pt) {
-      canvas.style.cursor = pick(e.clientX, e.clientY) ? 'pointer' : 'grab';
+      canvas.style.cursor = pick(e.clientX, e.clientY)
+        ? 'pointer'
+        : landed && !canMove()
+          ? 'default'
+          : 'grab';
       return;
     }
-    canvas.style.cursor = 'grabbing';
+    const dx = e.clientX - pt.x,
+      dy = e.clientY - pt.y;
+    if (drag && !drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) >= 6) {
+      drag.moved = true;
+      clearTimeout(drag.hold);
+      cancelTap();
+    }
+    if (!landed || canMove()) canvas.style.cursor = 'grabbing';
     pt.x = e.clientX;
     pt.y = e.clientY;
     if (touches.size === 2) {
       const d = spread();
-      zoom = clamp((zoom * gap) / d, 0.7, 1.34);
+      if (canMove()) {
+        hangar.zoom(deck, preset, ar, gap / d, pinchOrigin.id);
+        const [a, b] = touches.values();
+        const x = (a.x + b.x) / 2,
+          y = (a.y + b.y) / 2;
+        if (Math.hypot(x - pinchOrigin.x, y - pinchOrigin.y) > 5) {
+          const scale = 15 / innerHeight;
+          hangar.pan((pinchOrigin.x - x) * scale, (y - pinchOrigin.y) * scale);
+          pinchOrigin.x = x;
+          pinchOrigin.y = y;
+        }
+      } else if (!landed) zoom = clamp((zoom * gap) / d, 0.7, 1.34);
       gap = d;
+    } else if (drag?.moved && canMove()) {
+      const gain = 5 / Math.min(innerWidth, innerHeight);
+      hangar.dragMove(deck, preset, ar, dx * gain, dy * gain * 0.63, e.timeStamp);
     } else if (drag && !landed)
       aim.set(
-        clamp(((pt.x - drag[0]) / innerWidth) * 3.8, -1, 1),
-        clamp(((drag[1] - pt.y) / innerHeight) * 4, -1, 1),
+        clamp(((pt.x - drag.x) / innerWidth) * 3.8, -1, 1),
+        clamp(((drag.y - pt.y) / innerHeight) * 4, -1, 1),
       );
   };
   canvas.onlostpointercapture = (e) => {
+    hangar.release(e.timeStamp);
     touches.delete(e.pointerId);
+    clearTimeout(drag?.hold);
+
     drag = null;
     aim.set(0, 0);
     canvas.style.cursor = '';
@@ -398,30 +556,60 @@ async function boot() {
   canvas.addEventListener(
     'wheel',
     (e) => {
-      if (landed) return;
       e.preventDefault();
-      zoom = clamp(zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.009 : 0.0015)), 0.7, 1.34);
+      const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
+      const scale = Math.exp(clamp(delta * (e.ctrlKey ? 0.009 : 0.0015), -1, 1));
+      if (canMove()) {
+        cancelTap();
+        hangar.zoom(deck, preset, ar, scale, pick(e.clientX, e.clientY)?.i);
+      } else if (!landed) zoom = clamp(zoom / scale, 0.7, 1.34);
     },
     { passive: false },
   );
   addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || account.open) return;
+    if (
+      e.metaKey ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.repeat ||
+      document.body.classList.contains('waiting') ||
+      document.querySelector('dialog[open]')
+    )
+      return;
+    if (landed && preset !== 2 && e.key.toLowerCase() === 'v')
+      chooseScene((outlook.to + 1) % scenes.length);
+    if (e.key === 'Escape' && !$('#windowChoices').hidden) {
+      closeWindows();
+      windowButton.focus();
+      return;
+    }
     if (e.key.toLowerCase() === 'h') $('#transfer').click();
     if (travelling()) return;
-    if (e.key === 'Escape') showMenu(false);
+    if (canMove() && ['w', 'a', 's', 'd'].includes(e.key.toLowerCase())) {
+      hangar.start(deck, preset, ar);
+      hangar.keys.add(e.key.toLowerCase());
+    }
+    if (e.key === 'Escape') {
+      if (menu.hidden && landed) setCamera(preset);
+      showMenu(false);
+    }
     if (landed && e.key === 'Enter' && document.activeElement.tagName !== 'BUTTON') details();
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') stepPilot(e.key === 'ArrowRight' ? 1 : -1);
     if (!landed && (e.key === 'Shift' || e.key === 'ArrowUp')) pedal(true);
-    if (!landed && e.key === 'c') $('#cam').click();
+    if (e.key.toLowerCase() === 'c') landed ? setCamera((preset + 1) % 3) : $('#cam').click();
     if (e.key === ' ' && document.activeElement.tagName !== 'BUTTON') {
       e.preventDefault();
       togglePause();
     }
   });
   addEventListener('keyup', (e) => {
+    hangar.keys.delete(e.key.toLowerCase());
     if (e.key === 'Shift' || e.key === 'ArrowUp') pedal(false);
   });
   addEventListener('blur', () => {
+    clearHover();
+    hangar.keys.clear();
+    cancelTap();
     pedal(false);
     aim.set(0, 0);
   });
@@ -562,6 +750,20 @@ async function boot() {
     b.append(name, result);
     b.title = r.name + (wing ? ' • Take the lead camera' : ' • View stats');
     b.setAttribute('aria-current', id === selected);
+    if (!wing) {
+      b.onpointerenter = (e) => {
+        if (e.pointerType !== 'touch') plateHover = id;
+      };
+      b.onpointerleave = () => {
+        if (plateHover === id) plateHover = undefined;
+      };
+      b.onfocus = () => {
+        if (b.matches(':focus-visible')) plateFocus = id;
+      };
+      b.onblur = () => {
+        if (plateFocus === id) plateFocus = undefined;
+      };
+    }
     b.onclick = () => {
       select(id);
       if (!wing) details();
@@ -577,18 +779,27 @@ async function boot() {
     document.body.classList.toggle('travelling', travelling());
     document.body.classList.toggle('landed', landed);
     const deckIds = groups.hangar;
-    deck = deckLayout(deckIds, selected, innerWidth, innerHeight);
+    deck = deckLayout(deckIds, selected, innerWidth, innerHeight, groups.scored);
+    plateFocus = plateHover = undefined;
+    deck.heat = new Float32Array(12); // three rows of up to four pads
+    $('#deck').classList.toggle('compact', deck.rows === 3);
+    $('#sortBay').textContent = sortMetric === 'week_pnl' ? 'Weekly P&L ↓' : 'Return ↓';
+    $('#sortBay').disabled = groups.scored < 2;
     deck.selected = deck.deck.findIndex((slot) => slot.id === selected);
     $('#station').textContent = groups.orbit.length
       ? 'Launch bay · ' + deckIds.length
-      : 'Awaiting first trade';
+      : data.schedule.phase === 'done'
+        ? 'Week closed'
+        : data.schedule.phase === 'pre'
+          ? 'Awaiting the open'
+          : 'Awaiting first trade';
     $('#pages').hidden = deck.pages < 2;
     $('#fraction').textContent = deck.page + 1 + ' / ' + deck.pages;
-    const labels = deck.deck.map(({ id, x, y }) => {
+    const labels = deck.deck.map((slot) => {
+      const { id } = slot;
       const b = nameplate(id, false);
-      b.style.left = x * 100 + '%';
-      b.style.top = (y + (deck.rows === 1 && innerHeight < 510 ? 0.15 : 0.235 / deck.rows)) * 100 + '%';
-      b.style.maxWidth = 91 / deck.cols + 'vw';
+      slot.label = b;
+      b.style.maxWidth = 84 / deck.cols + 'vw';
       return b;
     });
     $('#deck').replaceChildren(...labels);
@@ -597,8 +808,77 @@ async function boot() {
     $('#wingmen').replaceChildren(...wingButtons.values());
   }
   function switchBay(direction) {
-    select(groups.hangar[mod(deck.page + direction, deck.pages) * deck.capacity]);
+    select(deck.first[mod(deck.page + direction, deck.pages)]);
   }
+  const windowPicker = $('#windowPicker');
+  const windowButton = $('#windowButton');
+  const scenes = [...windowPicker.querySelectorAll('#windowChoices button')];
+  const startScene = new URLSearchParams(location.search).get('sky');
+  const initial = Math.max(
+    0,
+    scenes.findIndex((b) => b.dataset.sky === startScene),
+  );
+  const outlook = { from: initial, to: initial, mix: 1 };
+  function closeWindows() {
+    $('#windowChoices').hidden = true;
+    windowButton.setAttribute('aria-expanded', 'false');
+  }
+  function chooseScene(i) {
+    if (i !== outlook.to) {
+      outlook.from = outlook.mix < 0.5 ? outlook.from : outlook.to;
+      outlook.to = i;
+      outlook.mix = 0;
+    }
+    const label = scenes[i].textContent;
+    windowButton.dataset.sky = scenes[i].dataset.sky;
+    windowButton.querySelector('span').textContent = label;
+    windowButton.setAttribute('aria-label', 'Hangar windows, ' + label);
+    scenes.forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+    closeWindows();
+  }
+  chooseScene(initial);
+  windowButton.onclick = () => {
+    if (!$('#windowChoices').hidden) return closeWindows();
+    $('#windowChoices').hidden = false;
+    windowButton.setAttribute('aria-expanded', 'true');
+  };
+  scenes.forEach(
+    (b, i) =>
+      (b.onclick = () => {
+        chooseScene(i);
+        windowButton.focus();
+      }),
+  );
+  document.addEventListener('pointerdown', (e) => {
+    if (!windowPicker.contains(e.target)) closeWindows();
+  });
+  windowPicker.onfocusout = (e) => {
+    if (!windowPicker.contains(e.relatedTarget)) closeWindows();
+  };
+  const cameras = [...document.querySelectorAll('[data-angle]')];
+  const explore = $('#explore');
+  explore.onclick = () => {
+    if (hangar.active) setCamera(preset);
+    else if (canMove()) hangar.start(deck, preset, ar);
+  };
+  function setCamera(next) {
+    clearHover();
+    cancelTap();
+    hangar.reset();
+    closeWindows();
+    windowPicker.hidden = next === 2;
+    explore.hidden = next === 2;
+    preset = next;
+    change = { from: angle, elapsed: 0, duration: 0.86 + 0.28 * Math.abs(angle - next) };
+    for (const button of cameras) button.setAttribute('aria-pressed', +button.dataset.angle === preset);
+  }
+  for (const button of cameras) button.onclick = () => setCamera(+button.dataset.angle);
+  $('#sortBay').onclick = () => {
+    sortMetric = sortMetric === 'week_pnl' ? 'week_return' : 'week_pnl';
+    groups = levels(ranking, sortMetric, data.challenge?.podiumMaxPerPerson);
+    updateLevels();
+    drawMenu();
+  };
   $('#pageNext').onclick = () => switchBay(1);
   $('#pageBack').onclick = () => switchBay(-1);
   $('#transfer').onclick = () => {
@@ -607,9 +887,13 @@ async function boot() {
     if (ids.length) select(ids.includes(prior) ? prior : ids[0]);
   };
   function layout() {
-    groups = levels(ranking);
+    groups = levels(ranking, sortMetric, data.challenge?.podiumMaxPerPerson);
     const destination = groups.hangar.includes(selected);
     if (destination !== landed) {
+      cancelTap();
+      hangar.reset(true);
+      document.body.classList.remove('exploring');
+      closeWindows();
       landed = destination;
       $('#transit').textContent = landed ? 'Descending to hangar' : 'Returning to orbit';
       motion = null;
@@ -644,7 +928,9 @@ async function boot() {
     const match = rows.find((r) => r.url === current.url && r.name === current.name);
     if (!match && account.open) account.close();
     selected = match?.id ?? ranking[0].id;
+    cancelTap();
     if (replace) {
+      hangar.reset(true);
       lastFrame = new Map();
 
       motion = null;
@@ -684,92 +970,94 @@ async function boot() {
     drawMenu();
     pilotInfo();
   }
-  function scenario(event) {
-    if (!sim) return;
-    if (paused && !reduced.matches) togglePause();
-    if (event === 'reset') {
-      apply(simulation(board), true);
-      announce('Simulation reset');
-      return;
-    }
-    let id = selected;
-    if (event === 'pass') {
-      const wingmen = ranking.filter((r) => r.id !== selected && active(r));
-      const passer = wingmen.find((r) => r.rank > 3) || wingmen.at(-1);
-      if (!passer || passer.rank === 1) {
-        announce('Reset to restore the field for an overtake');
+  if (!PRODUCTION) {
+    function scenario(event) {
+      if (!sim) return;
+      if (paused && !reduced.matches) togglePause();
+      if (event === 'reset') {
+        apply(simulation(board), true);
+        announce('Simulation reset');
         return;
       }
-      id = passer.id;
-    }
-    const old = rows[id],
-      next = simulate(data, id, event);
-    if (event === 'idle') next.rows[id].flight = undefined;
-    apply(next, event === 'idle');
-    const r = rows[id];
-    const label = {
-      trade: 'Trade recorded',
-      gain: 'New weekly high',
-      loss: 'Losing trade',
-      risk: '12% room remaining',
-      breach: 'Limit breached · Engines off',
-      pass: 'Overtake',
-      idle: 'Awaiting first trade',
-    }[event];
-    const rank = old.rank && r.rank && old.rank !== r.rank ? ' · #' + old.rank + ' → #' + r.rank : '';
-    announce(r.name + ' · ' + label + rank);
-  }
-  for (const b of document.querySelectorAll('[data-sim]')) b.onclick = () => scenario(b.dataset.sim);
-  function asOf(s = '') {
-    $('#asof').textContent = 'Board snapshot · ' + new Date(board.generated_at).toLocaleString() + s;
-  }
-  async function refresh() {
-    if (sim || document.hidden || pollController) return;
-    const controller = new AbortController();
-    pollController = controller;
-    const timeout = setTimeout(() => controller.abort(), 12000);
-    try {
-      const res = await fetch(feed, {
-        cache: 'no-store',
-        credentials: 'omit',
-        signal: controller.signal,
-      });
-      if (!res.ok) throw Error(res.status);
-      const incoming = clean(await res.json());
-      if (sim || controller !== pollController) return;
-      if (Date.parse(incoming.generated_at) > Date.parse(board.generated_at)) {
-        board = incoming;
-        apply(structuredClone(board));
+      let id = selected;
+      if (event === 'pass') {
+        const wingmen = ranking.filter((r) => r.id !== selected && active(r));
+        const passer = wingmen.find((r) => r.rank > 3) || wingmen.at(-1);
+        if (!passer || passer.rank === 1) {
+          announce('Reset to restore the field for an overtake');
+          return;
+        }
+        id = passer.id;
       }
-      asOf();
-    } catch (e) {
-      if (!sim && controller === pollController) asOf(' · Refresh unavailable');
-    } finally {
-      clearTimeout(timeout);
-      if (controller === pollController) pollController = null;
+      const old = rows[id],
+        next = simulate(data, id, event);
+      if (event === 'idle') next.rows[id].flight = undefined;
+      apply(next, event === 'idle');
+      const r = rows[id];
+      const label = {
+        trade: 'Trade recorded',
+        gain: 'New weekly high',
+        loss: 'Losing trade',
+        risk: '12% room remaining',
+        breach: 'Limit breached · Engines off',
+        pass: 'Overtake',
+        idle: 'Awaiting first trade',
+      }[event];
+      const rank = old.rank && r.rank && old.rank !== r.rank ? ' · #' + old.rank + ' → #' + r.rank : '';
+      announce(r.name + ' · ' + label + rank);
     }
-  }
-  function mode(on) {
-    if (sim === on) return;
-    pollController?.abort();
-    pollController = null;
-    sim = on;
-    $('#sim').setAttribute('aria-pressed', on);
-    $('#board').setAttribute('aria-pressed', !on);
-    $('#tools').hidden = !on;
-    $('#asof').hidden = on;
-    $('#notice').classList.remove('show');
-    showMenu(false);
-    apply(sim ? simulation(board) : structuredClone(board), true);
-    if (!sim) {
-      asOf(' · Checking…');
-      refresh();
+    for (const b of document.querySelectorAll('[data-sim]')) b.onclick = () => scenario(b.dataset.sim);
+    function asOf(s = '') {
+      $('#asof').textContent = 'Board snapshot · ' + new Date(board.generated_at).toLocaleString() + s;
     }
+    async function refresh() {
+      if (sim || document.hidden || pollController) return;
+      const controller = new AbortController();
+      pollController = controller;
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      try {
+        const res = await fetch(feed, {
+          cache: 'no-store',
+          credentials: 'omit',
+          signal: controller.signal,
+        });
+        if (!res.ok) throw Error(res.status);
+        const incoming = clean(await res.json());
+        if (sim || controller !== pollController) return;
+        if (Date.parse(incoming.generated_at) > Date.parse(board.generated_at)) {
+          board = incoming;
+          apply(structuredClone(board));
+        }
+        asOf();
+      } catch (e) {
+        if (!sim && controller === pollController) asOf(' · Refresh unavailable');
+      } finally {
+        clearTimeout(timeout);
+        if (controller === pollController) pollController = null;
+      }
+    }
+    function mode(on) {
+      if (sim === on) return;
+      pollController?.abort();
+      pollController = null;
+      sim = on;
+      $('#sim').setAttribute('aria-pressed', on);
+      $('#board').setAttribute('aria-pressed', !on);
+      $('#tools').hidden = !on;
+      $('#asof').hidden = on;
+      $('#notice').classList.remove('show');
+      showMenu(false);
+      apply(sim ? simulation(board) : structuredClone(board), true);
+      if (!sim) {
+        asOf(' · Checking…');
+        refresh();
+      }
+    }
+    $('#sim').onclick = () => mode(true);
+    $('#board').onclick = () => mode(false);
+    setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange', refresh);
   }
-  $('#sim').onclick = () => mode(true);
-  $('#board').onclick = () => mode(false);
-  setInterval(refresh, 60000);
-  document.addEventListener('visibilitychange', refresh);
   // Time the lead close-up from the end of the turn, on the same paused clock.
   const holdSeconds = 0.1,
     zoomSeconds = 1.12;
@@ -929,32 +1217,109 @@ async function boot() {
     lastFrame = frame;
   }
 
+  function projectDeck(dt) {
+    if (change) {
+      change.elapsed += dt;
+      const u = paused || reduced.matches ? 1 : min(1, change.elapsed / change.duration);
+      angle = lerp(change.from, preset, ease(u));
+      if (u === 1) change = null;
+    }
+    // Return to the sunset horizon before climbing out through the clouds.
+    const step = angle * ease(clamp((descent - 0.7) / 0.3, 0, 1));
+    deck.eye = hangar.step(deck, dt, paused || reduced.matches);
+    if (deck.eye) deck.eye.focal = focal;
+    if (!!deck.eye !== (explore.getAttribute('aria-pressed') === 'true')) {
+      document.body.classList.toggle('exploring', !!deck.eye);
+      explore.setAttribute('aria-pressed', !!deck.eye);
+      explore.querySelector('span').textContent = deck.eye ? 'Reset' : 'Explore';
+      explore.title = deck.eye
+        ? 'Restore this view (Esc)'
+        : 'Explore the hangar · Drag to orbit, scroll to zoom, WASD to move';
+    }
+    outlook.mix = paused || reduced.matches ? 1 : min(1, outlook.mix + dt / 0.82);
+    deck.outlook = outlook;
+    highlightDeck(dt);
+    if (deck.angle === step) return;
+    deck.angle = step;
+    const tilt = step * 0.5;
+    deck.camera = deckCamera(deck, innerWidth, innerHeight, tilt);
+    deck.lines = projectRows(deck, deck.camera, innerWidth, innerHeight);
+    const titleY = min(0.25, deck.camera.top - 0.073);
+    if (innerWidth > 680 && innerHeight > 510) {
+      $('#terminal').style.top = titleY * 100 + '%';
+      $('#bayTools').style.top = (titleY + 0.006) * 100 + '%';
+    } else {
+      $('#terminal').style.top = '';
+      $('#bayTools').style.top = '';
+    }
+    for (const slot of deck.deck) {
+      const line = deck.lines[slot.row];
+      slot.horizontal = ((slot.x - 0.5) * deck.cols) / 0.94;
+      slot.cx = 0.5 + slot.horizontal * line.spacing;
+      slot.label.style.left = slot.cx * 100 + '%';
+      slot.label.style.top = line.label * 100 + '%';
+    }
+  }
   function drawDeck(t) {
     const brake = 1 - ease(clamp((descent - 0.57) / 0.43, 0, 1));
     const factor = 1 + 0.72 * brake;
-    const size = min((0.94 * ar) / deck.cols, (0.525 / deck.rows) * 1.82, 0.54);
-    const radius = min(((0.94 * ar) / deck.cols) * 0.422, (0.525 / deck.rows) * 0.77, 0.228);
+    const step = deck.angle,
+      launch = min(1, step),
+      above = max(0, step - 1);
+    const pitch = lerp(0.445, small ? 0.94 : 0.81, launch) + above * (PI / 2 - (small ? 0.94 : 0.81));
     for (const [k, slot] of deck.deck.entries()) {
-      const { id, x, y } = slot;
+      const { id, cx, row, horizontal } = slot,
+        line = deck.lines[row];
       const a = sin(t * 0.54 + k * 1.25);
-      const depth = (5.82 * factor) / size;
-      const lateral = ((x - 0.5) * ar) / factor;
-      const elevation =
-        0.165 +
-        (0.335 - y - 0.19 * brake) / factor +
-        0.013 +
-        0.004 * a +
-        (innerHeight < 510 ? 0.035 : 0);
-      const yaw = (x > 0.5 ? 0.63 : -0.63) + 0.088 * a;
-      world.dock(model(id), depth, lateral, elevation, yaw, t);
+      const depth = (5.82 * factor) / line.size;
+      const lateral = ((cx - 0.5) * ar) / factor;
+      const elevation = 0.165 + (0.335 - line.center - 0.19 * brake) / factor + 0.003 * a * (1 - above);
+      const lane = laneAngle((cx - 0.5) * ar, line.center, focal, 0.445);
+      const yaw = PI + lerp(lane, horizontal * 0.18 * (1 - above), launch);
+      const item = model(id),
+        camera = deck.eye;
+      const spin = hangar.spin(id) * (1 - above);
+      const heat = deck.heat[k];
+      const lift = paused || reduced.matches ? 0 : heat * (1 - above) * 0.31;
+      world.dock(
+        item,
+        depth,
+        lateral,
+        elevation + lift / depth,
+        yaw + spin,
+        PI + spin + launch * horizontal * 0.18 * (1 - above),
+        t,
+        pitch,
+        camera,
+        berth(deck, slot),
+        1.16 + 0.036 * a + lift,
+        heat,
+        lift,
+      );
+      if (!item.ship.isEnabled()) continue;
+      const p = item.ship.position;
+      const ratio = focal / -p.z;
+      const r = (ratio * item.ship.scaling.x) / item.model.fit.scale;
+      if (camera) {
+        hitZones.push({
+          i: id,
+          depth: -p.z,
+          x: 0.5 + (p.x * ratio) / ar,
+          y: 0.5 - (p.y - lift * camera.level) * ratio,
+          w: (1.88 * r) / ar,
+          h: (0.94 + camera.down) * r,
+        });
+        continue;
+      }
       hitZones.push({
         i: id,
         x: 0.5 + lateral / ar,
         y: 0.5 - elevation,
-        w: 0.43 / deck.cols,
-        h: min(radius * 0.76, 0.115),
+        w: preset === 2 ? line.spacing * 0.46 : min(line.spacing * 0.46, (2.15 * r) / ar),
+        h: min(line.radius, deck.camera.rowHeight * 0.43),
       });
     }
+    if (deck.eye) hitZones.sort((a, b) => a.depth - b.depth);
   }
   // The same lead model dives through the atmosphere and reappears on ascent.
   function passage(t) {
@@ -996,7 +1361,13 @@ async function boot() {
       }
     }
   }
-  selected = ranking[0].id;
+  if (location.hash === '#launch') {
+    angle = 1;
+    setCamera(1);
+  }
+  selected = ['#hangar', '#launch'].includes(location.hash)
+    ? (levels(ranking, sortMetric, data.challenge?.podiumMaxPerPerson).hangar[0] ?? ranking[0].id)
+    : ranking[0].id;
   layout();
   descent = landed ? 1 : 0;
   document.body.classList.remove('travelling');
@@ -1005,7 +1376,12 @@ async function boot() {
   function render(now) {
     let dt = prev ? clamp((now - prev) * 0.001, 0, 0.064) : 0;
     prev = now;
-    if (document.hidden || account.open) return;
+    if (
+      document.hidden ||
+      document.querySelector('dialog[open]') ||
+      document.body.classList.contains('waiting')
+    )
+      return;
     if (!paused) {
       enginePower = damp(enginePower, held ? 1 : 0, held ? 3.35 : 2.6, dt);
       elapsed += dt;
@@ -1030,8 +1406,9 @@ async function boot() {
       veil.style.opacity = String(ease(clamp((0.14 - abs(descent - 0.55)) / 0.12, 0, 1)));
     }
     const rush = sin(descent * PI);
+    if (descent > 0 || landed) projectDeck(dt);
     world.sky(ar, t, sp + rush * 0.86, orbit, x, y, view, descent, deck);
-    craft.forEach(({ ship }) => ship.setEnabled(false));
+    craft.forEach((item) => item.hide());
     hitZones.length = 0;
     if (live && !paused) {
       motor.frequency.setTargetAtTime(72 + sp * 284 + rush * 190, audio.currentTime, 0.09);
@@ -1045,10 +1422,15 @@ async function boot() {
   world.engine.runRenderLoop(() => render(performance.now()));
   // Let a local preview link open directly to the showcase.
   if (location.hash === '#ship') requestAnimationFrame(details);
+
+  return {
+    apply,
+    inspect(url) {
+      const target = rows.find((r) => r.url === url);
+      if (!target) return;
+      select(target.id);
+      descent = landed ? 1 : 0;
+      details();
+    },
+  };
 }
-boot().catch((e) => {
-  document.querySelector('#notice').textContent =
-    'Unable to start the flight. Check WebGL 2 in this browser.';
-  document.querySelector('#notice').classList.add('show');
-  throw e;
-});

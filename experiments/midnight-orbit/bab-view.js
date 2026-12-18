@@ -29,6 +29,8 @@ export function createViewer() {
     dirty,
     opening,
     pose,
+    frame,
+    flight,
     disabled;
   const touches = new Map();
   function reset() {
@@ -41,6 +43,7 @@ export function createViewer() {
   function setZoom(z) {
     zoom = clamp(z, 0.65, 2.5);
     dirty = true;
+    if (!output) return;
     output.textContent = Math.round(zoom * 100) + '%';
     const panel = host.closest('.display-case');
     panel.querySelector('[data-view=in]').disabled = zoom >= 2.5;
@@ -52,7 +55,7 @@ export function createViewer() {
     dirty = true;
   }
   function adjust(act) {
-    if (!item) return;
+    if (!item || flight) return;
     switch (act) {
       case 'reset':
         return reset();
@@ -75,7 +78,7 @@ export function createViewer() {
     return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
   }
   canvas.onpointerdown = (e) => {
-    if (e.button !== 0 || touches.size > 1) return;
+    if (flight || e.button !== 0 || touches.size > 1) return;
     canvas.setPointerCapture(e.pointerId);
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   };
@@ -96,6 +99,7 @@ export function createViewer() {
     (e) => {
       if (e.metaKey) return;
       e.preventDefault();
+      if (flight) return;
       const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvas.clientHeight : 1);
       setZoom(zoom * Math.exp(-pixels * (e.ctrlKey ? 0.009 : 0.0015)));
     },
@@ -104,12 +108,12 @@ export function createViewer() {
 
   // Keep initial camera distance through the turn. Only widen for a wing
   // that would otherwise leave the safe area. Exhaust never affects framing.
-  function orient() {
-    const s = item.ship;
-    pose = qx(pitch).multiply(qy(yaw));
-    s.rotationQuaternion = pose;
+  function fit(craft, rotation, initial, zoom) {
+    const s = craft.ship;
+    s.scaling.setAll(1);
+    s.rotationQuaternion = rotation;
     const mat = s.computeWorldMatrix(true).m,
-      pts = item.model.data.positions;
+      pts = craft.model.data.positions;
     let l = 99,
       r = -99,
       b = 99,
@@ -122,7 +126,7 @@ export function createViewer() {
       b = Math.min(b, y);
       top = Math.max(top, y);
     }
-    opening ??= { width: r - l, height: top - b };
+    const opening = initial ?? { width: r - l, height: top - b };
     const ar = W / H,
       h =
         Math.max(
@@ -133,11 +137,133 @@ export function createViewer() {
         ) / zoom;
     const cx = (r + l) / 2,
       cy = (b + top) / 2;
-    cam.orthoTop = cy + h / 2;
-    cam.orthoBottom = cy - h / 2;
-    cam.orthoLeft = cx - (h * ar) / 2;
-    cam.orthoRight = cx + (h * ar) / 2;
+    return { cx, cy, h, opening };
+  }
+  // Use the same orthographic volume for both hulls. Each keeps its own
+  // framing, even when the departing model was rotated or zoomed in.
+  function orient() {
+    pose = qx(pitch).multiply(qy(yaw));
+    frame = fit(item, pose, opening, zoom);
+    opening = frame.opening;
     dirty = false;
+  }
+  function place(craft, f, rotation, x, y, z, size, bob, tilt, thrust) {
+    const scale = 6 / f.h;
+    const s = craft.ship;
+    s.scaling.setAll(scale * size);
+    s.position.set(
+      6 * x - scale * f.cx * size,
+      6 * y + scale * (bob * Math.cos(tilt) - f.cy) * size,
+      -10 + z + scale * bob * Math.sin(tilt),
+    );
+    s.rotationQuaternion = rotation;
+    craft.update(t, 0.09, 0, 0.76, thrust);
+  }
+  function rested(rotation, off) {
+    return off
+      ? rotation.multiply(qx(-0.09)).multiply(qz(0.21))
+      : rotation.multiply(qz(reduced.matches ? 0 : 0.03 * Math.sin(t)));
+  }
+  const smooth = (a, b, p) => {
+    const u = clamp((p - a) / (b - a), 0, 1);
+    return u * u * (3 - 2 * u);
+  };
+  function fly(next, step, handoff, done) {
+    if (!item || !frame || reduced.matches || flight) return false;
+    touches.clear();
+    const incoming = w.create(next);
+    const arrival = qx(startPitch).multiply(qy(startYaw));
+    flight = {
+      from: item,
+      to: incoming,
+      step,
+      handoff,
+      done,
+      next,
+      elapsed: 0,
+      fromPose: item.ship.rotationQuaternion.clone(),
+      fromFrame: frame,
+      fromPitch: pitch,
+      fromYaw: yaw,
+      arrival,
+      toFrame: fit(incoming, arrival, null, 1),
+    };
+    return true;
+  }
+  function pass(dt, bob) {
+    const f = flight;
+    f.elapsed += dt;
+    const p = reduced.matches ? 1 : Math.min(1, f.elapsed / 1.28);
+    const side = f.step,
+      aspect = W / H;
+    // Bank across opposite sides of the frame at different depths.
+    const depart = smooth(0.11, 0.78, p),
+      enter = smooth(0, 0.73, p);
+    const sweep = qz(-side * 0.28)
+      .multiply(qy(-side * 1.45))
+      .multiply(qz(side * 0.68));
+    if (p < 0.78) {
+      const bank = Quaternion.Slerp(f.fromPose, sweep, smooth(0, 0.43, p));
+      const thrust = Math.sin(Math.PI * smooth(0, 0.76, p));
+      place(
+        f.from,
+        f.fromFrame,
+        bank,
+        -side * (0.58 * aspect + 0.51) * depart,
+        0.29 * depart,
+        -6 * depart,
+        1 - 0.62 * depart,
+        bob,
+        f.fromPitch,
+        thrust,
+      );
+    } else f.from.hide();
+    if (p >= 0.4 && item !== f.to) {
+      item = f.to;
+      key = JSON.stringify(craftKey(f.next));
+      reset();
+      disabled = !!f.next.drawdown?.breached;
+      f.handoff();
+      if (flight !== f) return;
+    }
+    const bank = Quaternion.Slerp(
+      sweep,
+      rested(f.arrival, !!f.next.drawdown?.breached),
+      smooth(0.3, 0.82, p),
+    );
+    const arrivalScale = 0.38 + 0.48 * enter + 0.14 * smooth(0.78, 1, p);
+    const thrust = Math.sin(Math.PI * smooth(0.09, 0.86, p));
+    place(
+      f.to,
+      f.toFrame,
+      bank,
+      side * (0.6 * aspect + 0.5) * (1 - enter),
+      -0.14 * (1 - enter) + 0.046 * Math.sin(Math.PI * enter),
+      -4 * (1 - enter),
+      arrivalScale,
+      bob,
+      startPitch,
+      thrust,
+    );
+    const drift = 1 - smooth(0, 0.84, p);
+    w.sky(
+      aspect,
+      t,
+      0,
+      t,
+      Math.sin(f.fromYaw - startYaw) * drift - side * 0.53 * Math.sin(Math.PI * p),
+      -Math.sin(f.fromPitch - startPitch) * drift,
+      1,
+    );
+    if (p === 1) {
+      f.from.dispose();
+      frame = f.toFrame;
+      pose = f.arrival;
+      opening = frame.opening;
+      dirty = false;
+      flight = null;
+      f.done();
+    }
   }
   const reduced = matchMedia('(prefers-reduced-motion:reduce)');
   function render() {
@@ -146,44 +272,67 @@ export function createViewer() {
       W = host.clientWidth;
       H = host.clientHeight;
       w.resize(W, H);
+      cam.orthoTop = 3;
+      cam.orthoBottom = -3;
+      cam.orthoLeft = (-3 * W) / H;
+      cam.orthoRight = (3 * W) / H;
+      if (flight) flight.toFrame = fit(flight.to, flight.arrival, null, 1);
       dirty = true;
     }
-    if (dirty) orient();
+    if (dirty && !flight) orient();
     const now = performance.now();
-    if (!reduced.matches) t += Math.min(0.06, (now - last) / 1000);
+    const dt = Math.min(0.075, (now - last) / 1000);
+    if (!reduced.matches) t += dt;
     last = now;
     const bob = reduced.matches ? 0 : 0.059 * Math.sin(1.5 * t);
-    item.ship.position.set(0, bob * Math.cos(pitch), -10 + bob * Math.sin(pitch));
-    item.ship.rotationQuaternion = disabled
-      ? pose.multiply(qx(-0.09)).multiply(qz(0.21))
-      : pose.multiply(qz(reduced.matches ? 0 : 0.03 * Math.sin(t)));
-    w.sky(W / H, t, 0, t, Math.sin(yaw - startYaw), -Math.sin(pitch - startPitch), 1);
-    item.update(t, 0.09, 0, 0.76);
+    if (flight) pass(dt, bob);
+    else {
+      place(item, frame, rested(pose, disabled), 0, 0, 0, 1, bob, pitch, 0);
+      w.sky(W / H, t, 0, t, Math.sin(yaw - startYaw), -Math.sin(pitch - startPitch), 1);
+    }
     w.scene.render();
   }
   function hide() {
     w.engine.stopRenderLoop(render);
+    if (flight) {
+      (flight.from === item ? flight.to : flight.from).dispose();
+      const cancelled = flight;
+      flight = null;
+      cancelled.done(true);
+    }
+    frame = null;
     item?.dispose();
     item = null;
     touches.clear();
     canvas.remove();
   }
+  let underside = false;
   function show(target, next) {
+    const flip = target.classList.contains('underside');
+    const sameSide = underside === flip;
+    underside = flip;
+    const keep = item && host === target && sameSide && !output;
+    const prev = keep && { yaw, pitch, zoom };
     const nextKey = JSON.stringify(craftKey(next));
     disabled = !!next.drawdown?.breached;
-    if (item && key === nextKey && host === target) {
+    if (sameSide && item && key === nextKey && host === target) {
       item.setTelemetry(next);
       return;
     }
     hide();
     key = nextKey;
     host = target;
-    output = host.closest('.display-case').querySelector('output');
+    output = host.closest('.display-case')?.querySelector('output');
     host.replaceChildren(canvas);
     item = w.create(next);
     reset();
+    if (prev) {
+      yaw = prev.yaw;
+      pitch = prev.pitch;
+      setZoom(prev.zoom);
+    } else if (flip) pitch = -1.17;
     last = performance.now();
     w.engine.runRenderLoop(render);
   }
-  return { show, hide, adjust };
+  return { show, hide, adjust, fly, turn: (delta) => orbit(delta, 0) };
 }

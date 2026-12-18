@@ -1,7 +1,8 @@
 import src from './earth.jpg';
 import space from './bab-space.glsl';
 import landing from './landing.glsl';
-const frag = space.replace('// LANDING', landing);
+import windows from './windows.glsl';
+const frag = space.replace('// LANDING', landing.replace('// WINDOWS', windows));
 let seed = 439;
 export const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 const bytes = Uint8Array.from({ length: 512 * 512 }, () => rnd() * 255);
@@ -87,7 +88,7 @@ import '@babylonjs/core/Engines/Extensions/engine.rawTexture.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
-import { Vector2, Vector4 } from '@babylonjs/core/Maths/math.vector.js';
+import { Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector.js';
 let cosmos;
 export function skybox(scene, exhibit) {
   const n = RawTexture.CreateRTexture(
@@ -129,6 +130,14 @@ export function skybox(scene, exhibit) {
         'drift',
         'descent',
         'bays',
+        'padHeat',
+        'outlook',
+        'lineA',
+        'lineB',
+        'lineC',
+        'walkEye',
+        'walkBasis',
+        'walkDeck',
       ],
       samplers: ['galaxy', 'earth', 'noiseTex'],
     },
@@ -141,7 +150,12 @@ export function skybox(scene, exhibit) {
     .setTexture('earth', earth)
     .setTexture('galaxy', galaxy);
   const drift = new Vector2(),
-    bays = new Vector4();
+    outlook = new Vector3(),
+    bays = new Vector4(),
+    origin = new Vector4(),
+    basis = new Vector4(),
+    floor = new Vector4(),
+    lanes = [new Vector4(), new Vector4(), new Vector4()];
   return (ar, t, sp, o, x, y, z, descent = 0, deck = null) => {
     mat
       .setFloat('aspect', ar)
@@ -150,7 +164,31 @@ export function skybox(scene, exhibit) {
       .setFloat('orbit', o * 0.0024)
       .setFloat('zoomOut', z)
       .setFloat('descent', descent);
-    if (deck) mat.setVector4('bays', bays.set(deck.cols, deck.rows, deck.deck.length, deck.selected));
+    if (deck?.lines) {
+      mat.setFloats('padHeat', deck.heat);
+      const { from, to, mix } = deck.outlook;
+      mat.setVector3('outlook', outlook.set(from, to, mix));
+      const eye = deck.eye;
+      mat.setVector4(
+        'walkEye',
+        eye ? origin.set(eye.x, eye.y, eye.z, eye.blend) : origin.set(0, 0, 0, 0),
+      );
+      if (eye) {
+        mat.setVector4('walkBasis', basis.set(eye.cos, eye.sin, eye.level, eye.down));
+        mat.setVector4('walkDeck', floor.set(eye.focal, eye.stride, deck.rows, deck.cols));
+      }
+      const { top, rowHeight, tilt } = deck.camera;
+      mat.setVector4('bays', bays.set(top, rowHeight, tilt, deck.selected));
+      for (const [i, key] of ['lineA', 'lineB', 'lineC'].entries()) {
+        const line = deck.lines[i];
+        mat.setVector4(
+          key,
+          line
+            ? lanes[i].set(line.pad, line.spacing, line.radius, line.count)
+            : lanes[i].set(0, 1, 1, 0),
+        );
+      }
+    }
     mat.setVector2(
       'drift',
       drift.set(x * 0.046 * Math.min(1, ar), exhibit ? 0.295 + 0.036 * y : y * 0.027),

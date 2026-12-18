@@ -1,38 +1,185 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="referrer" content="no-referrer" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Weekly Bot Challenge · Standings</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23141519'/%3E%3Cpath d='M4 25l4-9h4l-4 9zm7 0l7-16h4l-7 16zm7 0l9-21h4l-9 21z' fill='%23ff985c'/%3E%3C/svg%3E" />
-  <meta name="theme-color" content="#101115" />
-  <link rel="stylesheet" href="./src/challenge.css" />
-  <link rel="preload" href="./src/fonts/barlow-condensed-extrabold-italic.ttf" as="font" type="font/ttf" crossorigin />
-  <link rel="modulepreload" href="./src/podium-arena.mjs" fetchpriority="low" />
-</head>
-<body>
-  <div class="topbar"><nav class="nav" aria-label="Main">
-    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span id="brandName">Algo Traderz</span></a>
-    <div class="nav-actions">
-      <button class="join" id="hangarBtn" disabled><svg viewBox="0 0 40 32" aria-hidden="true"><path fill="currentColor" d="M20 1 24 12 35 26 39 29 26 24 23 26 20 23 17 26 14 24 1 29 5 26 16 12Z"/></svg>Hangar</button>
-      <button class="join" id="manageBtn">＋ Join challenge</button>
-    </div>
-  </nav></div>
-  <main class="page" id="app"><div class="empty">Loading standings…</div></main>
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Midnight Orbit • AlgoTraderz</title>
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+@font-face{font-family:BC;src:url(data:font/ttf;base64,FONT)}
+:root{color-scheme:dark;--pad:clamp(20px,3.4vw,70px);color:#eef6ff;font:600 11px ui-monospace,"SFMono-Regular",Menlo,monospace;letter-spacing:2px}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#060820;user-select:none}
+#flight{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#sky{height:58%;pointer-events:none}
+#drive{cursor:grab}
+#drive:active{cursor:grabbing}
+aside{background:radial-gradient(ellipse at center,transparent 47%,#0003155e 104%),linear-gradient(transparent 78%,#03051997);position:fixed;inset:0;pointer-events:none}
+header,footer{position:fixed;left:var(--pad);right:var(--pad);display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+header{top:clamp(18px,4vh,50px)}footer{bottom:clamp(18px,4vh,50px)}
+h1{display:flex;align-items:center;gap:11px;margin:0;font:italic 30px BC;letter-spacing:.02em;font-style:normal}
+h1 svg{width:39px;color:#91ccff}
+nav{display:flex;gap:8px}
+button{pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:50px;min-width:44px;height:44px;color:white;background:#0d143461;border:1px solid #e1efff35;cursor:pointer;touch-action:none;transition:background .18s;font:inherit;letter-spacing:1px}
+button:hover{background:#748fff38}
+button:active,#boost[aria-pressed=true]{background:#e24a88}
+button svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+button[aria-pressed=true] .off,button:not([aria-pressed=true]) .on{display:none}
+#boost{padding:0 19px}
+#speed{font:43px BC;letter-spacing:.012em;margin-right:6px}
+label{color:#b8d6ff}span{color:white}
+@media(max-width:620px){h1{font-size:22px;gap:7px}h1 svg{width:29px}#fs{display:none}button{min-width:40px;height:40px}#boost{padding:0 12px}#speed{font-size:32px}label{font-size:9px;letter-spacing:1px}}
 
-  <div class="overlay" id="overlay">
-    <div class="panel" id="panel" role="dialog" aria-modal="true" aria-label="Join the challenge"></div>
+h1{font:700 14px system-ui,sans-serif;letter-spacing:.245em;gap:9px;text-shadow:0 2px 16px #03061e}
+h1 b{font-weight:450;color:#acc2f6}h1 svg{width:44px}
+button{background:#0c14296e;backdrop-filter:blur(10px);border-color:#c2deff38}
+#flight{cursor:grab}
+#flight:active{cursor:grabbing}
+aside{background:linear-gradient(#01041b55,transparent 16%,transparent 76%,#00051cc4)}
+section{display:flex;align-items:center;gap:12px}
+#pilot{flex-direction:column;align-items:flex-start;gap:4px;border:0;background:none;backdrop-filter:none;height:auto;min-width:135px;padding:4px 6px}
+#hull{font:600 11px ui-monospace,"SFMono-Regular",Menlo,monospace;letter-spacing:.16em;color:#a7d6ff;text-transform:uppercase}
+#name{font:650 22px system-ui;letter-spacing:-.02em;line-height:1.15;white-space:nowrap}
+#pilot:hover strong{color:#addbff}
+#tips{position:absolute;left:50%;transform:translateX(-50%);color:#c4d6f5b8;font-size:10px;letter-spacing:.15em;pointer-events:none;text-shadow:0 1px 5px #030718}
+i{margin:0 6px;color:#95caff}
+#boost{background:linear-gradient(115deg,#6351bc80,#467aaf69);border-color:#b6cfff7a;letter-spacing:.14em}
+#boost:hover{border-color:white}
+#boost[aria-pressed=true],#cam[aria-pressed=true]{box-shadow:0 0 28px #9588ff82;background:#7569b9}
+#menu{position:fixed;left:var(--pad);bottom:calc(clamp(18px,4vh,50px) + 68px);width:min(338px,90vw);border:1px solid #afc2fc36;border-radius:16px;padding:8px;background:#060e25ec;backdrop-filter:blur(20px);max-height:65vh;overflow:auto}
+#menu button{background:none;backdrop-filter:none;display:flex;justify-content:space-between;width:100%;border:none;border-radius:9px;padding:0 12px;font:500 14px system-ui;letter-spacing:0}
+#menu button:hover,#menu button[aria-current=true]{background:#8cb9ff2b}
+#menu small{font:500 11px monospace;color:#a6c8f7;letter-spacing:.08em;text-transform:uppercase}
+@media(max-width:1030px){#tips{display:none}}
+@media(max-width:680px){
+ :root{--pad:16px}h1{font-size:10px;gap:5px;letter-spacing:.15em}h1 svg{width:30px}
+ header{top:max(16px,env(safe-area-inset-top))}footer{bottom:max(18px,env(safe-area-inset-bottom))}
+ section{gap:4px}#pilot{min-width:0;max-width:calc(100vw - 251px);overflow:hidden}
+ #name{font-size:16px;max-width:100%;text-overflow:ellipsis;overflow:hidden}
+ #hull{font-size:9px}button{min-width:36px;height:36px}#boost{padding:0 10px;font-size:10px;gap:3px}nav{gap:5px}
+}
+@media(max-width:374px){#cam{display:none}#pilot{max-width:calc(100vw - 201px)}}
+#hull::after{content:"⌄";padding-left:8px;color:#adbdff}
+#pilot[aria-expanded=true] #hull::after{content:"⌃"}
+#tips{color:#cedfffce}
+#name{max-width:275px;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:680px){#name{max-width:100%}#menu button{font-size:12px}}
+@media(max-width:1170px){#tips{display:none}}
+@media(max-width:580px){
+ #name{white-space:normal;overflow-wrap:anywhere;font-size:14px;line-height:1.18;text-align:left}
+ #pilot{max-width:calc(100vw - 222px);padding:4px 2px}
+ section{gap:3px}
+ #boost{padding:0 8px;letter-spacing:.05em;font-size:10px}
+ #hull{font-size:9px}
+}
+@media(max-width:374px){#pilot{max-width:calc(100vw - 185px)}}
+[hidden]{display:none!important}
+#modes,#tools{display:flex;pointer-events:auto;background:#070c20af;border:1px solid #b2d1ff30;border-radius:28px;padding:4px;backdrop-filter:blur(14px);gap:2px;position:absolute;left:50%;transform:translateX(-50%);align-items:center}
+#modes button,#tools button{background:none;backdrop-filter:none;border:0;letter-spacing:0;font:550 13px system-ui;height:34px;min-width:auto;padding:0 15px;color:#bbc5e5}
+#modes button[aria-pressed=true]{color:white;background:#5b769a47}
+#modes button[aria-pressed=true]::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--dot,#ffbd7c);box-shadow:0 0 8px var(--dot,#ffbd7c)}
+#board{--dot:#87dfef}
+#tools{position:fixed;top:calc(clamp(18px,4vh,50px) + 60px);width:max-content;max-width:96vw}
+#tools button{font-size:12px;gap:7px;color:#e2e6fb;padding:0 13px}
+#tools b{font:18px system-ui;color:#93ceff}
+#tools [data-sim=gain] b{color:#7df3c2}
+#tools [data-sim=loss] b,#tools [data-sim=breach] b{color:#ff8eab}
+#tools [data-sim=risk] b{color:#ffbc84}
+#tools button:hover,#modes button:hover{background:#8cb4ff33;color:white}
+#tools button:active{background:#9ca7ff60}
+#notice,#asof{position:fixed;top:calc(clamp(18px,4vh,50px) + 117px);left:50%;transform:translateX(-50%);padding:8px 15px;max-width:95vw;width:max-content;color:#ffe8c7;font:550 13px system-ui;letter-spacing:0;border-radius:14px;background:#0a0f25cc;pointer-events:none;opacity:0;transition:opacity .25s;text-align:center}
+#asof{top:calc(clamp(18px,4vh,50px) + 52px);font-size:11px;color:#ccdbf7;opacity:1}
+#notice.show{opacity:1}
+#readout{position:fixed;left:50%;top:79.5%;transform:translate(-50%,-50%);padding:9px 19px;display:grid;grid-template-columns:auto minmax(0,auto);column-gap:13px;row-gap:3px;text-align:left;border:1px solid #cae3ff24;border-radius:14px;height:auto;max-width:94vw;white-space:nowrap;background:linear-gradient(105deg,#0c142ddd,#0912289c);box-shadow:0 10px 32px #0004;transition:opacity .45s,border-color .2s}
+#readout:hover{border-color:#a6dfefaa}
+#readout.fading{pointer-events:none;opacity:0;transition-duration:.14s}
+#place{grid-row:span 2;align-self:center;font:34px BC;color:#93d9ff;letter-spacing:0}
+#readname{font:600 16px system-ui;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis}
+#result{font-size:13px;letter-spacing:.015em}
+.pos{color:#78ecc1!important}.neg{color:#ff97ac!important}.warn{color:#ffc47c!important}
+#tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#tags div{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font:600 11px system-ui;letter-spacing:0;background:#060816bc;padding:4px 9px;border-radius:7px}
+#menu button{height:40px}#menu small{letter-spacing:0}
+@media(max-width:825px){
+ #tools button{padding:0 7px;gap:4px;font-size:11px}
+ h1{font-size:11px;gap:6px;letter-spacing:.13em}
+ #modes button{font-size:12px;padding:0 10px}
+}
+@media(max-width:680px){
+ #modes{position:fixed;top:68px}
+ #modes button{height:28px}
+ #tools{display:grid;grid-template-columns:repeat(4,1fr);width:min(386px,96vw);top:116px;border-radius:18px;padding:4px}
+ #tools button{padding:0 2px;height:30px;font-size:11px}
+ #tools b{font-size:14px}
+ #notice{top:198px;font-size:12px}#asof{top:115px}
+ #readout{top:77%;padding:8px 15px}#readname{font-size:15px}
+ #result{font-size:12px}#name{font-size:13px}
+
+}
+@media(max-height:640px){
+ #readout{top:78%;padding:5px 11px}
+ #readname,#result{font-size:12px}
+ #place{font-size:24px}
+ #tips{display:none}
+ #tools{top:70px}
+ #notice{top:113px}
+}
+@media(max-width:680px) and (max-height:640px){
+ #modes{top:60px}#tools{top:102px}#notice{top:175px}
+}
+@media(max-height:455px) and (orientation:landscape){
+ #tools{display:flex;top:61px;width:max-content;padding:2px;gap:0}
+ #tools button{font-size:10px;padding:0 6px;height:25px}
+ #tools b{display:none}#notice{top:94px}
+ #modes{top:17px}#asof{top:64px}#readout{top:83%}
+ #name{display:none}
+}
+#readout{width:max-content;min-width:min(238px,92vw)}
+#result{white-space:nowrap}
+#readout #readname{max-width:calc(94vw - 105px)}
+#menu button{gap:8px}
+#menu small{flex-shrink:0}
+@media(max-width:680px){#readout{min-width:222px}}
+@media(max-width:420px){#menu button{height:39px}#tags div{font-size:10px}}
+FLIGHT_STYLE
+</style>
+<body>
+<!-- LIVE -->
+<canvas id="flight" aria-label="Drag to steer, scroll to zoom, hold Shift to boost. Use left and right arrows to change pilot."></canvas>
+<aside></aside><div id="veil"></div>
+<div id="wingmen"></div>
+<div id="deck"></div>
+<div id="terminal"><small id="station"></small><strong>Hangar</strong></div>
+<div id="bayTools"><button id="explore" aria-pressed="false" aria-label="Explore hangar or reset camera" title="Explore the hangar · Drag to orbit, scroll to zoom, WASD to move"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M16 8l-2.5 5.5L8 16l2.5-5.5Z"/></svg><span>Explore</span></button><button id="sortBay" title="Switch hangar order between weekly P&amp;L and return">Weekly P&amp;L ↓</button><div id="pages"><button id="pageBack" aria-label="Previous hangar bay">‹</button><span id="fraction"></span><button id="pageNext" aria-label="Next hangar bay">›</button></div></div>
+<div id="transit" role="status"></div>
+<header><h1><svg viewBox="0 0 46 40" fill="none" stroke-width="1.7"><circle cx="23" cy="20" r="14" stroke="#d6e7ff"/><path d="M28 9L17 25l6-2 6 2-1-16Z" fill="#cbaaff" transform="rotate(15 23 20)"/><path d="M9 21C-11 42 42 21 44 10Q45 5 33 9" stroke="#97caff"/></svg>MIDNIGHT <b>ORBIT</b></h1>
+<!-- MODES -->
+<nav>
+<div id="windowPicker">
+  <button id="windowButton" title="Change hangar windows (V)" aria-expanded="false" aria-controls="windowChoices">
+    <i></i><span></span><svg viewBox="0 0 20 20"><path d="M5 8l5 5 5-5"/></svg>
+  </button>
+  <div id="windowChoices" role="group" aria-label="Hangar windows" hidden>
+    <small>Windows <kbd>V</kbd></small>
+    <button data-sky="sunset"><i></i>Sunset</button>
+    <button data-sky="tide"><i></i>Lucent Tide</button>
+    <button data-sky="rose"><i></i>Rose Veil</button>
+    <button data-sky="drifters"><i></i>Drifters</button>
   </div>
-  <dialog id="hangar" aria-labelledby="hangarTitle"></dialog>
-  <dialog class="flight-panel featured" id="flightPanel" aria-labelledby="flightName">
-    <button class="flight-close" type="button" aria-label="Close account stats" autofocus>×</button>
-    <header class="flight-header">
+</div>
+<button id="sound" aria-label="Toggle soundtrack" title="Soundtrack" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="off" d="M17 9l5 6m0-6-5 6"/><path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
+<button id="pause" title="Pause" aria-label="Pause or resume"><svg viewBox="0 0 24 24"><path class="off" d="M8 5v14M16 5v14" stroke-width="3"/><path class="on" d="M7 5v14l12-7Z"/></svg></button>
+<button id="fs" aria-label="Fullscreen" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></svg></button>
+</nav></header>
+<!-- TOOLS -->
+<div id="asof" hidden></div>
+<div id="notice" role="status"></div>
+<div id="tags"></div>
+<button id="readout" aria-label="View account stats"><span id="place"></span><span id="readname"></span><span id="result"></span></button>
+<dialog class="flight-panel featured" id="details" aria-labelledby="flightName">
+    <button class="flight-close" id="close" type="button" aria-label="Close account stats" autofocus>×</button>
+    <div class="flight-header">
       <div class="flight-rank" aria-hidden="true"></div>
       <div><small id="flightPlace"></small><h2 id="flightName"></h2></div>
-    </header>
+    </div>
     <div class="display-case">
-      <div class="ship-view" tabindex="0" role="group" aria-label="Ship viewer. Use arrows to orbit, plus and minus to zoom, and 0 to reset."></div>
+      <div class="ship-view" tabindex="0" role="group" aria-label="Ship viewer. Use left and right to change ships, Shift and arrows to orbit, plus and minus to zoom, and 0 to reset."></div>
       <button class="cycle prev" aria-label="Previous ship" hidden>‹</button>
       <button class="cycle next" aria-label="Next ship" hidden>›</button>
       <div class="model-info">
@@ -53,717 +200,26 @@
     </div>
     <div class="flight-readouts">
       <div class="flight-heading"><h3>Performance</h3><small></small></div>
-      <dl class="flight-stats"></dl>
-      <a class="venture" id="ventureLink" target="_blank" rel="noreferrer">
+      <dl class="flight-stats" id="metrics"></dl>
+      <div id="footnote"></div>
+      <a class="venture" id="venture" target="_blank" rel="noreferrer">
         <strong>Venture out</strong><small id="flightDestination"></small><i aria-hidden="true">↗</i>
       </a>
     </div>
   </dialog>
-
-  <script type="module">
-    import { fetchShareStats, shareOf, shareAccountId, shareLabel } from "./src/share.mjs";
-    import { resolveWeek, weekSchedule } from "./src/calendar.mjs";
-    import { awaitingTrade, createLaunchBay, remainingFleet } from "./src/launch-bay.mjs";
-    import { computeMetrics, buildRow, rankByScope, challengeInfo, podiumOf } from "./src/leaderboard.mjs";
-    import { installHangar, installFlightViewer } from "./src/hangar.mjs";
-    import { trackFlights, recordKey } from "./src/fleet.mjs";
-    import { fetchRoster, eligibleForWeek, DISCORD_INVITE, MAX_ACCOUNTS_PER_PERSON } from "./src/roster.mjs";
-
-    const $ = (id) => document.getElementById(id);
-
-    /* ---------- formatting ---------- */
-    const money = (n, { sign = false } = {}) => {
-      if (n == null || !Number.isFinite(Number(n))) return "—";
-      const v = Number(n);
-      const abs = Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      if (v === 0) return "$" + abs;
-      return (v > 0 ? (sign ? "+" : "") : "-") + "$" + abs;
-    };
-    // Abbreviated account size: 150000 -> "$150k", 175000 -> "$175.5k".
-    const sizeShort = (n) => {
-      if (!Number.isFinite(Number(n))) return "—";
-      const v = Number(n);
-      return v >= 1000 ? "$" + +(v / 1000).toFixed(1) + "k" : "$" + v.toLocaleString();
-    };
-    const pct = (n) => {
-      if (n == null || !Number.isFinite(Number(n))) return "—";
-      const v = Number(n);
-      if (v === 0) return "0.00%";
-      const dp = Math.abs(v) < 0.1 ? 3 : 2;
-      return (v > 0 ? "+" : "-") + Math.abs(v).toFixed(dp) + "%";
-    };
-    const cls = (n) => (n > 0 ? "pos" : n < 0 ? "neg" : "zero");
-    const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-
-    /* ---------- render (scope-aware: overall or a single day) ---------- */
-    const MEDAL = { 1: "gold", 2: "silver", 3: "bronze" };
-    let DATA = null;      // full leaderboard object (rich rows + schedule)
-    let SCOPE = "overall"; // "overall" | day number — the time window
-    let METRIC = "pct";    // "pct" (% return) | "wpl" (week $) | "today" (today $)
-
-    // Between Friday's CME close and Sunday's rollover, the board flips to a champion
-    // celebration. GRACE_MS is how far before the next open we stop celebrating; it matches
-    // the calendar's 2h rollover lead, so the trophy hands straight off to the zeroed board
-    // for the new week (no window where last week's standings reappear).
-    const GRACE_MS = 2 * 60 * 60 * 1000;
-    let SHOW_BOARD = false; // user clicked "View full standings" — bypass the winner view
-    // Preview override: ?winner=1 forces the celebration on, ?winner=0 forces it off.
-    const WINNER_OVERRIDE = (() => {
-      const p = new URLSearchParams(location.search).get("winner");
-      return p == null ? null : p === "1" || p === "true";
-    })();
-
-    const daysOf = () => (DATA?.schedule?.days || []);
-    const dayState = (n) => daysOf().find((d) => d.day === n)?.state;
-
-    function masthead(schedule, status) {
-      const ch = DATA?.challenge || {};
-      $("brandName").textContent = ch.org || "Algo Traderz";
-      return `<header class="mast"><h1>${esc(ch.title || "Weekly Bot Challenge")}</h1>
-        <div class="week-info"><span><i class="signal${schedule.phase === "active" ? " live" : ""}"></i>${esc(status)}</span>
-        <span>${esc(weekRangeLabel(schedule))}</span></div></header>`;
-    }
-
-    // One session's trades and realized-P&L excursion: MFE is the highest the running net P&L
-    // reached, MAE the lowest, both from that session's open. A day tab shows its own session;
-    // Overall shows today's. Whole dollars; "—" without a trade list.
-    const exc = (n) => (n == null ? "—" : (n > 0 ? "+" : n < 0 ? "-" : "") + "$" + Math.abs(Math.round(n)).toLocaleString());
-    const dollars0 = (n) => "$" + Math.round(n).toLocaleString();
-    const ddDay = (dd) => dd?.breach_date ? new Date(dd.breach_date + "T12:00:00Z").toLocaleDateString(undefined, { weekday: "long" }) : "";
-
-    function sessionStats(row, session, champion = false) {
-      const today = session === "overall";
-      const current = today || champion;
-      return {
-        period: today ? "Today" : `Day ${session}`,
-        prefix: today ? "Today's" : `Day ${session}`,
-        pnl: current ? row.today_pnl : row.pnl,
-        percent: current ? row.today_return : row.return_pct,
-        trades: current ? row.today_trades : row.trades,
-        mfe: current ? row.today_mfe : row.mfe,
-        mae: current ? row.today_mae : row.mae
-      };
-    }
-
-    function accountStats(row, day, {includeToday = false} = {}) {
-      const stat = (label, value, tone = "", title = "") =>
-        `<div${title ? ` title="${esc(title)}"` : ""}><dt>${esc(label)}</dt><dd class="${tone}">${esc(value)}</dd></div>`;
-      const pnl = (period, value) => stat(period + " P&L", money(value, {sign:true}), cls(value));
-      const weeklyPnl = pnl("Weekly", row.week_pnl), dailyPnl = pnl(day.period, day.pnl);
-      const percent = (period, value) => stat(period + " return", pct(value), cls(value));
-      const dd = row.drawdown;
-      const room = dd?.breached ? "Breached" : dd?.cushion == null ? "—" : dollars0(dd.cushion);
-      const roomFraction = dd?.cushion != null && dd.mll > 0 ? dd.cushion / dd.mll : Infinity;
-      const roomTone = dd?.breached || roomFraction < .2 ? "neg" : roomFraction < .5 ? "warn" : "";
-      return [
-        weeklyPnl, percent("Weekly", row.week_return),
-        includeToday ? pnl("Today", row.today_pnl) + percent("Today's", row.today_return) : "",
-        dailyPnl, percent(day.prefix, day.percent),
-        stat(day.prefix + " MFE", exc(day.mfe), cls(day.mfe), "Highest running net P&L since the session opened"),
-        stat(day.prefix + " MAE", exc(day.mae), cls(day.mae), "Lowest running net P&L since the session opened"),
-        stat(day.prefix + " trades", day.trades ?? "—"),
-        stat("Room to limit", room, roomTone)
-      ].join("");
-    }
-
-    function metricLabel(row) {
-      if (METRIC === "wpl") return money(row.week_pnl, {sign:true});
-      if (METRIC === "today") return money(row.today_pnl, {sign:true});
-      return pct(row.return_pct);
-    }
-
-    // Keep the canvas and camera across polls, scope changes and the weekend handoff.
-    const arena = document.createElement("section");
-    arena.className = "arena";
-    arena.innerHTML = `<div class="stage"><div class="arena-tools"><h2 class="arena-title"></h2>
-      <div class="camera" role="group" aria-label="Camera controls"><span class="mouse-hint">Hover to ignite · Drag to orbit · Ctrl/⌘ + scroll to zoom</span><span class="touch-hint">Hold to ignite</span></div>
-      </div><span class="scene-loading" role="status">Loading algos</span>
-      <div class="ship-tag" hidden aria-hidden="true">
-        <div class="ship-readout">
-          <strong class="ship-handle"></strong>
-          <div class="ship-figures">
-            <span><small>Weekly P&amp;L</small><b class="ship-week"></b></span>
-            <span><small class="ship-day-label"></small><b class="ship-day"></b></span>
-          </div>
-        </div>
-      </div><span class="ring-key" title="A full ring is at least one full maximum loss allowance.">Inner ring · Room to loss limit</span></div><div class="nameplates"></div><div class="chase" hidden></div>`;
-    let engine, loadingArena, arenaRows = [], championArena = false;
-    let arenaSession = "overall";
-    const tag = arena.querySelector(".ship-tag");
-    const tags = [tag];
-    while (tags.length < 3) {
-      const side = tag.cloneNode(true);
-      side.classList.add("challenger");
-      tag.parentNode.append(side);
-      tags.push(side);
-    }
-    const plates = arena.querySelector(".nameplates");
-    const chase = arena.querySelector(".chase");
-    const chaseCanvases = () => Array.from(chase.querySelectorAll("canvas"));
-    const flight = $("flightPanel"), venture = $("ventureLink");
-    let flightSelection, flightRows = [];
-    const displayShip = installFlightViewer(flight);
-    const hangar = installHangar(() => DATA?.rows, (row, ship) => {
-      for (const item of [...CONFIG.participants, ...(DATA?.rows || [])]) {
-        if (recordKey(item) === recordKey(row)) item.ship = ship;
-      }
-      rosterAt = Date.now();
-      draw();
-    });
-
-    function fillFlight(row) {
-      const index = arenaRows.indexOf(row);
-      const onPodium = index >= 0;
-      const rank = onPodium ? index + 1 : row.traded && !row.drawdown?.breached ? row.rank : null;
-      const status = row.source === "error" ? "Data unavailable"
-        : !row.traded ? `No trades this ${SCOPE === "overall" ? "week" : "day"}`
-        : "Competing";
-      flight.style.setProperty("--medal", onPodium ? `var(--${MEDAL[index + 1]})` : "#79d8ff");
-      flight.querySelector(".flight-rank").textContent = rank ? String(rank).padStart(2, "0") : "—";
-      $("flightPlace").textContent = onPodium ? ["First place", "Second place", "Third place"][index] : row.drawdown?.breached ? "Breached · Powered down" : "Launch Bay · " + status;
-      $("flightName").textContent = row.name;
-      flight.querySelector(".flight-heading small").textContent = row.account_size ? sizeShort(row.account_size) + " account" : "";
-      const canCycle = flightRows.length > 1;
-      flight.querySelectorAll(".cycle").forEach(b => { b.hidden = !canCycle; });
-      displayShip(row);
-      const day = onPodium ? sessionStats(row, arenaSession, championArena) : sessionStats(row, SCOPE);
-      flight.querySelector(".flight-stats").innerHTML = accountStats(row, day);
-      venture.href = row.url;
-      $("flightDestination").textContent = shareOf(row)?.kind === "feed" ? "Account stats" : "TopstepX stats";
-    }
-    // Fleet order differs from standings and can change between polls. Match
-    // both fields so a link swap never silently redirects an open card.
-    function flightRow(name, url) {
-      return flightRows.find(row => row.name === name && row.url === url);
-    }
-    function syncFlight(rows) {
-      flightRows = rows.filter(r => r.url);
-      if (!flight.open) return;
-      const row = flightRow(flightSelection.name, flightSelection.url);
-      if (!row) flight.close();
-      else fillFlight(row);
-    }
-    function openFlight(row) {
-      if (!row?.url || flight.open) return;
-      flightSelection = { name: row.name, url: row.url };
-      fillFlight(row);
-      flight.showModal();
-    }
-    function cycleShip(step) {
-      const index = flightRows.findIndex(r => r.url === flightSelection.url && r.name === flightSelection.name);
-      if (index < 0 || flightRows.length < 2) return;
-      const row = flightRows[(index + step + flightRows.length) % flightRows.length];
-      flightSelection = { name: row.name, url: row.url };
-      fillFlight(row);
-    }
-    flight.querySelector(".prev").onclick = () => cycleShip(-1);
-    flight.querySelector(".next").onclick = () => cycleShip(1);
-    $("app").addEventListener("click", event => {
-      const ship = event.target.closest("button.ident, button.retired-ship");
-      if (ship && !event.defaultPrevented) openFlight(flightRow(ship.dataset.account, ship.dataset.share));
-    });
-    plates.addEventListener("click", event => {
-      const plate = event.target.closest("button.nameplate");
-      if (plate) openFlight(arenaRows[Number(plate.dataset.place)]);
-    });
-    chase.addEventListener("click", event => {
-      const pane = event.target.closest("button.chase-window");
-      if (pane) openFlight(arenaRows[Number(pane.dataset.place)]);
-    });
-    flight.querySelector(".flight-close").onclick = () => flight.close();
-    flight.addEventListener("click", event => {
-      if (event.target !== flight) return;
-      const rect = flight.getBoundingClientRect();
-      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) flight.close();
-    });
-    flight.addEventListener("close", () => {
-      if (flight.open) return;
-      const { url } = flightSelection;
-      flightSelection = null;
-      const trigger = Array.from($("app").querySelectorAll("button[data-share]")).find(button => button.dataset.share === url)
-        ?? Array.from($("app").querySelectorAll(".entry")).find(entry => entry.dataset.entry === url)?.querySelector("summary");
-      trigger?.focus({preventScroll:true});
-    });
-    function showTrader(index, engaged) {
-      for (const plate of arena.querySelector(".nameplates").children) {
-        plate.classList.toggle("is-active", engaged && Number(plate.dataset.place) === index);
-      }
-    }
-    function fillTag(tag, index) {
-      // The winner's circle has separate chase windows for the runners-up.
-      const row = championArena && index > 0 ? null : arenaRows[index];
-      tag.hidden = !row;
-      if (!row) return;
-      if (index === 0) tag.style.setProperty("--tag-color", "var(--gold)");
-      tag.querySelector(".ship-handle").textContent = row.name;
-      const day = sessionStats(row, arenaSession, championArena);
-      tag.querySelector(".ship-day-label").textContent = day.period + " P&L";
-      for (const [field, value] of [["ship-week", row.week_pnl], ["ship-day", day.pnl]]) {
-        const number = tag.querySelector("." + field);
-        number.className = field + " " + cls(value);
-        number.textContent = money(value, {sign:true});
-      }
-    }
-    let bay;
-    function releaseBay() {
-      bay?.dispose();
-      bay = null;
-    }
-
-    function mountBay(slot, rows, compact) {
-      // Both figures cover the week, even on a single-day podium.
-      if (compact) rows = rows.map(r => {
-        const week = r.overall;
-        if (!r.days_traded || !week || r.source === "error") return r;
-        return { ...r, figures: {
-          percent: pct(week.return_pct), pnl: money(week.pnl, {sign:true}), tone: cls(week.pnl)
-        }};
-      });
-      if (bay && bay.compact !== compact) releaseBay();
-      if (!bay) bay = createLaunchBay(slot, { ...DATA, rows }, refresh, compact);
-      else {
-        slot.replaceWith(bay.element);
-        bay.setRoster(rows);
-        bay.update(DATA.schedule.phase);
-      }
-    }
-
-    function mountCompetition(podium, waiting, multiple) {
-      if (bay && bay.week !== DATA.week.start) releaseBay();
-      if (waiting) {
-        mountBay($("arenaSlot"), DATA.rows, false);
-        return;
-      }
-      // Only animate a transition seen on this page. A first visit to a week
-      // already in progress goes straight to the actual ranking.
-      const live = DATA.schedule.phase !== "done";
-      if (bay && !bay.compact && podium[0] && live && !flight.open) {
-        const slot = $("arenaSlot");
-        slot.replaceWith(bay.element);
-        if (bay.launch(podium[0], multiple, () => { releaseBay(); draw(); })) return;
-        bay.element.replaceWith(slot);
-      }
-      mountArena(podium);
-      const others = live && podium.length ? remainingFleet(DATA.rows, podium) : [];
-      if (others.length) {
-        const slot = document.createElement("div");
-        arena.after(slot);
-        mountBay(slot, others, true);
-      } else releaseBay();
-    }
-
-    function mountArena(rows, champion = false, session = SCOPE) {
-      if (champion) releaseBay();
-      arenaRows = rows;
-      championArena = champion;
-      arenaSession = session;
-      tags.forEach(fillTag);
-      $("arenaSlot").replaceWith(arena);
-      arena.classList.toggle("solo", champion);
-      arena.querySelector(".arena-title").textContent = champion ? "Winner’s circle" : "Podium";
-      // The champion leaves the deck behind, so there's no loss-limit ring to explain.
-      arena.querySelector(".ring-key").hidden = champion || !rows.some(r => Number.isFinite(r.drawdown?.cushion) && r.drawdown.mll > 0);
-      plates.innerHTML = (champion ? [0] : [1,0,2]).map(i => {
-        const row = rows[i], tag = row?.url ? "button" : "div";
-        const room = row?.drawdown?.cushion;
-        const description = row ? esc(row.name + (Number.isFinite(room) ? " · "+dollars0(room)+" to loss limit" : "")) : "";
-        const day = row && sessionStats(row, session, champion);
-        const spoken = row ? `Place ${i+1}, ${row.name}, weekly P&L ${money(row.week_pnl,{sign:true})}, ${day.period} P&L ${money(day.pnl,{sign:true})}` : "";
-        const action = row?.url ? ` type="button" aria-haspopup="dialog" aria-controls="flightPanel" data-share="${esc(row.url)}" aria-label="${esc(spoken)}"` : "";
-        return `<${tag} data-place="${i}" title="${description}" class="nameplate ${MEDAL[i+1]}${row ? "" : " vacant"}"${action}>
-          <span class="place" aria-label="Place ${i+1}">${String(i+1).padStart(2,"0")}</span>
-          <span class="driver"><b>${esc(row?.name ?? "Open place")}</b>
-            <small>${row ? (champion ? pct(row.return_pct) : metricLabel(row)) : "—"}</small></span></${tag}>`;
-      }).join("");
-      // Beneath the champion, 2nd and 3rd chase on slower lanes in their own windows.
-      // Rebuild only when they change, so a poll keeps the canvases and keyboard focus.
-      const runners = champion ? rows.slice(1, 3).filter(Boolean) : [];
-      const chaseKey = JSON.stringify(runners.map(r => [r.name, r.url, r.return_pct, r.week_pnl, r.today_pnl, session]));
-      if (chase.dataset.key !== chaseKey) {
-        chase.dataset.key = chaseKey;
-        chase.innerHTML = runners.map((row, k) => {
-          const i = k + 1, tag = row.url ? "button" : "div";
-          const action = row.url ? ` type="button" aria-haspopup="dialog" aria-controls="flightPanel" data-share="${esc(row.url)}" aria-label="${esc(`Place ${i+1}, ${row.name}, weekly return ${pct(row.return_pct)}`)}"` : "";
-          const day = sessionStats(row, session, true);
-          const figure = (label, value) => `<span><small>${esc(label)}</small><b class="${cls(value)}">${money(value, {sign:true})}</b></span>`;
-          // Runner cards stay up, like the champion's; the engine pins each above its canopy.
-          return `<${tag} class="chase-window ${MEDAL[i+1]}" data-place="${i}"${action}>
-            <span class="chase-view"><canvas aria-hidden="true"></canvas>
-            <span class="scene-loading" aria-hidden="true"></span>
-            <span class="ship-tag" aria-hidden="true" style="--tag-color:var(--${MEDAL[i+1]})"><span class="ship-readout">
-              <strong class="ship-handle">${esc(row.name)}</strong>
-              <span class="ship-figures">${figure("Weekly P&L", row.week_pnl)}${figure(day.period + " P&L", day.pnl)}</span>
-            </span></span></span>
-            <span class="nameplate ${MEDAL[i+1]}"><span class="place">${String(i+1).padStart(2,"0")}</span>
-            <span class="driver"><b>${esc(row.name)}</b><small>${pct(row.return_pct)}</small></span></span></${tag}>`;
-        }).join("");
-      }
-      chase.hidden = !runners.length;
-      if (engine) { engine.update(rows, champion, chaseCanvases()); return; }
-      loadingArena ??= import("./src/podium-arena.mjs").then(({createArena}) => {
-        engine = createArena(arena.querySelector(".stage"), i => openFlight(arenaRows[i]), showTrader);
-        arena.classList.add("rendered");
-        engine.update(arenaRows, championArena, chaseCanvases());
-        // Pointer and keyboard users can also engage a ship from its nameplate.
-        const selectedPlate = () => {
-          const plate = plates.querySelector(".nameplate:not(.vacant):hover") || plates.querySelector(".nameplate:focus-visible");
-          engine.focusPlace(plate ? Number(plate.dataset.place) : undefined);
-        };
-        for (const event of ["pointerover", "pointerout", "focusin", "focusout"]) {
-          plates.addEventListener(event, () => queueMicrotask(selectedPlate));
-        }
-      }).catch(error => {
-        console.warn("3D podium unavailable", error);
-        arena.classList.remove("rendered");
-        arena.classList.add("unavailable");
-        engine = null;
-      });
-    }
-
-    function standingsEntry(row, podium, expanded) {
-      const place = podium.indexOf(row)+1;
-      const breached = row.drawdown?.breached, idle = !row.traded && !breached;
-      const amount = METRIC === "today" ? row.today_pnl : row.week_pnl;
-      const status = breached ? `Breached${ddDay(row.drawdown) ? " · "+ddDay(row.drawdown) : ""}` :
-        row.source === "error" ? "Data unavailable" : idle ? `No trades this ${SCOPE === "overall" ? "week" : "day"}` : "Competing";
-      const key = row.url || row.name;
-      const retired = breached && row.url ? `<button type="button" class="retired-ship" aria-haspopup="dialog" data-account="${esc(row.name)}" data-share="${esc(row.url)}">View stats</button>` : "";
-      return `<details class="entry" data-entry="${esc(key)}"${expanded.has(key) ? " open" : ""}>
-        <summary class="driver-row"><span class="posnum p${place}">${idle ? "—" : String(row.rank).padStart(2,"0")}</span>
-          <span class="driver-id"><b>${esc(row.name)}</b><small>${row.account_size != null ? sizeShort(row.account_size)+" account · " : ""}${esc(status)}</small></span>
-          <span class="cell ${cls(row.return_pct)}">${idle ? "—" : pct(row.return_pct)}</span>
-          <span class="cell ${cls(amount)}">${idle ? "—" : money(amount,{sign:true})}</span>
-          <span class="cell trades-col">${row.trades ?? "—"}</span><span class="arrow" aria-hidden="true">⌄</span></summary>
-        <dl class="details-stats">${accountStats(row, sessionStats(row, SCOPE), {includeToday: SCOPE !== "overall"})}</dl>${row.url ? `<a class="stats-link" href="${esc(row.url)}" target="_blank" rel="noreferrer">Account stats ↗</a>` : ""}${retired}</details>`;
-    }
-
-    function tabsHtml(days) {
-      const dayTabs = days.map((d) => {
-        const active = SCOPE === d.day ? " active" : "";
-        const dot = d.state === "live" ? `<span class="dot"></span>` : "";
-        return `<button class="daytab ${d.state}${active}" aria-label="Day ${d.day}" aria-pressed="${SCOPE === d.day}" data-scope="${d.day}"${d.state === "future" ? " disabled" : ""}><span class="day-long">Day </span>${d.day}${dot}</button>`;
-      }).join("");
-      const metricBtn = (m, label, title) =>
-        `<button class="scope-pill mini${METRIC === m ? " active" : ""}" aria-pressed="${METRIC === m}" data-metric="${m}" title="${title}">${label}</button>`;
-      return `<div class="scopebar">
-        <button class="scope-pill${SCOPE === "overall" ? " active" : ""}" data-scope="overall" aria-pressed="${SCOPE === "overall"}">Overall</button>
-        <div class="daytabs">${dayTabs}</div>
-      </div>
-      <div class="metricbar">
-        <span class="metriclabel">Rank by</span>
-        ${metricBtn("pct", "% Return", "Percent return on account size")}
-        ${metricBtn("wpl", "Weekly P&L", "Week-to-date P&amp;L ($)")}
-        ${metricBtn("today", "Today P&L", "Today&#39;s P&amp;L ($)")}
-      </div>`;
-    }
-
-    // ---------- champion celebration (Fri close → ~Sun open) ----------
-    // Driven off the live CME clock (not the snapshot) so it self-activates even if
-    // the board is served from the fallback JSON. Returns { sched, open } while the
-    // window is open, else null.
-    function celebrationState() {
-      if (WINNER_OVERRIDE === false) return null;
-      let sched;
-      try { sched = resolveWeek(CONFIG.challenge || {}).schedule; } catch { return null; }
-      const open = new Date(sched.weekEnd).getTime();
-      const active = WINNER_OVERRIDE === true || (sched.phase === "done" && Date.now() < open - GRACE_MS);
-      return active ? { sched, open } : null;
-    }
-    // "Week of Jul 6 – Jul 10" from the session's Mon..Fri trade dates.
-    function weekRangeLabel(sched) {
-      const days = sched?.days || [];
-      if (!days.length) return "";
-      const fmt = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric" });
-      return `Week of ${fmt(days[0].date)} – ${fmt(days[days.length - 1].date)}`;
-    }
-    // Counts down to the rollover, not the open — GRACE_MS earlier, the same instant this
-    // celebration ends. That's the deadline anyone can act on: the board is frozen until
-    // then (no joins, no swaps, no leaves), and joining reopens at rollover.
-    function nextOpenLabel(open) {
-      const ms = open - GRACE_MS - Date.now();
-      if (ms <= 0) return "Board rolling over…";
-      const totalMin = Math.floor(ms / 60000);
-      const d = Math.floor(totalMin / 1440), h = Math.floor((totalMin % 1440) / 60), m = totalMin % 60;
-      const parts = d ? `${d}d ${h}h` : `${h}h ${m}m`;
-      return `Board rolls over in <b>${parts}</b> — joining reopens then`;
-    }
-
-    // Render the champion view. Winner = top non-breached account by % return
-    // (breached accounts are disqualified). Returns false if there's no valid
-    // winner, so draw() can fall back to the normal board.
-    function drawWinner(rows, celeb) {
-      const ch = DATA.challenge || {};
-      const ranked = rankByScope(rows, "overall", celeb.sched.currentDay ?? 0, "pct");
-      // A champion must have actually competed — non-breached AND traded this week.
-      // A just-joined account with no data (0.00%) isn't a winner.
-      const survivors = ranked.filter((r) => !r.drawdown?.breached && (r.days_traded ?? 0) > 0 && Number.isFinite(Number(r.return_pct)));
-      const top = podiumOf(survivors, ch.podiumMaxPerPerson ?? 1);
-      const win = top[0];
-      if (!win) return false;
-      const runners = top.slice(1);
-      $("app").innerHTML = `
-        ${masthead(celeb.sched, "Week complete")}
-        <div id="arenaSlot"></div>
-        <section class="celebrate"><h2>Champion of the week · <span class="champ-name">${esc(win.name)}</span></h2>
-          <div class="champ-stats"><div class="champ-stat"><div class="cv ${cls(win.return_pct)}">${pct(win.return_pct)}</div><div class="ck">Return</div></div>
-          <div class="champ-stat"><div class="cv ${cls(win.week_pnl)}">${money(win.week_pnl,{sign:true})}</div><div class="ck">Weekly P&amp;L</div></div>
-          <div class="champ-stat"><div class="cv">${sizeShort(win.account_size)}</div><div class="ck">Account</div></div></div>
-          ${runners.length ? `<div class="runnersup">${runners.map((r,i) => {
-            const label = `${i===0?"2nd":"3rd"} · ${esc(r.name)} <span class="ru-ret">${pct(r.return_pct)}</span>`;
-            return r.url ? `<a class="ru" href="${esc(r.url)}" target="_blank" rel="noreferrer">${label}</a>` : `<span>${label}</span>`;
-          }).join("")}</div>` : ""}
-          <div class="nextweek">${nextOpenLabel(celeb.open)}</div>
-          <div><button class="see-standings" id="seeStandings">View full standings →</button></div>
-        </section>`;
-      mountArena(top, true, celeb.sched.currentDay || "overall");
-      syncFlight(top);
-      $("seeStandings").onclick = () => { SHOW_BOARD = true; draw(); };
-      return true;
-    }
-
-    function boardHeader(schedule, loading = false) {
-      const status = SCOPE === "overall"
-        ? schedule.phase === "pre" ? "Awaiting open" : schedule.phase === "done" ? "Week complete" : `Day ${schedule.currentDay} of ${schedule.totalDays ?? 5}`
-        : `Day ${SCOPE} · ${dayState(SCOPE) === "live" ? "Live" : "Final"}`;
-      return `${masthead(schedule, status)}
-        <div class="toolbar"${loading ? " inert" : ""}>${tabsHtml(schedule.days || [])}</div>`;
-    }
-
-    function draw() {
-      if (!DATA) return;
-      $("hangarBtn").disabled = !DATA.rows?.length && !CONFIG.participants.length;
-      if (SCOPE !== "overall" && (!dayState(SCOPE) || dayState(SCOPE) === "future")) SCOPE = "overall";
-      const celeb = celebrationState();
-      if (celeb && !SHOW_BOARD && drawWinner(DATA.rows || [], celeb)) return;
-      const ch = DATA.challenge || {};
-      const rows = rankByScope(DATA.rows || [], SCOPE, DATA.schedule?.currentDay ?? 0, METRIC);
-      // Only people who actually competed can hold a podium spot. Ranking already sinks
-      // the not-started accounts, but with a thin field they'd still fill the top 3 — a
-      // trophy and a LEADING pill on an account that hasn't placed a trade.
-      const contenders = rows.filter((r) => r.traded && !r.drawdown?.breached);
-      const podium = podiumOf(contenders, ch.podiumMaxPerPerson ?? 1);
-      const waiting = awaitingTrade(DATA, SCOPE);
-      const showInvite = !waiting && !contenders.length;
-      const preOpen = DATA.schedule?.phase === "pre";
-      // Pre-open is checked first: everyone is at zero in that window, so a board without
-      // results is the new week starting, not a dead challenge nobody has ever entered.
-      const card = preOpen
-        ? { title: "New week — everyone starts at zero",
-            sub: rows.length === 0
-              ? "Run <code>/join &lt;your TopstepX share link&gt;</code> in Discord to enter this week."
-              : "Entries carried over from last week. Trading opens at the CME open; results appear once the session gets going. Not in yet? <code>/join</code>." }
-        : rows.length === 0
-          ? { title: "No bots on the board yet",
-              sub: "Be the first — run <code>/join &lt;your TopstepX share link&gt;</code> in Discord." }
-          : rows.every(r => r.drawdown?.breached)
-            ? { title: "No eligible podium finishers", sub: "Every account reached its loss limit this week." }
-            : { title: SCOPE === "overall" ? "Waiting for the first result" : `No eligible results for Day ${SCOPE}`,
-                sub: "A podium place requires a traded account within its loss limit." };
-      const inviteCard = `<section class="empty-board">
-          <div class="eb-title">${card.title}</div>
-          <div class="eb-sub">${card.sub}</div>
-          <a class="btn primary linkbtn" href="${esc(DISCORD_INVITE)}" target="_blank" rel="noreferrer" style="margin-top:12px;">Open Discord →</a>
-        </section>`;
-      const rules = (ch.rules || []).map((r, i) => `<div class="chip${i > 0 ? " warn" : ""}">${esc(r)}</div>`).join("");
-      const updated = DATA.generated_at
-        ? new Date(DATA.generated_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
-        : "";
-      // Only when the user actively left an existing winner view (SHOW_BOARD) — not when
-      // the board is showing because there's no champion (empty roster / all breached).
-      const backBar = (celeb && SHOW_BOARD) ? `<div class="winner-return"><button class="see-standings" id="backWinner">🏆 Back to winner</button></div>` : "";
-
-      const expanded = new Set(Array.from(document.querySelectorAll("details.entry[open]"), e=>e.dataset.entry));
-      const focused = document.activeElement;
-      $("app").innerHTML = `
-        ${boardHeader(DATA.schedule)}
-        ${backBar}<div id="arenaSlot"></div>
-        <div class="board-title"><h2>Standings</h2><span class="meta">${rows.length} account${rows.length===1?"":"s"}</span></div>
-        ${showInvite ? inviteCard : ""}
-        ${rows.length ? `<section class="standings" aria-label="Ranked accounts">
-          <div class="stand-head" aria-hidden="true"><span>Rank</span><span>Competitor</span><span>Return</span><span>${METRIC==="today"?"Today":"Weekly"} P&amp;L</span><span class="trades-col">Trades</span><span></span></div>
-          ${rows.map(r=>standingsEntry(r,podium,expanded)).join("")}</section>` : ""}
-        ${rules ? `<section class="rules" aria-label="Challenge rules">${rules}</section>` : ""}
-        <footer>Last updated · ${esc(updated)}</footer>`;
-      mountCompetition(podium, waiting, contenders.length > 1);
-      syncFlight(rows);
-      if (focused?.matches(".nameplate[data-share]")) {
-        Array.from(plates.children).find(plate => plate.dataset.share === focused.dataset.share)?.focus({preventScroll:true});
-      }
-      for (const key of ["scope","metric"]) {
-        if (focused?.dataset[key]) $("app").querySelector(`[data-${key}="${CSS.escape(focused.dataset[key])}"]`)?.focus({preventScroll:true});
-      }
-
-      $("app").querySelectorAll("[data-scope]").forEach((b) => {
-        if (b.disabled) return;
-        b.onclick = () => { SCOPE = b.dataset.scope === "overall" ? "overall" : Number(b.dataset.scope); draw(); };
-      });
-      $("app").querySelectorAll("[data-metric]").forEach((b) => {
-        b.onclick = () => { METRIC = b.dataset.metric; draw(); };
-      });
-      const bw = $("backWinner"); if (bw) bw.onclick = () => { SHOW_BOARD = false; draw(); };
-    }
-    function showEmpty(msg) {
-      $("hangarBtn").disabled = true;
-      syncFlight([]);
-      $("app").innerHTML = `<div class="empty">${msg || "No standings yet."}</div>`;
-    }
-
-    /* ---------- roster: participants.json (seed) + Discord bot (self-serve) ---------- */
-    let CONFIG = { challenge: {}, participants: [] };
-
-    async function loadRoster() {
-      let challenge = {};
-      let base = [];
-      try {
-        const res = await fetch("./participants.json", { cache: "no-store" });
-        if (res.ok) {
-          const j = await res.json();
-          challenge = Array.isArray(j) ? {} : j.challenge ?? {};
-          base = Array.isArray(j) ? j : j.participants ?? [];
-        }
-      } catch {}
-      return { challenge, participants: await fetchRoster(base) };
-    }
-
-    /* ---------- build the board live from config (with snapshot fallback) ---------- */
-    async function buildLive(config) {
-      const ch = config.challenge || {};
-      const { schedule, range } = resolveWeek(ch);
-      // Scored field = those on the roster before this week closed. The Join panel still
-      // lists everyone, so a weekend joiner sees themselves on the roster while sitting out
-      // the week that already ended.
-      const rows = (await Promise.all(eligibleForWeek(config.participants || [], schedule).map(async (p) => {
-        const share = shareOf(p);
-        if (share == null) return null;
-        const accountId = shareAccountId(share);
-        try {
-          const metrics = computeMetrics(await fetchShareStats(share, range, { lean: true }), schedule.days, { currentDay: schedule.currentDay });
-          return buildRow(p, accountId, metrics, { source: "live" });
-        } catch {
-          return buildRow(p, accountId, {}, { source: "error" });
-        }
-      }))).filter(Boolean);
-      return {
-        generated_at: new Date().toISOString(),
-        week: { start: schedule.weekStart, end: schedule.weekEnd },
-        schedule: { currentDay: schedule.currentDay, totalDays: schedule.totalDays, phase: schedule.phase, days: schedule.days },
-        challenge: challengeInfo(ch),
-        rows
-      };
-    }
-
-    // The board polls every 60s, but the roster only changes when someone runs /join or
-    // /leave. Re-fetching it every cycle billed a KV list + a read-per-user on every tick of
-    // every open tab, which burned through Cloudflare's free-tier KV quota. P&L is what
-    // moves minute to minute; a new competitor showing up within 5 minutes is plenty.
-    const ROSTER_TTL_MS = 5 * 60 * 1000;
-    let rosterAt = 0;
-
-    async function refresh() {
-      try {
-        if (!rosterAt || Date.now() - rosterAt > ROSTER_TTL_MS) {
-          CONFIG = await loadRoster(); // pick up newly self-added players
-          rosterAt = Date.now();
-        }
-        // An empty roster is a valid state now (fresh week, nobody's joined yet) — build
-        // it live so the board shows the invite empty-state, not a stale snapshot.
-        const next = await buildLive(CONFIG);
-        trackFlights(next, DATA);
-        DATA = next;
-        draw();
-      } catch (e) {
-        try { DATA = await (await fetch("./data/leaderboard.json", { cache: "no-store" })).json(); draw(); }
-        catch { showEmpty("No standings yet. Join in Discord with <code>/join</code> — see the ＋ Join button."); }
-      }
-    }
-
-    /* ---------- manage panel (read-only; managing your link happens in Discord) ---------- */
-    function renderPanel() {
-      const ps = CONFIG.participants || [];
-      const podiumCap = challengeInfo(CONFIG.challenge).podiumMaxPerPerson;
-      const sched = weekSchedule();
-      const localClose = new Date(sched.mondayClose).toLocaleString(undefined, {
-        weekday: "short", hour: "numeric", minute: "2-digit", timeZoneName: "short"
-      });
-      const entryStatus = sched.phase === "done"
-        ? "<b>Entries are closed.</b> Joining and changes reopen at Sunday’s rollover, two hours before the open."
-        : sched.requiresZeroTrades
-          ? "<b>You can still join.</b> Monday’s session has closed. Only accounts with zero trades this week can enter before Friday’s close."
-          : `<b>Already traded?</b> Enter before Monday’s close (${esc(localClose)}). After that, only accounts with zero trades this week can enter.`;
-      const rosterHtml = ps.length ? ps.map((p) => {
-        const share = shareOf(p);
-        return `<div class="rrow">
-          <span class="rn">${esc(p.name || p.discord || "—")}</span>
-          <span class="rm">${share != null ? esc(shareLabel(share)) : "no link"}</span>
-        </div>`;
-      }).join("") : `<div class="hint">No entries yet.</div>`;
-
-      $("panel").innerHTML = `
-        <button class="close" id="closeBtn" aria-label="Close">×</button>
-        <h2>Join the weekly challenge</h2>
-        <ol class="join-steps">
-          <li>Open your account’s <b>Stats</b> page in TopstepX.</li>
-          <li>Turn on <b>Share</b> and copy the public link.</li>
-          <li>Type <code>/join</code> in Discord and select the command. Paste the URL into the <code>link</code> field and send.</li>
-        </ol>
-        <a class="btn primary linkbtn" href="${esc(DISCORD_INVITE)}" target="_blank" rel="noreferrer">Open Discord →</a>
-        <p class="entry-status">${entryStatus}</p>
-        <p class="hint">Use <code>/join</code> once per account, up to <b>${MAX_ACCOUNTS_PER_PERSON}</b> total. Leave the link blank for private help. All P&amp;L since Sunday’s open counts. Each account ranks separately. You can hold up to ${podiumCap} podium spot${podiumCap === 1 ? "" : "s"}.</p>
-        <div class="divider"></div>
-        <h2>Customize your ship</h2>
-        <p class="hint">Open Hangar, sign in with Discord, choose your account and select <strong>Save design</strong>. You can also use <code>/ship</code> in Discord.</p>
-        <h2>Returning traders</h2>
-        <p class="hint">Accounts that traded last week carry over automatically. Inactive ones drop off at Sunday’s rollover. Use <code>/join</code> to bring one back.</p>
-        <div class="cmds">
-          <div class="cmd"><code>/mylink</code><span class="cmd-h">Check your entries</span></div>
-          <div class="cmd"><code>/link</code><span class="cmd-h">Swap an account. Use <code>replace</code> to choose which one.</span></div>
-          <div class="cmd"><code>/leave</code><span class="cmd-h">Include a link to drop one account. Omit it to leave with all accounts.</span></div>
-        </div>
-        <p class="hint">Only accounts with zero trades this week can be swapped or dropped individually. Replacements follow the same entry rules. Leaving and rejoining restores all your accounts.</p>
-        <p class="hint">The board freezes from Friday’s close until Sunday’s rollover. Your public share link shows account size, P&amp;L and return.</p>
-
-        <div class="divider"></div>
-        <h2 style="font-size:16px; margin-bottom:10px;">On the board now · ${ps.length}</h2>
-        <div class="roster">${rosterHtml}</div>`;
-
-      $("closeBtn").onclick = closePanel;
-    }
-
-    function openPanel() {
-      renderPanel();
-      $("overlay").classList.add("open");
-      $("closeBtn").focus();
-    }
-    const closePanel = () => { $("overlay").classList.remove("open"); $("manageBtn").focus(); };
-    $("overlay").onkeydown = e => {
-      if (e.key === "Escape") closePanel();
-      if (e.key !== "Tab") return;
-      const controls = $("panel").querySelectorAll("button, a[href]");
-      const first = controls[0], last = controls[controls.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    };
-
-    $("manageBtn").onclick = openPanel;
-    $("overlay").onclick = (e) => { if (e.target === $("overlay")) closePanel(); };
-
-    /* ---------- init ---------- */
-    let refreshTimer = null;
-    async function init() {
-      // The clock and controls can paint while the roster and feeds are in flight.
-      const schedule = weekSchedule();
-      $("app").innerHTML = `
-        ${celebrationState() ? masthead(schedule, "Week complete") : boardHeader(schedule, true)}
-        <div class="arena${schedule.phase === "pre" ? " bay" : ""}">
-          <div class="stage"><span class="scene-loading" role="status">Loading standings</span></div>
-        </div>`;
-      await refresh(); // loads roster (participants.json + Discord bot) and builds the board
-      await hangar.resume();
-      // Keep the current (unfinished) day's P&L — and any new self-added players — in motion.
-      if (refreshTimer) clearInterval(refreshTimer);
-      refreshTimer = setInterval(refresh, 60000);
-    }
-    init();
-  </script>
-</body>
-</html>
+<footer>
+<section><button id="prev" title="Previous ship (←)" aria-label="Previous ship"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+<button id="pilot" aria-expanded="false" aria-controls="menu" title="Select ship"><span id="hull"></span><strong id="name"></strong></button>
+<button id="next" title="Next ship (→)" aria-label="Next ship"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></section>
+<button id="transfer" title="Travel between orbit and the hangar (H)">
+<svg viewBox="0 0 24 24"><path d="M5 6l7 6 7-6M5 12l7 6 7-6"/></svg>
+<strong>Hangar</strong><span></span></button>
+<nav><button id="cam" aria-label="Toggle wide view" title="Wide view (C)"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v12H2Z"/><circle cx="12" cy="13" r="3.7"/></svg></button>
+<button id="boost" title="Hold to boost (Shift)"><svg viewBox="0 0 24 24"><path d="M5 19l7-7 7 7M5 12l7-7 7 7"/></svg>BOOST</button></nav>
+<div id="views" role="group" aria-label="Hangar camera">
+<button data-angle="0" aria-pressed="true" title="Hangar deck"><svg viewBox="0 0 24 24"><path d="M2 15h20M5 19h14M6 15a6 6 0 0 1 12 0M12 3v2M4 6l2 2m14-2-2 2"/></svg>Deck</button>
+<button data-angle="1" aria-pressed="false" title="Original launch perspective"><svg viewBox="0 0 24 24"><path d="m3 20 6-16h6l6 16Z M12 7v2m0 3v4"/></svg>Launch</button>
+<button data-angle="2" aria-pressed="false" title="Overhead view"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>Above</button>
+</div></footer>
+<div id="menu" hidden></div>
+<script>SCRIPT_HERE</script></body></html>

@@ -33,6 +33,7 @@ const server = http.createServer((req, res) => {
   let pathname = decodeURIComponent(url.pathname);
   if (pathname === "/") pathname = "/index.html";
 
+  if (pathname === "/index.html") pathname = "/experiments/midnight-orbit/dist/index.html";
   const target = path.resolve(root, `.${pathname}`);
   if (!target.startsWith(root)) return send(res, 403, "Forbidden");
   if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return send(res, 404, "Not found");

@@ -7,6 +7,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
+import { eye } from './hangar.mjs';
 import { skybox } from './bab-sky.js';
 import { options, designOf } from '../../src/fleet.mjs';
 import { active } from './telemetry.mjs';
@@ -17,7 +18,11 @@ import tv from './thrust.vert';
 import tf from './thrust.frag';
 const hex = Color3.FromHexString,
   amber = hex('#ff8625');
-export async function unpack() {
+let ready;
+export function unpack() {
+  return (ready ??= decodeFleet());
+}
+async function decodeFleet() {
   await Promise.all(
     Object.values(fleet).map(async (m) => {
       const bytes = Uint8Array.from(atob(m.mesh), (c) => c.charCodeAt(0));
@@ -80,6 +85,18 @@ const shieldFrag = `precision highp float;
  void main(){float k=abs(dot(normalize(n),normalize(v)));
  float b=smoothstep(-.43,.43,n.y+.42*n.x);
  gl_FragColor=vec4(vec3(1.,.43,.15)*(.1+.9*b)*(.74+.22*sin(time*4.))*(exp(-k*6.)+.035),1.);}`;
+const mirrorFrag = `precision highp float;
+ varying vec3 N,P,obj;
+ varying float paintId;
+ uniform vec3 basePaint,accent;
+ uniform float strength;
+ void main(){
+   vec3 n=normalize(N),v=normalize(-P);
+   float rim=pow(1.-abs(dot(n,v)),2.);
+   vec3 tint=mix(basePaint,accent,step(.5,paintId));
+   vec3 c=.12*vec3(.4,.55,1.)+.5*sqrt(tint)+rim*vec3(.35,.49,.7);
+   gl_FragColor=vec4(c,strength*(.75+.25*sin(gl_FragCoord.y*2.3)));
+ }`;
 export function makeWorld(canvas, exhibit = false) {
   const engine = new Engine(
     canvas,
@@ -157,6 +174,45 @@ export function makeWorld(canvas, exhibit = false) {
     jet.material.setFloat('exhibit', +exhibit);
     const fuel = hex(options.engine[d.engine]),
       lag = Vector3.Zero();
+    let reflection;
+    function mirror(position, rotation, scale, strength) {
+      if (strength < 0.008) return;
+      if (!reflection) {
+        reflection = new Mesh('floor reflection', scene);
+        ship.geometry.applyToMesh(reflection);
+        reflection.isPickable = false;
+        const material = (reflection.material = new ShaderMaterial(
+          'polished floor',
+          scene,
+          { vertexSource: vs, fragmentSource: mirrorFrag },
+          {
+            attributes: ['position', 'normal', 'uv'],
+            uniforms: [
+              'world',
+              'worldViewProjection',
+              'pivot',
+              'bank',
+              'basePaint',
+              'accent',
+              'strength',
+            ],
+            needAlphaBlending: true,
+          },
+        ));
+        material
+          .setVector2('pivot', new Vector2(...model.pivot))
+          .setFloat('bank', 0.08)
+          .setColor3('basePaint', hex(options.primary[d.primary]).toLinearSpace())
+          .setColor3('accent', hex(options.accent[d.accent]).toLinearSpace());
+        material.backFaceCulling = false;
+        material.disableDepthWrite = true;
+      }
+      reflection.setEnabled(true);
+      reflection.position.set(position.x, position.y, -position.depth);
+      reflection.rotationQuaternion = rotation;
+      reflection.scaling.set(scale, -scale, scale);
+      reflection.material.setFloat('strength', strength);
+    }
     let shield,
       trail,
       prevTime = 0;
@@ -182,14 +238,19 @@ export function makeWorld(canvas, exhibit = false) {
       }
       shield?.setEnabled(!!low);
       mat.setFloat('off', +!!dd?.breached);
-      jet.setEnabled(active(row));
     }
     setTelemetry(row);
-    function update(t, bank, speed, throttle) {
+    function update(t, bank, speed, throttle, heat = 0) {
+      const competing = active(row);
+      jet.setEnabled(competing || (heat > 0.01 && !row.drawdown?.breached && row.source !== 'error'));
       const burst = Math.max(0, 1 - (Date.now() - (row.flight?.ignition || 0)) / 1800);
       const peak = Math.max(0, 1 - (Date.now() - (row.flight?.pulse || 0)) / 1100);
       mat.setFloat('bank', Math.abs(bank)).setFloat('pulse', peak * peak * 0.48);
-      const power = throttle + 0.11 * Math.min(2, Math.max(0, row.week_return || 0)) + 0.72 * burst;
+      const power =
+        (competing
+          ? throttle + 0.11 * Math.min(2, Math.max(0, row.week_return || 0)) + 0.72 * burst
+          : 0) +
+        heat * 0.98;
       const dt = t - prevTime;
       if (!trail || dt > 0.16 || dt < 0 || exhibit) trail = ship.position.clone();
       prevTime = t;
@@ -214,7 +275,13 @@ export function makeWorld(canvas, exhibit = false) {
       model,
       update,
       setTelemetry,
+      mirror,
+      hide() {
+        ship.setEnabled(false);
+        reflection?.setEnabled(false);
+      },
       dispose() {
+        reflection?.dispose(false, true);
         ship.dispose(false, true);
       },
     };
@@ -231,7 +298,7 @@ export function makeWorld(canvas, exhibit = false) {
   }
   // Face each pad toward its own line of sight. Outboard ships would otherwise
   // show their sides and the lower row would appear to stand on its nose.
-  function dock(m, dist, x, y, yaw, t) {
+  function dock(m, dist, x, y, yaw, worldYaw, t, pitch, camera, berth, height, heat, lift) {
     const s = m.ship;
     s.setEnabled(true);
     s.position.set(x * dist, y * dist, -dist / Math.tan(cam.fov / 2) / 2);
@@ -239,10 +306,36 @@ export function makeWorld(canvas, exhibit = false) {
     const horizontal = Math.atan2(axis.x, axis.z);
     const vertical = -Math.asin(axis.y);
     s.rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), horizontal)
-      .multiply(Quaternion.RotationAxis(Vector3.Right(), vertical + 0.445))
+      .multiply(Quaternion.RotationAxis(Vector3.Right(), vertical + pitch))
       .multiply(Quaternion.RotationAxis(Vector3.Up(), yaw));
     s.scaling.setAll(m.model.fit.scale / Math.sqrt(1 + 0.58 * x * x));
-    m.update(t, 0.08, 0, 0.29);
+    const nose = Quaternion.RotationAxis(Vector3.Right(), -0.39 * lift);
+    s.rotationQuaternion.multiplyInPlace(nose);
+    if (camera) {
+      const p = eye(camera, berth.x, height, berth.z);
+      const q = Quaternion.RotationAxis(Vector3.Right(), camera.pitch).multiply(
+        Quaternion.RotationAxis(Vector3.Up(), worldYaw - camera.yaw),
+      );
+      q.multiplyInPlace(nose);
+      const k = camera.blend,
+        scale = m.model.fit.scale;
+      Vector3.LerpToRef(s.position, new Vector3(p.x, p.y, -p.depth), k, s.position);
+      s.rotationQuaternion = Quaternion.Slerp(s.rotationQuaternion, q, k);
+      s.scaling.setAll((1 - k) * s.scaling.x + k * scale);
+      const near = Math.max(0, Math.min(1, (-s.position.z - 1.75) / 1.85));
+      if (near === 0) {
+        s.setEnabled(false);
+        return;
+      }
+      s.scaling.scaleInPlace(near);
+      m.mirror(
+        eye(camera, berth.x, -height, berth.z),
+        q,
+        scale * near,
+        Math.max(0, 1 - camera.down * 1.2) * 0.115 * k * k * near,
+      );
+    }
+    m.update(t, 0.08, 0, 0.29, heat);
   }
   function resize(w, h) {
     const ratio = Math.min(1.8, devicePixelRatio, Math.sqrt(2630000 / (w * h)));

@@ -1,14 +1,21 @@
 // Public viewer extracted from hangar.mjs
 import { designOf, hulls, titleCase } from '../../src/fleet.mjs';
 
+import { unpack } from './babylon.js';
 let viewer, loading, active;
-function showModel(target, row) {
+export function turnModel(delta) {
+  viewer?.turn(delta);
+}
+export function showModel(target, row) {
   active = target;
   if (viewer) {
     viewer.show(target, row);
     return;
   }
-  loading ??= import('./bab-view.js').then((m) => m.createViewer());
+  loading ??= import('./bab-view.js').then(async (m) => {
+    await unpack();
+    return m.createViewer();
+  });
   loading
     .then((v) => {
       if (active !== target || !target.isConnected) return;
@@ -19,7 +26,8 @@ function showModel(target, row) {
       target.classList.add('offline');
     });
 }
-function hideModel() {
+export function hideModel(target) {
+  if (target && target !== active) return;
   active = null;
   viewer?.hide();
 }
@@ -32,6 +40,17 @@ export function installFlightViewer(dialog) {
   });
   dialog.onkeydown = (event) => {
     if (active !== host) return;
+    if (
+      !event.shiftKey &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      ['ArrowLeft', 'ArrowRight'].includes(event.key)
+    ) {
+      event.preventDefault();
+      if (!event.repeat) dialog.querySelector(event.key === 'ArrowLeft' ? '.prev' : '.next').click();
+      return;
+    }
     const action = {
       ArrowLeft: 'left',
       ArrowRight: 'right',
@@ -49,7 +68,7 @@ export function installFlightViewer(dialog) {
   dialog.addEventListener('close', () => {
     if (active === host && !dialog.open) hideModel();
   });
-  return (row) => {
+  function show(row) {
     const design = designOf(row);
     dialog.querySelector('.ship-spec path').setAttribute('d', icons[design.hull]);
     dialog.querySelector('.class-label').textContent = hulls[design.hull][0];
@@ -64,10 +83,14 @@ export function installFlightViewer(dialog) {
           .join(' · ')
       : titleCase(design.primary) + ' / ' + titleCase(design.accent);
     showModel(host, row);
-  };
+  }
+  function fly(row, direction, commit, done) {
+    return active === host && viewer?.fly(row, direction, commit, done);
+  }
+  return { show, fly };
 }
 
-const icons = {
+export const icons = {
   interceptor:
     'M20 1 25 14 31 19 37 5 36 23 29 24 28 30 23 30 20 26 17 30 12 30 11 24 4 23 3 5 9 19 15 14Z',
   vanguard:

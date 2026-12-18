@@ -3,7 +3,7 @@ import { rankByScope } from '../../src/leaderboard.mjs';
 export const feed = 'https://calculabs.github.io/algotraderz-bot-challenge/data/leaderboard.json';
 const money = (n) => Math.round(n * 100) / 100;
 const pct = (v, s) => Math.round((v * 1e6) / s) / 1e4;
-const safe = (url) => {
+export const safe = (url) => {
   try {
     const a = new URL(url);
     return (

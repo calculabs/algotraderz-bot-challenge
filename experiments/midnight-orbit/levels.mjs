@@ -1,28 +1,118 @@
-// Only active ranked accounts can earn a place in orbit. Preserve board order
-// and stable account ids even when the roster or rank order changes.
-export function levels(ranking) {
+import { podiumOf } from '../../src/leaderboard.mjs';
+// Board rank always comes from percentage return. Apply the chosen hangar
+// order before paging and use that order for pilot navigation too.
+export function levels(ranking, metric = 'week_pnl', cap = 3) {
+  const podium = podiumOf(
+    ranking.filter((r) => r.rank > 0),
+    cap,
+  );
   const orbit = [],
-    hangar = [];
+    results = [],
+    waiting = [];
   for (const row of ranking) {
-    (row.rank >= 1 && row.rank <= 3 ? orbit : hangar).push(row.id);
+    if (podium.includes(row)) orbit.push(row.id);
+    else if (row.rank > 0 && Number.isFinite(row.week_pnl)) results.push(row);
+    else waiting.push(row.id);
   }
-  return { orbit, hangar };
+  results.sort((a, b) => b[metric] - a[metric] || a.rank - b.rank);
+  return { orbit, hangar: [...results.map((r) => r.id), ...waiting], scored: results.length };
 }
 
-export function deckLayout(ids, selected, width, height) {
-  const cols = Math.min(ids.length || 1, width < 640 ? 2 : width < 1060 ? 3 : 4);
-  const rows = height < 510 ? 1 : Math.min(2, Math.ceil(ids.length / cols) || 1);
-  const capacity = cols * rows;
-  const page = Math.floor(Math.max(0, ids.indexOf(selected)) / capacity);
-  const visible = ids.slice(page * capacity, (page + 1) * capacity);
-  const deck = visible.map((id, i) => {
-    const row = Math.floor(i / cols);
-    const count = Math.min(cols, visible.length - row * cols);
-    return {
+// Balance each section separately so the first idle account starts a new
+// row, even when the previous row has space. Keep the chosen pilot in view.
+export function deckLayout(ids, selected, width, height, scored = ids.length) {
+  const limit = width < 640 ? 2 : width < 1060 ? 3 : 4;
+  const singleRow = height <= 510 || (width <= 680 && height < 560);
+  const maxRows = singleRow ? 1 : height >= 740 && width >= 900 ? 3 : 2;
+  const lines = [];
+  for (const section of [ids.slice(0, scored), ids.slice(scored)]) {
+    const total = Math.ceil(section.length / limit);
+    for (let i = 0; i < total; i++) {
+      lines.push(
+        section.slice(
+          Math.ceil((i * section.length) / total),
+          Math.ceil(((i + 1) * section.length) / total),
+        ),
+      );
+    }
+  }
+  const pages = Math.ceil(lines.length / maxRows);
+  const page = Math.floor(
+    Math.max(
+      0,
+      lines.findIndex((line) => line.includes(selected)),
+    ) / maxRows,
+  );
+  const visible = lines.slice(page * maxRows, (page + 1) * maxRows);
+  const counts = visible.map((line) => line.length);
+  const cols = Math.max(1, ...counts);
+  const deck = visible.flatMap((line, row) =>
+    line.map((id, i) => ({
       id,
-      x: 0.5 + (((i % cols) - (count - 1) / 2) * 0.94) / cols,
-      y: 0.335 + ((row + 0.43) * 0.525) / rows,
+      row,
+      x: 0.5 + ((i - (line.length - 1) / 2) * 0.94) / cols,
+    })),
+  );
+  return {
+    deck,
+    cols,
+    rows: visible.length || 1,
+    page,
+    pages,
+    counts,
+    first: lines.filter((_, i) => i % maxRows === 0).map((line) => line[0]),
+  };
+}
+
+// The floor shader, nameplates, picking and 3D hulls share these normalized
+// screen coordinates throughout the camera move.
+export function deckCamera(deck, width, height, tilt) {
+  const aspect = width / height;
+  const short = height <= 510;
+  const lift = short ? 0.052 : width <= 680 ? 0.018 : width < 1180 || height < 730 ? 0.04 : 0.11;
+  const top = Math.max(0.335 - tilt * lift, !short && width <= 680 ? 185 / height : 0);
+  const bottom = short ? 0.826 : width <= 680 ? Math.min(0.874, 1 - 118 / height) : 0.874;
+  const rowHeight = (bottom - top) / deck.rows;
+  const spacing = Math.min((0.94 * aspect) / deck.cols, 0.56);
+  const sideSize = Math.min(spacing, rowHeight * 1.73, short ? 0.49 : 0.53);
+  const faceSize = Math.min(spacing, rowHeight * 0.99, 0.43);
+  const size = sideSize + (faceSize - sideSize) * tilt;
+  const radius = Math.min(size * 0.425, rowHeight * (0.76 - 0.405 * tilt));
+  const hullY = rowHeight * (0.35 + 0.026 * tilt);
+  const padY = hullY + Math.min(rowHeight * 0.29, radius * 0.44) * (1 - tilt);
+  const labelY = rowHeight * (short ? 0.8 : 0.84);
+  return { top, rowHeight, hullY, labelY, padY, radius, size, tilt };
+}
+
+// Foreshortening and a slight fan match the original launch camera.
+// Each row supplies the same pad coordinates to the shader and the hulls.
+export function projectRows(deck, camera, width, height) {
+  const ar = width / height;
+  const { top, rowHeight, hullY, padY, labelY, radius, size, tilt } = camera;
+  const perspective = Math.sin(tilt * Math.PI);
+  return deck.counts.map((count, row) => {
+    const front = deck.rows === 1 ? 0 : row / (deck.rows - 1) - 0.5;
+    const spread = 1 + perspective * (front * 0.22 - 0.066);
+    const scale = 1 + perspective * (front * 0.25 - 0.068);
+    const y = top + row * rowHeight;
+    return {
+      count,
+      spacing: (0.94 / deck.cols) * spread,
+      size: size * scale,
+      center: y + hullY,
+      label: y + labelY,
+      pad: y + padY,
+      radius: Math.min(radius * scale, ((0.441 * ar) / deck.cols) * spread),
     };
   });
-  return { deck, cols, rows, page, capacity, pages: Math.ceil(ids.length / capacity) };
+}
+
+// Deck floor stripes converge at y = .335 - .18. Babylon aims each ship
+// locally at the eye, so undo the off-axis projection when solving its yaw.
+// The physical Explore floor already projects parallel headings correctly.
+export function laneAngle(x, center, focal, pitch) {
+  const y = 0.5 - center;
+  const slope = x / (center - 0.155);
+  const length = Math.hypot(x, y, focal);
+  return Math.atan2(slope * length * focal * Math.sin(pitch), focal * focal + x * x + slope * x * y);
 }

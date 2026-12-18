@@ -1,10 +1,20 @@
-# Midnight Orbit • Babylon.js flight experiment
+# Midnight Orbit • Babylon.js challenge board
 
 Run `npm ci` and `npm run build` in this directory. Open [Midnight Orbit](dist/Babylon.html) directly in Edge or another WebGL 2 browser. This is a local preview. It does not sign you in, save results, post to Discord, change account settings, or submit trades.
 
 ## Orbit and hangar
 
 The weekly leaders fly in orbit. Select a wingman to bring it forward. Click the lead ship or its readout for the featured viewer. Use **Hangar** or press **H** to descend through the atmosphere. The hangar holds everyone outside the top three, including pilots waiting for their first trade. Click a ship or its nameplate to inspect it. The arrows next to the bay number page through additional pads on smaller screens.
+
+The hangar sorts by **Weekly P&L** in descending dollar order. Click the sort button to switch to **Return**. Ranks and the top three always follow weekly percentage return. Unranked ships start on a separate row below all competing ships.
+
+Choose **Deck** for the skyline, **Launch** for a view over the engines, or **Above** for a straight overhead view. Press **C** to cycle through them. Open [the launch perspective](dist/Babylon.html#launch) or [the sunset deck](dist/Babylon.html#hangar) directly.
+
+In Deck, the fleet faces the windows along the perspective lines of the floor. Use the window picker beside Sound or press **V** to cycle through [Sunset](dist/Babylon.html?sky=sunset#hangar), [Lucent Tide](dist/Babylon.html?sky=tide#hangar), [Rose Veil](dist/Babylon.html?sky=rose#hangar), and [Drifters](dist/Babylon.html?sky=drifters#hangar). The window choice follows you through Deck, Launch and Explore until you reload. Above stays fixed.
+
+Hover over a hangar ship or its nameplate to light up the pad and engines. Keyboard focus on the nameplate does the same. On touchscreens, hold the ship for a moment and release to stop. The ship also lifts and tips its nose in Deck, Launch and Explore. Above keeps the ships in place. Hover never changes the selected pilot, standings or trade state.
+
+In **Deck** or **Launch**, drag a ship to spin it on its pad. Click once to inspect it, or double-click or double-tap to glide closer. Drag empty space or choose **Explore** to orbit the current bay. Scroll or pinch to zoom, then move with WASD or a two-finger drag. The arrow buttons cycle between ships. Click **Reset** beside the sort button, choose a camera preset, or press **Esc** to return to the arranged view. **Above** stays fixed and still opens ship details on click.
 
 Use **Orbit** or **H** to go back. The pilot menu at bottom left lists both groups. If the selected pilot changes groups, the camera follows them. A paused flight or a reduced motion preference skips the trip. The button shows the number of pilots at the destination and is disabled when the destination is empty.
 
@@ -30,7 +40,7 @@ Rank is the weekly percentage rank from the standings. Pilots with no eligible t
 
 ## Ship showcase
 
-Click the focused ship or its readout. The viewer shows the ship with the selected pilot’s paint, honors, rank and stats. Drag to orbit, pinch or scroll to zoom, and use 0 to reset. Babylon keeps the opening camera scale through the turn and widens only when the hull needs room. The side buttons cycle through standings. Esc closes the showcase and returns to the selected ship. Add #ship to the file URL for a direct preview.
+Click the focused ship or its readout. The viewer shows the ship with the selected pilot’s paint, honors, rank and stats. Drag to orbit, pinch or scroll to zoom, and use 0 to reset. Babylon keeps the opening camera scale through the turn and widens only when the hull needs room. The side buttons and left/right arrow keys fly the next or previous ship into view. Hold Shift with the arrow keys to rotate the current ship. With reduced motion enabled, switching ships is immediate. Esc closes the showcase and returns to the selected ship. Add #ship to the file URL for a direct preview.
 
 ## Flight controls
 
@@ -40,6 +50,6 @@ Drag to steer, scroll or pinch to zoom. Click another ship, use the pilot menu, 
 
 With Node 20 or newer, run npm ci and npm run build. Run npm test for scenario and ranking checks. The supplied public snapshot is in snapshot.json. The input adapter and isolated scenarios are in telemetry.mjs. The Babylon flight loop lives in app.js. The fleet, ranking, and ship modules under ../../src come from the challenge repository.
 
-The build writes dist/Babylon.html. export.mjs uses the original procedural Three.js assemblies at build time to bake six sets of geometry, paint channels and port positions. build.mjs checks the Babylon bundle for accidental imports of the vendored Three.js runtime. Babylon handles both the main scene and the featured ship viewer. The ringed planet, aurora, reflected lights, propulsion ribbons and particles use custom GPU shaders. The showcase uses a second WebGL context only after it has been opened.
+The production entry live.js reads the public roster and account shares, with a same-week snapshot fallback. It builds dist/index.html. The separate simulation entry preview.js builds dist/Babylon.html. Both use the six hulls, paint channels and port positions in fleet.json. Only run npm run bake when editing the original procedural Three.js source models. build.mjs checks the Babylon bundle for accidental imports of the vendored Three.js runtime. Babylon handles the main scene, featured ship viewer and editor. The ringed planet, aurora, reflected lights, propulsion ribbons and particles use custom GPU shaders. The showcase uses a second WebGL context only after it has been opened.
 
 Babylon.js is licensed under Apache 2.0. The Babylon page includes the license. Earth texture from NASA Earth Observatory, [Black Marble 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/). Three.js and Barlow licenses are bundled under ../../src.

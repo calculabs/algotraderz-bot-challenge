@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node export.mjs && node build.mjs",
+    "bake": "node export.mjs",
+    "build": "node build.mjs",
     "test": "node --test telemetry.test.mjs"
   },
   "devDependencies": {
