@@ -69,13 +69,21 @@ export async function boot(snapshot) {
     plateHover = plateFocus = undefined;
     if (drag) clearTimeout(drag.hold);
   }
-  function highlightDeck(dt) {
-    const hover = drag
+  function hoveredPilot() {
+    if (!menu.hidden || travelling() || (!landed && (motion || drag?.moved))) return;
+    return drag
       ? drag.touch && !drag.held
         ? undefined
         : drag.id
       : (plateHover ?? (cursor && pick(cursor.x, cursor.y)?.i) ?? plateFocus);
-    const hot = landed && !travelling() && !change && menu.hidden ? hover : undefined;
+  }
+  function hoverHeat(heat, lit, dt) {
+    return paused || reduced.matches || Math.abs(+lit - heat) < 0.001
+      ? +lit
+      : damp(heat, +lit, lit ? 8 : 5, dt);
+  }
+  function highlightDeck(dt) {
+    const hot = landed && !change ? hoveredPilot() : undefined;
     const readout = deck.eye ? (hot ?? hangar.focused) : undefined;
     for (const [k, slot] of deck.deck.entries()) {
       const lit = slot.id === hot;
@@ -84,11 +92,7 @@ export async function boot(snapshot) {
         slot.label.classList.toggle('ignited', lit);
       }
       slot.label.classList.toggle('readout', slot.id === readout);
-      const heat = deck.heat[k];
-      deck.heat[k] =
-        paused || reduced.matches || Math.abs(+lit - heat) < 0.001
-          ? +lit
-          : damp(heat, +lit, lit ? 8 : 5, dt);
+      deck.heat[k] = hoverHeat(deck.heat[k], lit, dt);
     }
   }
   canvas.onpointerleave = canvas.onpointercancel = () => {
@@ -340,6 +344,7 @@ export async function boot(snapshot) {
     };
   }
   readout.onclick = details;
+  bindHover(readout, () => selected);
   $('#close').onclick = () => account.close();
   account.onclick = (e) => {
     if (
@@ -489,7 +494,7 @@ export async function boot(snapshot) {
     }
     const id = pick(e.clientX, e.clientY)?.i;
     drag = { x: e.clientX, y: e.clientY, moved: false, id, touch: e.pointerType === 'touch' };
-    if (landed && drag.touch && id != null) {
+    if (drag.touch && id != null) {
       const heldShip = drag;
       drag.hold = setTimeout(() => {
         if (drag !== heldShip) return;
@@ -715,7 +720,7 @@ export async function boot(snapshot) {
   };
   document.addEventListener('visibilitychange', sync);
 
-  function fly(i, dist, x, y, pitch, roll, yaw, strength, scale = 1) {
+  function fly(i, dist, x, y, pitch, roll, yaw, strength, scale = 1, heat = 0) {
     hitZones.push({
       i,
       depth: dist,
@@ -724,7 +729,21 @@ export async function boot(snapshot) {
       w: max(19 / innerWidth, (2.24 * scale) / dist / ar),
       h: max(18 / innerHeight, (1.18 * scale) / dist),
     });
-    world.fly(model(i), dist, x, y, pitch, roll, yaw, strength, scale, enginePower, elapsed);
+    // Keep picking, labels and flight paths stable while the ship rises.
+    const lift = paused || reduced.matches ? 0 : heat;
+    world.fly(
+      model(i),
+      dist,
+      x,
+      y + (0.24 * lift) / dist,
+      pitch + 0.095 * lift,
+      roll,
+      yaw,
+      strength + heat * 0.98,
+      scale * (1 + 0.055 * lift),
+      enginePower,
+      elapsed,
+    );
   }
   let seats = [],
     motion = null,
@@ -732,6 +751,20 @@ export async function boot(snapshot) {
     flipped = false;
   const mod = (n, d) => ((n % d) + d) % d;
   const wingButtons = new Map();
+  function bindHover(button, pilotId) {
+    button.onpointerenter = (e) => {
+      if (e.pointerType !== 'touch') plateHover = pilotId();
+    };
+    button.onpointerleave = () => {
+      if (plateHover === pilotId()) plateHover = undefined;
+    };
+    button.onfocus = () => {
+      if (button.matches(':focus-visible')) plateFocus = pilotId();
+    };
+    button.onblur = () => {
+      if (plateFocus === pilotId()) plateFocus = undefined;
+    };
+  }
   function nameplate(id, wing) {
     const r = rows[id],
       b = document.createElement('button'),
@@ -750,20 +783,7 @@ export async function boot(snapshot) {
     b.append(name, result);
     b.title = r.name + (wing ? ' • Take the lead camera' : ' • View stats');
     b.setAttribute('aria-current', id === selected);
-    if (!wing) {
-      b.onpointerenter = (e) => {
-        if (e.pointerType !== 'touch') plateHover = id;
-      };
-      b.onpointerleave = () => {
-        if (plateHover === id) plateHover = undefined;
-      };
-      b.onfocus = () => {
-        if (b.matches(':focus-visible')) plateFocus = id;
-      };
-      b.onblur = () => {
-        if (plateFocus === id) plateFocus = undefined;
-      };
-    }
+    bindHover(b, () => id);
     b.onclick = () => {
       select(id);
       if (!wing) details();
@@ -814,10 +834,8 @@ export async function boot(snapshot) {
   const windowButton = $('#windowButton');
   const scenes = [...windowPicker.querySelectorAll('#windowChoices button')];
   const startScene = new URLSearchParams(location.search).get('sky');
-  const initial = Math.max(
-    0,
-    scenes.findIndex((b) => b.dataset.sky === startScene),
-  );
+  const requested = scenes.findIndex((b) => b.dataset.sky === startScene);
+  const initial = requested >= 0 ? requested : scenes.findIndex((b) => b.dataset.sky === 'drifters');
   const outlook = { from: initial, to: initial, mix: 1 };
   function closeWindows() {
     $('#windowChoices').hidden = true;
@@ -1190,7 +1208,7 @@ export async function boot(snapshot) {
       });
     }
   }
-  function paintFormation(frame, dt) {
+  function paintFormation(frame, dt, hot) {
     maneuver(frame);
     for (const [i, p] of frame) {
       const old = lastFrame.get(i);
@@ -1202,7 +1220,11 @@ export async function boot(snapshot) {
         }
         v.inv = clamp((1 / p.d - 1 / old.d) / dt, -0.057, 0.057);
       }
-      fly(i, p.d, p.x, p.y, p.pitch, p.roll, p.yaw, p.thrust);
+      const lit = hot === i;
+      (i === selected ? readout : wingButtons.get(i))?.classList.toggle('ignited', lit);
+      const item = model(i);
+      item.orbitHeat = hoverHeat(item.orbitHeat ?? 0, lit, dt);
+      fly(i, p.d, p.x, p.y, p.pitch, p.roll, p.yaw, p.thrust, 1, item.orbitHeat);
     }
     hitZones.sort((a, b) => a.depth - b.depth);
     overlay(frame);
@@ -1224,7 +1246,7 @@ export async function boot(snapshot) {
       angle = lerp(change.from, preset, ease(u));
       if (u === 1) change = null;
     }
-    // Return to the sunset horizon before climbing out through the clouds.
+    // Return to the deck horizon before climbing out through the clouds.
     const step = angle * ease(clamp((descent - 0.7) / 0.3, 0, 1));
     deck.eye = hangar.step(deck, dt, paused || reduced.matches);
     if (deck.eye) deck.eye.focal = focal;
@@ -1409,6 +1431,7 @@ export async function boot(snapshot) {
     if (descent > 0 || landed) projectDeck(dt);
     world.sky(ar, t, sp + rush * 0.86, orbit, x, y, view, descent, deck);
     craft.forEach((item) => item.hide());
+    const hot = landed ? undefined : hoveredPilot();
     hitZones.length = 0;
     if (live && !paused) {
       motor.frequency.setTargetAtTime(72 + sp * 284 + rush * 190, audio.currentTime, 0.09);
@@ -1416,7 +1439,7 @@ export async function boot(snapshot) {
     }
     if (transit) passage(t);
     else if (landed) drawDeck(t);
-    else paintFormation(formation(t, x, y, sp), paused ? 0 : dt);
+    else paintFormation(formation(t, x, y, sp), paused ? 0 : dt, hot);
     world.scene.render();
   }
   world.engine.runRenderLoop(() => render(performance.now()));

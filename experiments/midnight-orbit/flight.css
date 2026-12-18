@@ -1342,6 +1342,8 @@ body.exploring #deck button.readout {
   }
 }
 
+#readout.ignited,
+#wingmen button.ignited,
 #deck button.ignited {
   border-color: #83ebff;
   background: linear-gradient(#14344df2, #0b2443f2);

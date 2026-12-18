@@ -8,7 +8,7 @@ float lineGlow(float d, float width) { return exp(-abs(d)/width); }
 const vec3 ember=vec3(1.,.34,.32),violet=vec3(.52,.28,.98),ice=vec3(.19,.66,1.);
 uniform vec4 walkEye,walkBasis,walkDeck;
 // Longitude runs from -pi to +pi. Keep every layer periodic across the aft
-// windows, from the distant mountain range to the elevated rail in front.
+// windows, from the distant mountain range to the towers in front.
 const float TAU=6.2831853;
 const vec3 aqua=vec3(.13,.88,1.),pink=vec3(1.,.12,.52);
 vec3 district(vec3 col,vec2 p){
@@ -43,17 +43,12 @@ vec3 district(vec3 col,vec2 p){
    col+=trim*(.85*lineGlow(abs(r)-.005,.0015)+.24*lineGlow(r,.014)
         +lineGlow(r,.002)*(.3+.7*step(.66,fract(a*9.5493-clock*.38))));
  }else{
-   // A pair of sail towers with a suspended tram between them.
+   // A pair of sail towers.
    float u=abs(x);
    float roof=h+.025*sign(x)-abs(u-.045)*1.45;
    float d=u-.028-.025*pow(max(0.,1.-y/h),2.);
    if(abs(d)<.021&&y<roof){
      col=metal+trim*(.16*step(.4,fract(y*165.))+.85*lineGlow(abs(d)-.019,.0016));
-   }
-   if(u<.049){
-     float bridge=y-.54*h-7.*x*x;
-     if(abs(bridge)<.006)col=metal;
-     col+=trim*lineGlow(bridge,.0013)*1.3;
    }
  }
  return col;
@@ -100,15 +95,6 @@ vec3 sunset(vec2 p){
    if(v>.87)col+=pink*exp(-length(vec2(inset*.02,y-h-.021))*710.);
    if(k==0)col=district(col,p);
  }
- // An elevated express circles the bay, with illuminated carriage windows.
- float rail=y-.032-.009*sin(x*10.)-.005*cos(x*5.);
- if(abs(rail)<.005||(rail<0.&&abs(fract(x*54./TAU)-.5)<.032))col=vec3(.021,.028,.084);
- col+=violet*.88*lineGlow(rail+.003,.0017);
- float car=fract(x*(8./TAU)-clock*.103);
- if(car<.20&&rail>.003&&rail<.015){
-   col=vec3(.075,.115,.27)+aqua*step(.25,fract(car*78.))*step(.007,rail)*step(rail,.012);
- }
- col+=aqua*.42*lineGlow(rail-.005,.01)*step(car,.2);
  // Navigation lights follow two opposing air routes.
  for(int k=0;k<2;k++){
    float f=float(k);
