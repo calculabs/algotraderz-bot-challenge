@@ -28,11 +28,12 @@ async function editableAccounts(env, owner, { getState, getFleet, accountName })
   }));
 }
 
-// Overlay the launch gift on slot 1 until the pilot makes an explicit choice.
-// This avoids a KV rewrite and leaves saved designs on other slots alone.
+// Default the two launch slots independently until the pilot saves a choice.
+// Keep the original showcase colors on slot 1 and inherit slot 2's saved tints.
 export function equippedShip(account, owner) {
-  if (owner === frostOwner && account.slot === 1 && !account.signatureChosen) {
-    return designOf({ ...account, owner, ship: { hull: frostHull, canopy: "sapphire", engine: "ice" } });
+  if (owner === frostOwner && !account.signatureChosen && [1, 2].includes(account.slot)) {
+    const colors = account.slot === 1 ? { canopy: "sapphire", engine: "ice" } : account.ship;
+    return designOf({ ...account, owner, ship: { ...colors, hull: frostHull } });
   }
   return account.ship;
 }

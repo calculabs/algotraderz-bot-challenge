@@ -154,7 +154,7 @@ test("an older Hangar tab preserves the slot's current underbelly color", async 
   assert.equal(reopened.accounts[1].ship.underbelly, underbelly);
 });
 
-test("signature access follows Discord identity and slot 1 can opt out", async t => {
+test("both signature slots preserve independent colors and hull choices", async t => {
   const { post, store, user, env } = fixture(t, frostOwner);
   const oracle = { ...ship, hull: "oracle" };
   user.accounts[0].ship = user.accounts[1].ship = oracle;
@@ -164,7 +164,10 @@ test("signature access follows Discord identity and slot 1 can opt out", async t
   const { token, accounts } = await signIn();
   assert.equal(accounts[0].ship.hull, frostHull);
   assert.equal(accounts[0].ship.engine, "ice");
-  assert.deepEqual(accounts[1].ship, oracle);
+  assert.equal(accounts[0].ship.canopy, "sapphire");
+  assert.equal(accounts[1].ship.hull, frostHull);
+  assert.equal(accounts[1].ship.canopy, oracle.canopy);
+  assert.equal(accounts[1].ship.engine, oracle.engine);
   assert.deepEqual(env.ROSTER.get("user:" + frostOwner).accounts, user.accounts);
   const first = { slot: 1, url: "first", ship: oracle };
   assert.equal((await post("save", first, token)).status, 200);
@@ -179,6 +182,8 @@ test("signature access follows Discord identity and slot 1 can opt out", async t
   assert.equal(after[1].ship.canopy, "silver");
   assert.equal(after[1].ship.primary, "ice");
   assert.equal(env.ROSTER.get("roster:all").find(e => e.discordId === frostOwner).accounts[1].ship.hull, frostHull);
+  assert.equal((await post("save", { ...save, ship: oracle }, token)).status, 200);
+  assert.deepEqual((await signIn()).accounts.map(a => a.ship), [oracle, oracle]);
 });
 
 test("no signature grant by display name, standard command choices or fleet management", async t => {
