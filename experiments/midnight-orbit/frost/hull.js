@@ -41,7 +41,7 @@ export function frostHelix() {
     tri(a, c, d, id);
   }
   // Swept tubes for structural ribs, burnished trim and light filaments.
-  function pipe(path, r, id, n = 6) {
+  function pipe(path, r, id, n = 6, startRadius = r) {
     let last, axis;
     path.forEach((p, i) => {
       const tangent = path[Math.min(path.length - 1, i + 1)]
@@ -50,8 +50,9 @@ export function frostHelix() {
       if (!axis) axis = Math.abs(tangent.y) < 0.9 ? V.Up() : V.Right();
       const side = V.Cross(tangent, axis).normalize();
       axis = V.Cross(side, tangent).normalize();
+      const radius = i === 0 ? startRadius : r;
       const ring = Array.from({ length: n }, (_, j) =>
-        p.add(axis.scale(r * cos((tau * j) / n))).add(side.scale(r * sin((tau * j) / n))),
+        p.add(axis.scale(radius * cos((tau * j) / n))).add(side.scale(radius * sin((tau * j) / n))),
       );
       if (last) ring.forEach((q, j) => quad(last[j], q, ring[(j + 1) % n], last[(j + 1) % n], id));
       last = ring;
@@ -575,7 +576,7 @@ export function frostHelix() {
     // Inner gold rail, measured in plan from tail to bow, half-beam,
     // elevation and thickness. The high part is over the engines.
     const rail = [
-      [106, 0, 0.177, 0.127],
+      [107, 14, 0.19, 0.092],
       [110, 29, 0.239, 0.135],
       [123, 57, 0.449, 0.145],
       [146, 79, 0.739, 0.162],
@@ -630,7 +631,12 @@ export function frostHelix() {
         point(0.73, -0.68),
         point(0.14, -0.5),
       ];
-      if (i) {
+      if (!i) {
+        // Taper the ice and gold rail toward the plume, leaving a clear center.
+        const tip = at(s, 105.3, 4.3, 0.212);
+        ring.forEach((p, j) => tri(p, ring[(j + 1) % ring.length], tip, j < 4 ? ice : blue));
+        core.push(tip);
+      } else {
         const prev = arc.at(-1);
         for (let j = 0; j < ring.length; j++) {
           const k = (j + 1) % ring.length;
@@ -642,9 +648,9 @@ export function frostHelix() {
       rim.push(ring[4]);
       if (i % 2 === 0) glimmer(ring[1], Math.max(0.105, w * 2.1), 1, 0.46);
     }
-    pipe(core, 0.011, gold);
-    glimmer(core[0], 0.31, 1, 0.48);
-    glimmer(core[18], 0.23, 1, 0.58);
+    pipe(core, 0.011, gold, 6, 0.003);
+    glimmer(arc[0][1], 0.31, 1, 0.48);
+    glimmer(arc[18][1], 0.23, 1, 0.58);
     pipe(
       arc.slice(0, 119).map((row) => row[0]),
       0.004,
@@ -672,7 +678,7 @@ export function frostHelix() {
       pipe([tip, ridge, c[2]], 0.005, ice);
       glimmer(tip, 0.19, 0, 0.61);
     }
-    // A continuous bridge over the plume, two short teeth inside the fork.
+    // Two short teeth inside the fork, clear of the center plume.
     frame(
       s,
       [
