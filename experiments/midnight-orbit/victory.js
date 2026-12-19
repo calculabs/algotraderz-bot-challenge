@@ -64,11 +64,12 @@ export function victoryOrbit(show, rollover) {
     timeline.replaceChildren(...steps, close);
     updateClock();
   }
-  function pilot(r, data, view, landed) {
+  function pilot(r, data, view, landed, main, switchOrbit) {
     if (!final) return;
     onDeck = landed;
     const playing = !!data.replay;
     const leading =
+      !main &&
       r.rank === 1 &&
       view.metric === 'pct' &&
       view.scope === 'overall' &&
@@ -80,7 +81,10 @@ export function victoryOrbit(show, rollover) {
     timeline.hidden = !playing;
     replay.hidden = playing;
     replay.querySelector('span').textContent = leading ? 'Replay the week' : 'Victory Orbit';
-    replay.onclick = () => go(leading ? 0 : -1);
+    replay.onclick = main ? switchOrbit : () => go(leading ? 0 : -1);
+    $('orbitActions').hidden = playing;
+    $('mainOrbit').hidden = !leading || playing;
+    $('mainOrbit').onclick = switchOrbit;
     $('climb').hidden = true;
     for (const [i, step] of [...timeline.children].entries())
       if (i < frames.length) step.setAttribute('aria-pressed', i === index);

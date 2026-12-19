@@ -309,6 +309,11 @@ export function makeWorld(canvas, exhibit = false) {
       },
     };
   }
+  let rotation;
+  function orient(camera) {
+    rotation = Quaternion.RotationAxis(Vector3.Right(), camera.pitch)
+      .multiply(Quaternion.RotationAxis(Vector3.Up(), camera.yaw));
+  }
   function fly(m, dist, x, y, pitch, roll, yaw, strength, scale, speed, t, leader) {
     const s = m.ship;
     s.setEnabled(true);
@@ -317,6 +322,7 @@ export function makeWorld(canvas, exhibit = false) {
     s.rotationQuaternion = Quaternion.RotationAxis(Vector3.Forward(), roll)
       .multiply(Quaternion.RotationAxis(Vector3.Right(), pitch))
       .multiply(Quaternion.RotationAxis(Vector3.Up(), Math.PI + yaw));
+    s.rotationQuaternion = rotation.multiply(s.rotationQuaternion);
     m.update(t, roll, speed, strength, 0, leader);
   }
   // Face each pad toward its own line of sight. Outboard ships would otherwise
@@ -364,5 +370,5 @@ export function makeWorld(canvas, exhibit = false) {
     const ratio = Math.min(1.8, devicePixelRatio, Math.sqrt(2630000 / (w * h)));
     engine.setSize(Math.floor(w * ratio), Math.floor(h * ratio));
   }
-  return { engine, scene, cam, create, sky, fly, dock, resize };
+  return { engine, scene, cam, create, sky, orient, fly, dock, resize };
 }

@@ -1,10 +1,12 @@
 import src from './earth.jpg';
 import victoryShader from './victory.glsl';
 import space from './bab-space.glsl';
+import cosmosShader from './cosmos.glsl';
 import landing from './landing.glsl';
 import windows from './windows.glsl';
 const frag = space
   .replace('// VICTORY', victoryShader)
+  .replace('// COSMOS', cosmosShader)
   .replace('// LANDING', landing.replace('// WINDOWS', windows));
 let seed = 439;
 export const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -176,6 +178,8 @@ export function skybox(scene, exhibit) {
         'bays',
         'padSize',
         'outlook',
+        'viewTurn',
+        'viewLens',
         'walkEye',
         'walkBasis',
         'walkDeck',
@@ -191,6 +195,8 @@ export function skybox(scene, exhibit) {
     .setTexture('earth', earth)
     .setTexture('galaxy', galaxy);
   const drift = new Vector2(),
+    turn = new Vector4(),
+    lens = new Vector3(),
     outlook = new Vector3(),
     bays = new Vector4(),
     origin = new Vector4(),
@@ -235,7 +241,12 @@ export function skybox(scene, exhibit) {
     deck.padsDirty = false;
   }
   updatePads();
-  return (ar, t, sp, o, x, y, z, descent = 0, deck = null, reveal = 1, victory = -1) => {
+  return (ar, t, sp, o, x, y, z, descent = 0, deck = null, reveal = 1, camera = null, victory = -1) => {
+    if (camera) {
+      mat
+        .setVector4('viewTurn', turn.set(camera.cy, camera.sy, camera.cp, camera.sp))
+        .setVector3('viewLens', lens.set(camera.focal, camera.pivot, camera.radius));
+    }
     mat
       .setFloat('victory', victory)
       .setFloat('reveal', reveal)

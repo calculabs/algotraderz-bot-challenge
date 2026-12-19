@@ -1,3 +1,5 @@
+import { createOrbitCamera, orbitView } from './orbit-camera.mjs';
+import { orbitTransfer, flyTransfer } from './orbit-transfer.mjs';
 import { soundtrack } from './soundtrack.mjs';
 import { orbitSeats, passingArc, separateShips } from './formation.mjs';
 import { createHangar, berth } from './hangar.mjs';
@@ -40,6 +42,14 @@ export async function boot(snapshot, weekend) {
     change = null,
     arrival = null;
   const hangar = createHangar();
+  const orbitCamera = createOrbitCamera();
+  let camera, emptyTap, steering;
+  const home = $('#orbitHome');
+  function resetOrbit() {
+    orbitCamera.reset(paused || reduced.matches);
+    if (wide) $('#cam').click();
+  }
+  home.onclick = resetOrbit;
   const focal = 0.5 / Math.tan(world.cam.fov / 2);
   const canMove = () => landed && !travelling() && preset !== 2 && !account.open;
   const veil = $('#veil');
@@ -58,7 +68,6 @@ export async function boot(snapshot, weekend) {
     enginePower = 0,
     wide = false,
     selected = 0,
-    zoom = 1,
     view = 1,
     elapsed = 0,
     orbit = 0,
@@ -128,7 +137,20 @@ export async function boot(snapshot, weekend) {
     )
       return;
     const hit = pick(e.clientX, e.clientY);
-    if (!hit) return;
+    if (!hit) {
+      if (!landed && drag.id == null) {
+        if (
+          emptyTap &&
+          e.timeStamp - emptyTap.time < 350 &&
+          Math.hypot(e.clientX - emptyTap.x, e.clientY - emptyTap.y) < 25
+        ) {
+          resetOrbit();
+          emptyTap = null;
+        } else emptyTap = { x: e.clientX, y: e.clientY, time: e.timeStamp };
+      }
+      return;
+    }
+    emptyTap = null;
     if (!landed) {
       hit.i === selected ? details() : select(hit.i);
       return;
@@ -243,9 +265,9 @@ export async function boot(snapshot, weekend) {
   }
   function pilotInfo() {
     const r = rows[selected];
-    weekend?.pilot(r, data, scoring, landed);
+    weekend?.pilot(r, data, scoring, landed, inMainOrbit(), switchOrbit);
     $('#name').textContent = hulls[r.ship.hull][0];
-    $('#hull').textContent = landed ? 'Hangar' : 'Top three';
+    $('#hull').textContent = landed ? 'Hangar' : inMainOrbit() ? 'Main orbit' : 'Top three';
     $('#place').textContent = rankText(r);
     $('#readname').textContent = r.name;
     const low =
@@ -494,7 +516,21 @@ export async function boot(snapshot, weekend) {
       const h = innerHeight;
       let y = 0.581 + 1.77 / max(6.2, (max(8.91, 6.87 / ar) * max(view, small ? 0.855 : 0.7)) / 1.12);
       y = clamp(y, small ? 0.732 : 0.74, max(0.74, 1 - 116 / h));
-      readout.style.top = Math.round(h * y) + 'px';
+      let x = innerWidth / 2;
+      if (orbitCamera.active) {
+        const width = readout.offsetWidth / 2 + 9;
+        x = clamp(x + lead.x * h, width, innerWidth - width);
+        const span = (1.6 + 0.65 * abs(camera.sp)) / lead.d + 0.055;
+        const below = 0.5 - lead.y + span;
+        const bottom = 1 - (small ? 148 : 116) / h;
+        y = below > bottom + 0.06 ? max(0.24, 0.5 - lead.y - span) : min(bottom, below);
+      }
+      readout.style.left = x + 'px';
+      readout.style.setProperty(
+        'top',
+        Math.round(h * y) + 'px',
+        orbitCamera.active ? 'important' : '',
+      );
     }
     if (tagTime && elapsed > tagTime) clearTags();
     for (const tag of $('#tags').children) {
@@ -511,7 +547,6 @@ export async function boot(snapshot, weekend) {
   $('#next').onclick = () => stepPilot(1);
   $('#cam').onclick = () => {
     wide = !wide;
-    zoom = 1;
     if (!motion) startMove(1, true);
     $('#cam').setAttribute('aria-pressed', wide);
     $('#cam').title = wide ? 'Chase view' : 'Wide view';
@@ -563,6 +598,8 @@ export async function boot(snapshot, weekend) {
       cancelTap();
       clearHover();
       hangar.release(e.timeStamp);
+      emptyTap = null;
+      aim.set(0, 0);
       gap = spread();
       const [a, b] = touches.values();
       const x = (a.x + b.x) / 2,
@@ -573,6 +610,7 @@ export async function boot(snapshot, weekend) {
     }
     const id = pick(e.clientX, e.clientY)?.i;
     drag = { x: e.clientX, y: e.clientY, moved: false, id, touch: e.pointerType === 'touch' };
+    if (!landed && id != null) steering = id;
     if (drag.touch && id != null) {
       const heldShip = drag;
       drag.hold = setTimeout(() => {
@@ -582,6 +620,7 @@ export async function boot(snapshot, weekend) {
       }, 320);
     }
     if (canMove()) hangar.dragStart(id, e.timeStamp);
+    else if (!landed && id == null) orbitCamera.start(e.timeStamp);
   };
   canvas.onpointermove = (e) => {
     if (e.pointerType !== 'touch') cursor = { x: e.clientX, y: e.clientY };
@@ -598,6 +637,7 @@ export async function boot(snapshot, weekend) {
       dy = e.clientY - pt.y;
     if (drag && !drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) >= 6) {
       drag.moved = true;
+      emptyTap = null;
       clearTimeout(drag.hold);
       cancelTap();
     }
@@ -617,12 +657,14 @@ export async function boot(snapshot, weekend) {
           pinchOrigin.x = x;
           pinchOrigin.y = y;
         }
-      } else if (!landed) zoom = clamp((zoom * gap) / d, 0.7, 1.34);
+      } else if (!landed) orbitCamera.dolly(d / gap);
       gap = d;
     } else if (drag?.moved && canMove()) {
       const gain = 5 / Math.min(innerWidth, innerHeight);
       hangar.dragMove(deck, preset, ar, dx * gain, dy * gain * 0.63, e.timeStamp);
-    } else if (drag && !landed)
+    } else if (drag?.moved && !landed && drag.id == null) {
+      orbitCamera.turn((dx * 4.1) / innerWidth, (dy * 2.65) / innerHeight, e.timeStamp);
+    } else if (drag?.moved && !landed)
       aim.set(
         clamp(((pt.x - drag.x) / innerWidth) * 3.8, -1, 1),
         clamp(((drag.y - pt.y) / innerHeight) * 4, -1, 1),
@@ -631,6 +673,7 @@ export async function boot(snapshot, weekend) {
   canvas.onlostpointercapture = (e) => {
     hangar.release(e.timeStamp);
     touches.delete(e.pointerId);
+    orbitCamera.release(e.timeStamp);
     clearTimeout(drag?.hold);
 
     drag = null;
@@ -641,17 +684,19 @@ export async function boot(snapshot, weekend) {
     'wheel',
     (e) => {
       e.preventDefault();
+      if (crossing) return;
       const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
       const scale = Math.exp(clamp(delta * (e.ctrlKey ? 0.009 : 0.0015), -1, 1));
       if (canMove()) {
         cancelTap();
         hangar.zoom(deck, preset, ar, scale, pick(e.clientX, e.clientY)?.i);
-      } else if (!landed) zoom = clamp(zoom / scale, 0.7, 1.34);
+      } else if (!landed) orbitCamera.dolly(1 / scale);
     },
     { passive: false },
   );
   addEventListener('keydown', (e) => {
     if (
+      crossing ||
       e.metaKey ||
       e.ctrlKey ||
       e.altKey ||
@@ -670,6 +715,7 @@ export async function boot(snapshot, weekend) {
     }
     if (e.key.toLowerCase() === 'h') $('#transfer').click();
     if (travelling()) return;
+    if (!landed && (e.key === '0' || (e.key === 'Escape' && menu.hidden))) resetOrbit();
     if (canMove() && ['w', 'a', 's', 'd'].includes(e.key.toLowerCase())) {
       hangar.start(deck, preset, ar);
       hangar.keys.add(e.key.toLowerCase());
@@ -801,7 +847,7 @@ export async function boot(snapshot, weekend) {
     transfer.querySelector('strong').textContent = landed ? 'Orbit' : 'Hangar';
     transfer.querySelector('span').textContent = dest.length;
     transfer.disabled = dest.length === 0;
-    document.body.classList.toggle('travelling', travelling());
+    document.body.classList.toggle('travelling', travelling() || !!crossing);
     document.body.classList.toggle('landed', landed);
     const deckIds = groups.hangar;
     deck = deckLayout(deckIds, innerWidth, innerHeight, groups.scored);
@@ -950,7 +996,7 @@ export async function boot(snapshot, weekend) {
       position.set(0, 0);
       pedal(false);
       enginePower = 0;
-      zoom = 1;
+      orbitCamera.reset(account.open || paused || reduced.matches);
       view = wide ? 1.52 : 1;
       if (account.open || paused || reduced.matches) descent = landed ? 1 : 0;
     }
@@ -960,11 +1006,57 @@ export async function boot(snapshot, weekend) {
     if (landed || !groups.orbit.includes(queuedPilot)) queuedPilot = null;
     updateLevels();
   }
-  let jumpStart = 0;
+  let jumpStart = 0,
+    mainOrbit = false,
+    crossing = null;
+  function inMainOrbit() {
+    return mainOrbit && scoring.scope === 'overall' && scoring.metric === 'pct';
+  }
+  function enterOrbit(main) {
+    mainOrbit = main;
+    motion = null;
+    arrivedAt = -Infinity;
+    layout(true, true);
+    drawMenu();
+    pilotInfo();
+  }
+  function switchOrbit() {
+    if (crossing || landed || travelling() || !data.champion || data.replay) return;
+    clearHover();
+    cancelTap();
+    showMenu(false);
+    aim.set(0, 0);
+    pedal(false);
+    orbitCamera.reset(paused || reduced.matches);
+    queuedPilot = null;
+    jumpStart = -Infinity;
+    if (paused || reduced.matches) return enterOrbit(!mainOrbit);
+    crossing = { toMain: !mainOrbit, start: elapsed };
+    document.body.classList.add('switching-orbit', 'travelling');
+  }
+  function advanceOrbit(t) {
+    if (!crossing) return;
+    // Finish a pilot swap before the runners split off.
+    if (motion) {
+      crossing.start = t;
+      return;
+    }
+    const flight = orbitTransfer(t - crossing.start, crossing.toMain);
+    if (mainOrbit !== flight.main) enterOrbit(flight.main);
+    if (flight.seconds < flight.duration && !reduced.matches) return flight;
+    if (mainOrbit !== crossing.toMain) enterOrbit(crossing.toMain);
+    crossing = null;
+    document.body.classList.remove('switching-orbit');
+  }
   function apply(next, reset = false, viewBy = scoring, focusLeader = false) {
     const newlyFinal = next.champion && !data.champion;
     const changedWeek = next.week.start !== data.week.start;
     if (newlyFinal) jumpStart = elapsed;
+    if (focusLeader || newlyFinal || changedWeek || !next.champion) {
+      mainOrbit = false;
+      crossing = null;
+      document.body.classList.remove('switching-orbit');
+    }
     const rerank = focusLeader || newlyFinal || changedWeek || next.replay !== data.replay ||
       viewBy.scope !== scoring.scope || viewBy.metric !== scoring.metric;
     scoring = viewBy;
@@ -1142,7 +1234,7 @@ export async function boot(snapshot, weekend) {
     if (!camera) arrivedAt = motion ? elapsed + motion.duration : -Infinity;
   }
   function victory() {
-    return data.champion && scoring.scope === 'overall' && scoring.metric === 'pct';
+    return !mainOrbit && data.champion && scoring.scope === 'overall' && scoring.metric === 'pct';
   }
   function jump(t) {
     return !victory() || data.replay || paused || reduced.matches ? 1 : clamp((t - jumpStart) / 3.3, 0, 1);
@@ -1150,6 +1242,8 @@ export async function boot(snapshot, weekend) {
   function formation(t, x, y, sp) {
     const frame = new Map();
     const sep = min(0.84, ar / 1.65);
+    const wing = steering !== selected && seats.includes(steering);
+    const bank = wing ? 0 : 1;
     // Settle at the wider framing first. Only the lead moves toward the camera.
     const since = t - arrivedAt;
     const closeUp = ease(clamp((since - holdSeconds) / zoomSeconds, 0, 1));
@@ -1161,24 +1255,27 @@ export async function boot(snapshot, weekend) {
     const lead = rows[selected].rank === 1 && !reduced.matches ? closeUp : 0;
     frame.set(selected, {
       d,
-      x: x * min(ar * 0.105, 0.166) + 0.009 * sin(0.62 * t),
-      y: -0.081 + 0.009 * cos(t * 0.93) + y * 0.111 + sp * 0.04,
-      pitch: 0.311 + 0.025 * sin(t * 0.72) + attitude.y * 0.135 + sp * 0.033,
-      roll: -0.041 + (0.053 + 0.115 * lead) * sin(0.65 * t) - attitude.x * 0.48,
-      yaw: -0.034 - (0.024 + 0.14 * lead) * cos(t * 0.49) - 0.18 * x,
+      x: bank * x * min(ar * 0.105, 0.166) + 0.009 * sin(0.62 * t),
+      y: -0.081 + 0.009 * cos(t * 0.93) + bank * y * 0.111 + sp * 0.04,
+      pitch: 0.311 + 0.025 * sin(t * 0.72) + bank * attitude.y * 0.135 + sp * 0.033,
+      roll: -0.041 + (0.053 + 0.115 * lead) * sin(0.65 * t) - bank * attitude.x * 0.48,
+      yaw: -0.034 - (0.024 + 0.14 * lead) * cos(t * 0.49) - bank * 0.18 * x,
       thrust: 0.88 + 0.74 * sp,
     });
     for (let k = 0; k < seats.length - 1; k++) {
       const side = k === 0 ? -1 : 1,
         flow = k * 1.67 + t * 0.43;
       const depth = max(16, 10 / ar) * (1 + 0.07 * sin(flow) + sp * 0.18) * min(1.15, view);
+      const steer = steering === seats[k + 1] ? 1 : 0;
       frame.set(seats[k + 1], {
         d: depth,
-        x: side * (min(ar * 0.303, 0.64) + 0.019 * sep * cos(flow * 0.84)) - x * 0.052 * sep,
-        y: (small ? 0.108 : 0.046) + 0.014 * sin(flow) - y * 0.04,
-        pitch: 0.18 + 0.04 * sin(flow),
-        roll: side * (0.09 + 0.21 * sin(flow * 0.72)),
-        yaw: -side * 0.14,
+        x:
+          side * (min(ar * 0.303, 0.64) + 0.019 * sep * cos(flow * 0.84)) +
+          x * (steer * 0.09 - bank * 0.052) * sep,
+        y: (small ? 0.108 : 0.046) + 0.014 * sin(flow) + y * (steer * 0.07 - bank * 0.04),
+        pitch: 0.18 + 0.04 * sin(flow) + steer * attitude.y * 0.14,
+        roll: side * (0.09 + 0.21 * sin(flow * 0.72)) - steer * attitude.x * 0.48,
+        yaw: -side * 0.14 - steer * x * 0.18,
         thrust: 0.79 + sp * 0.48,
       });
     }
@@ -1270,6 +1367,7 @@ export async function boot(snapshot, weekend) {
   function paintFormation(frame, dt, hot) {
     maneuver(frame);
     separateShips(frame, focal);
+    const screen = new Map();
     for (const [i, p] of frame) {
       const old = lastFrame.get(i);
       if (old && dt > 0) {
@@ -1284,17 +1382,55 @@ export async function boot(snapshot, weekend) {
       (i === selected ? readout : wingButtons.get(i))?.classList.toggle('ignited', lit);
       const item = model(i);
       item.orbitHeat = hoverHeat(item.orbitHeat ?? 0, lit, dt);
-      fly(i, p.d, p.x, p.y, p.pitch, p.roll, p.yaw, p.thrust, 1, item.orbitHeat);
+      const q = camera.project(p);
+      if (q.d < 2.7) continue;
+      screen.set(i, q);
+      fly(i, q.d, q.x, q.y, p.pitch, p.roll, p.yaw, p.thrust, 1, item.orbitHeat);
     }
     hitZones.sort((a, b) => a.depth - b.depth);
-    overlay(frame);
+    overlay(screen);
+    const plates = orbitCamera.active ? [readout.getBoundingClientRect()] : [];
+    // Reserve the projected hulls before positioning the two wing labels.
+    if (orbitCamera.active && !motion) {
+      for (const p of screen.values()) {
+        const x = innerWidth / 2 + innerHeight * p.x;
+        const y = (0.5 - p.y) * innerHeight;
+        const unit = innerHeight / p.d;
+        const radius = (1.1 + abs(camera.sp) * 0.87) * unit;
+        plates.push({
+          left: x - 1.8 * unit,
+          right: x + 1.8 * unit,
+          top: y - radius,
+          bottom: y + radius,
+        });
+      }
+    }
     for (const [id, button] of wingButtons) {
-      const p = frame.get(id);
+      const p = screen.get(id);
       button.hidden = !p || !!motion;
       if (button.hidden) continue;
       const margin = (button.plateWidth ??= button.offsetWidth) / 2 + 9;
-      button.style.left = clamp((0.5 + p.x / ar) * innerWidth, margin, innerWidth - margin) + 'px';
-      button.style.top = (0.5 - p.y - 1.26 / p.d) * innerHeight - 23 + 'px';
+      const x = clamp((0.5 + p.x / ar) * innerWidth, margin, innerWidth - margin);
+      let y = (0.5 - p.y - 1.26 / p.d) * innerHeight - 23;
+      if (orbitCamera.active) {
+        const top = Math.min(innerHeight * 0.31, small ? 172 : 115);
+        y = clamp(y, top, innerHeight - (small ? 148 : 112));
+        const occupied = plates.filter((box) => x + margin >= box.left && x - margin <= box.right);
+        const choices = [y, ...occupied.flatMap((box) => [box.top - 33, box.bottom + 33])];
+        y =
+          choices
+            .filter(
+              (v) =>
+                v >= top &&
+                v <= innerHeight - (small ? 148 : 112) &&
+                occupied.every((box) => v <= box.top - 33 || v >= box.bottom + 33),
+            )
+            .sort((a, b) => abs(a - y) - abs(b - y))[0] ?? y;
+        plates.push({ left: x - margin, right: x + margin, top: y - 28, bottom: y + 28 });
+      }
+      button.classList.toggle('below', y > (0.5 - p.y) * innerHeight);
+      button.style.left = x + 'px';
+      button.style.top = y + 'px';
     }
     lastFrame = frame;
     if (!motion && queuedPilot !== null) select(queuedPilot);
@@ -1437,8 +1573,10 @@ export async function boot(snapshot, weekend) {
     // On ascent, interpolate back into the live formation at its current phase.
     const frame = landed ? lastFrame : formation(t, position.x, position.y, enginePower);
     const arc = sin(progress * PI);
-    for (const [id, p] of frame) {
+    for (const [id, slot] of frame) {
       if (!rows[id]) continue;
+      const p = camera.project(slot);
+      if (p.d < 2.7) continue;
       if (id === lastLeader) {
         fly(
           id,
@@ -1497,11 +1635,14 @@ export async function boot(snapshot, weekend) {
       Vector2.LerpToRef(attitude, aim, 1 - Math.exp(-6.5 * dt), attitude);
       Vector2.LerpToRef(position, aim, 1 - Math.exp(-4.77 * dt), position);
     }
-    view = paused ? (wide ? 1.52 : 1) / zoom : damp(view, (wide ? 1.52 : 1) / zoom, 5.3, dt);
+    view = paused ? (wide ? 1.52 : 1) : damp(view, wide ? 1.52 : 1, 5.3, dt);
+    camera = orbitView(orbitCamera.tick(dt, paused || reduced.matches), ar, focal);
+    home.hidden = !orbitCamera.active && !wide;
     const t = elapsed,
       x = position.x,
       y = position.y,
       sp = enginePower;
+    const flight = advanceOrbit(t);
     const target = landed ? 1 : 0;
     const previous = descent;
     if (paused || reduced.matches) descent = target;
@@ -1513,20 +1654,26 @@ export async function boot(snapshot, weekend) {
       arrival = 0;
     }
     const transit = travelling();
-    document.body.classList.toggle('travelling', transit);
+    document.body.classList.toggle('travelling', transit || !!crossing);
     if (transit || veil.style.opacity !== '0') {
       veil.style.opacity = String(ease(clamp((0.14 - abs(descent - 0.55)) / 0.12, 0, 1)));
     }
     const rush = sin(descent * PI);
     if (descent > 0 || landed) projectDeck(dt);
-    world.sky(ar, t, sp + rush * 0.86, orbit, x, y, view, descent, deck, 1, victory() ? jump(t) : -1);
+    const sky = flight?.sky ?? (victory() ? jump(t) : -1);
+    world.sky(ar, t, sp + rush * 0.86, orbit, x, y, view, descent, deck, 1, camera, sky);
+    world.orient(camera);
     craft.forEach((item) => item.hide());
     const hot = landed ? undefined : hoveredPilot();
     hitZones.length = 0;
     if (live && !paused) score.mix(descent, sp);
     if (transit) passage(t);
     else if (landed) drawDeck(t);
-    else paintFormation(formation(t, x, y, sp), paused ? 0 : dt, hot);
+    else {
+      const frame = formation(t, x, y, sp);
+      if (flight) flyTransfer(frame, groups.orbit[0], ar, flight);
+      paintFormation(frame, paused ? 0 : dt, crossing ? undefined : hot);
+    }
     if (!prepareReturn) world.scene.render();
   }
   world.scene.onAfterRenderObservable.addOnce(prepareViewer);

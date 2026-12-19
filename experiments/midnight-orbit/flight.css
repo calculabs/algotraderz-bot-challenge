@@ -1560,3 +1560,14 @@ body:has(#details.boarding) :is(#readout, #wingmen, #deck) {
 .returning .flight-close {
   opacity: var(--arrival);
 }
+#wingmen button.below::after {
+  top: -14px;
+  bottom: auto;
+}
+@media (max-width: 680px) {
+  #orbitHome {
+    position: absolute;
+    right: 0;
+    bottom: 48px;
+  }
+}

@@ -12,6 +12,7 @@ float mist(vec2 p){
 }
 float sat(float v){return clamp(v,0.,1.);}
 // LANDING
+// COSMOS
 // VICTORY
 void main(){
  vec2 pos=(coords-.5)*vec2(aspect,1.);
@@ -26,41 +27,13 @@ void main(){
  vec3 color;
  if(victory>=.51){
   color=victorySky(p);
+ } else if(showcase<.5){
+  color=orbitSky(p);
  } else {
  vec2 tc=(p+vec2(.002*cos(clock*.034),.002*sin(clock*.069)))*vec2(.31,.8)+.5;
  tc.y=mix(tc.y,.64+pos.y*.62+(drift.y-.295),showcase);
  vec3 sky=texture2D(galaxy,tc).rgb;
  if(showcase>.5)sky=sky*smoothstep(.39,.51,tc.y)*vec3(.31,.49,.67)+vec3(.01,.026,.052);
- if(showcase<.5){
- // Crescent with a blue atmospheric shell
- vec2 m=p-vec2(min(.307,aspect*.21),.214);
- float radius=min(.228,aspect*.286),r=length(m)/radius;
- float z=sqrt(max(0.,1.-r*r));
- vec3 N=vec3(m/radius,z);
- float sun=dot(N,normalize(vec3(-.78,.32,-.63)));
- vec2 rock=vec2(N.x*.74+z*.2,N.y*1.5+.22*N.x)*9.;
- float cloud=mist(rock+mist(rock*.5)*2.);
- float glow=exp(-abs(1.-r)*18.);
- vec3 dark=vec3(.024,.025,.076)+vec3(.06,.035,.17)*pow(sat(1.-z),1.9);
- vec3 lit=mix(vec3(.26,.26,.66),vec3(1.04,.8,1.),cloud);
- vec3 planet=dark+lit*pow(max(0.,sun),.59)*(.64+cloud*.84);
- planet+=vec3(.6,.54,1.)*pow(sat(1.-z),3.7)*(.32+max(0.,sun));
- sky+=vec3(.115,.094,.34)*exp(-abs(1.-r)*4.8)*(.45+max(0.,sun));
- sky=mix(planet,sky,smoothstep(.998,1.004,r));
- sky+=vec3(.25,.26,.6)*(.45+max(0.,sun))*(glow*.48+exp(-abs(1.-r)*159.));
- // Icy rings, against the light on the far side
- vec2 ring=mat2(.931,-.365,.365,.931)*m/radius;
- float h=length(ring*vec2(1.,5.65));
- float band=smoothstep(1.17,1.33,h)*(1.-smoothstep(1.91,2.05,h));
- float line=texture2D(noiseTex,vec2(h*.39,.33)).r;
- float gap=smoothstep(.015,.033,abs(h-1.68));
- vec3 frost=mix(vec3(.49,.54,.97),vec3(1.,.51,.64),smoothstep(-.4,1.72,-ring.x));
- float litSide=mix(.13,.87,smoothstep(-.23,.83,-ring.x));
- float front=ring.y<0.?1.:smoothstep(.994,1.,r);
- float density=(.12+.54*line+.19*sin(h*89.))*gap*band;
- density+=.38*exp(-abs(h-2.07)*180.)+.23*exp(-abs(h-1.15)*128.);
- sky=mix(sky,frost,density*litSide*front);
- }
  // Limb and oceans
  float R=2.16;
  vec2 g=vec2(p.x,p.y+R-.01);
@@ -101,7 +74,7 @@ void main(){
  float curtain=height-.039-.012*sin(11.*p.x+.29*clock)-.024*noise(vec2(p.x*8.+clock*.07,9.));
  float ray=noise(vec2(p.x*180.-clock*.3,6.));
  color+=vec3(.04,.55,.78)*(.37+.63*ray)*exp(-abs(curtain)*41.)*smoothstep(-.19,.47,p.x)*.42;
- color*=1.-showcase*.46*exp(-abs(height)*6.);
+ color*=1.-.46*exp(-abs(height)*6.);
  }
  if(victory>0. && victory<1.)color+=jumpLight(pos,victory);
  vec2 delta=pos-vec2(0.,.06);
@@ -113,6 +86,7 @@ void main(){
  float star=(1.-smoothstep(.0,.22,abs(fract(a)-.5)))*(1.-smoothstep(.0,.001+len*speed*.34,abs(d-len)));
  color+=vec3(.39,.67,1.)*star*len*(.17+thrust)*smoothstep(.09,.7,dust.x);
  color*=1.-.29*pow(length(coords-.5)*1.3,2.);
+
  color+=.011*(noise(gl_FragCoord.xy)-.5);
  gl_FragColor=vec4(cloudLayer(pos,color),1.)*reveal;
 }

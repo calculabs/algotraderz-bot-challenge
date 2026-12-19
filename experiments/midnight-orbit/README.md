@@ -44,7 +44,7 @@ Click the focused AlgoShip or its readout to fly from its current position into 
 
 ## Flight controls
 
-Drag to steer, scroll or pinch to zoom. Click another AlgoShip, use the pilot menu, or use the arrow keys. Hold Boost or Shift to accelerate. C toggles wide view. Sound is optional. Reduced motion starts paused.
+Drag empty space to orbit the formation. Drag an AlgoShip to steer. Scroll or pinch to move in or out. Double-tap empty space, click the reset arrow or press 0 to return to the chase camera. Click another AlgoShip, use the pilot menu, or use the arrow keys. Hold Boost or Shift to accelerate. C toggles wide view. Sound is optional. Reduced motion starts paused.
 
 ## Rebuild
 

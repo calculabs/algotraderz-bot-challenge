@@ -1,3 +1,4 @@
+import { createOrbitCamera, orbitView } from './orbit-camera.mjs';
 import { packMesh, unpackMesh } from './fleet-codec.mjs';
 import { gunzipSync } from 'node:zlib';
 import { clearance, orbitSeats, passingArc, separateShips } from './formation.mjs';
@@ -271,6 +272,46 @@ for (const depth of [6, 9, 16, 32]) {
             clearance - 0.001,
         );
       }
+}
+
+// Turning the camera must preserve the physical distances used for fly-bys.
+{
+  const camera = createOrbitCamera();
+  camera.start(0);
+  camera.turn(1.3, 0.3, 30);
+  camera.release(36);
+  assert(camera.tick(0.05, false).yaw > 1.3);
+  for (let i = 0; i < 150; i++) camera.tick(0.016, false);
+  const rest = camera.tick(0.1, false);
+  assert.equal(camera.tick(0.1, false).yaw, rest.yaw);
+  camera.dolly(2);
+  assert(camera.tick(0.1, false).zoom > 1);
+  camera.reset();
+  for (let i = 0; i < 150; i++) camera.tick(0.016, false);
+  assert(!camera.active);
+  const lens = 0.5 / Math.tan((24 * Math.PI) / 180);
+  const gap = (a, b) =>
+    Math.hypot(a.x * a.d - b.x * b.d, a.y * a.d - b.y * b.d, (a.d - b.d) * lens);
+  for (const aspect of [0.46, 1, 1.69, 2.2]) {
+    const a = { d: Math.max(8, 6.14 / aspect), x: 0, y: -0.081 };
+    const b = {
+      d: Math.max(16, 10 / aspect),
+      x: Math.min(0.303 * aspect, 0.64),
+      y: aspect < 1 ? 0.108 : 0.046,
+    };
+    const front = orbitView(camera.tick(0, false), aspect, lens);
+    assert(Math.abs(front.project(a).d - a.d) < 1e-8);
+    for (let angle = -180; angle <= 180; angle += 5) {
+      for (const pitch of [-1.26, 0, 1.26]) {
+        const view = orbitView({ yaw: (angle * Math.PI) / 180, pitch, zoom: 1 }, aspect, lens);
+        const pa = view.project(a),
+          pb = view.project(b);
+        assert(Math.min(pa.d, pb.d) > 5);
+        assert(Math.abs(gap(a, b) - gap(pa, pb)) < 1e-8);
+        for (const p of [pa, pb]) assert(Math.abs(p.x) < aspect / 2 && Math.abs(p.y) < 0.5);
+      }
+    }
+  }
 }
 
 // Repeated hulls share GPU buffers, never materials or cross-context resources.

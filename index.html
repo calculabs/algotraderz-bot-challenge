@@ -141,7 +141,7 @@ FLIGHT_STYLE
 </style>
 <body>
 <!-- LIVE -->
-<canvas id="flight" aria-label="Drag to steer, scroll to zoom, hold Shift to boost. Use left and right arrows to change pilot."></canvas>
+<canvas id="flight" aria-label="Drag space to orbit, drag an AlgoShip to steer, double-tap space or press 0 to reset, scroll to zoom, hold Shift to boost. Use left and right arrows to change pilot."></canvas>
 <aside></aside><div id="veil"></div>
 <div id="wingmen"></div>
 <div id="deck"></div>
@@ -214,7 +214,8 @@ FLIGHT_STYLE
 <button id="transfer" title="Travel between orbit and the hangar (H)">
 <svg viewBox="0 0 24 24"><path d="M5 6l7 6 7-6M5 12l7 6 7-6"/></svg>
 <strong>Hangar</strong><span></span></button>
-<nav><button id="cam" aria-label="Toggle wide view" title="Wide view (C)"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v12H2Z"/><circle cx="12" cy="13" r="3.7"/></svg></button>
+<nav><button id="orbitHome" hidden aria-label="Reset orbit view" title="Reset orbit view (0)"><svg viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8 8 0 1 1 1.7 6"/></svg></button>
+<button id="cam" aria-label="Toggle wide view" title="Wide view (C)"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v12H2Z"/><circle cx="12" cy="13" r="3.7"/></svg></button>
 <button id="boost" title="Hold to boost (Shift)"><svg viewBox="0 0 24 24"><path d="M5 19l7-7 7 7M5 12l7-7 7 7"/></svg>BOOST</button></nav>
 <div id="views" role="group" aria-label="Hangar camera">
 <button data-angle="0" aria-pressed="true" title="Hangar deck"><svg viewBox="0 0 24 24"><path d="M2 15h20M5 19h14M6 15a6 6 0 0 1 12 0M12 3v2M4 6l2 2m14-2-2 2"/></svg>Deck</button>

@@ -856,7 +856,8 @@ body.celebrating #readout {
   color: #100e24;
 }
 body:not(.celebrating) #victoryBar {
-  bottom: clamp(86px, 10vh, 130px);
+  top: calc(clamp(18px, 4vh, 50px) + 58px);
+  bottom: auto;
 }
 body:not(.celebrating) #rollover {
   display: none;
@@ -898,7 +899,7 @@ body:not(.celebrating) #watchWeek {
     padding: 0 7px;
   }
   body:not(.celebrating) #victoryBar {
-    bottom: 119px;
+    top: calc(max(16px, env(safe-area-inset-top)) + 92px);
   }
 }
 @media (max-height: 660px) {
@@ -1011,5 +1012,35 @@ body.celebrating #wingmen button {
   }
   #victoryBar {
     bottom: 57px;
+  }
+}
+
+#orbitActions {
+  display: flex;
+  gap: 8px;
+}
+#mainOrbit {
+  height: auto;
+  padding: 0 18px;
+  font: 700 14px system-ui;
+  color: #d2eaff;
+  background: #0b1734c9;
+  border-color: #95caff73;
+}
+#mainOrbit:hover {
+  background: #1e3965d6;
+  border-color: #a6d7ff;
+}
+body.switching-orbit #transit {
+  display: none;
+}
+@media (max-width: 760px), (max-height: 660px) {
+  #orbitActions button {
+    font-size: 12px;
+    padding: 0 12px;
+    gap: 5px;
+  }
+  #orbitActions svg {
+    width: 16px;
   }
 }
