@@ -1,6 +1,6 @@
 // Discord authorizes identity only. Exchange the one-use code here, discard the
 // Discord credentials, and give the page an opaque, short-lived paint session.
-import { designOf, options, recordKey, frostOwner, frostHull, hullsFor, isZandobot, finishes, defaultFinish } from "../../src/fleet.mjs";
+import { designOf, options, recordKey, frostOwner, frostHull, mochiOwner, mochiHull, hullsFor, isZandobot, finishes, defaultFinish } from "../../src/fleet.mjs";
 
 import participants from "../../participants.json" with { type: "json" };
 
@@ -32,9 +32,11 @@ async function editableAccounts(env, owner, { getState, getFleet, accountName })
   }));
 }
 
-// Default the two launch slots independently until the pilot saves a choice.
-// Keep the original showcase colors on slot 1 and inherit slot 2's saved tints.
+// Apply signature defaults on read, preserving saved choices independently per slot.
 export function equippedShip(account, owner) {
+  if (owner === mochiOwner && !account.signatureChosen) {
+    return designOf({ ...account, owner, ship: { hull: mochiHull } });
+  }
   if (owner === frostOwner && !account.signatureChosen && [1, 2].includes(account.slot)) {
     const colors = account.slot === 1 ? { canopy: "sapphire", engine: "ice" } : account.ship;
     return designOf({ ...account, owner, ship: { ...colors, hull: frostHull } });
@@ -150,7 +152,7 @@ export async function handleHangar(request, env, services) {
       const account = entry?.accounts.find(a => a.slot === slot && a.url === url);
       if (!account || found.discordId !== target) return reply(409);
       ship.underbelly ??= currentDesign(account, target).underbelly;
-      if (ship.hull === frostHull) Object.assign(ship, designOf({ owner: target, ship }));
+      if (ship.hull === frostHull || ship.hull === mochiHull) Object.assign(ship, designOf({ owner: target, ship }));
       await services.saveShip(env, found, account, ship);
     }
     return reply(200, { ship });

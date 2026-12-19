@@ -1,28 +1,6 @@
-import { build } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-process.chdir(fileURLToPath(new URL('.', import.meta.url)));
-const bundle = await build({
-  absWorkingDir: process.cwd(),
-  entryPoints: ['viewer.js'],
-  write: false,
-  minify: true,
-  bundle: true,
-  target: 'es2022',
-  loader: { '.frag': 'text', '.glsl': 'text', '.jpg': 'dataurl' },
+import { buildPreview } from '../showroom/build.mjs';
+await buildPreview(import.meta.url, 'Frost', {
+  name: 'Frost Helix',
+  pilot: 'ChilledAffect',
+  icon: '<svg viewBox="0 0 24 24"><path d="M12 1v22M2.47 6.5l19.06 11M2.47 17.5l19.06-11M9 4l3 3 3-3M9 20l3-3 3 3M4 10l3.5-.6L6.4 6M20 14l-3.5.6 1.1 3.4M4 14l3.5.6L6.4 18M20 10l-3.5-.6L17.6 6"/></svg>',
 });
-const html = readFileSync('index.html', 'utf8')
-  .replace(
-    'FONT',
-    readFileSync('../../../src/fonts/barlow-condensed-extrabold-italic.ttf').toString('base64'),
-  )
-  .replace('SCRIPT_HERE', () => bundle.outputFiles[0].text.replaceAll('</script', '<\\/script'));
-mkdirSync('../dist', { recursive: true });
-writeFileSync(
-  '../dist/Frost.html',
-  html +
-    '\n<!-- Earth lights courtesy NASA Earth Observatory, Black Marble 2016, Joshua Stevens, Suomi NPP VIIRS data from Miguel Román, NASA GSFC.\n' +
-    readFileSync('../node_modules/@babylonjs/core/license.md', 'utf8') +
-    readFileSync('../../../src/fonts/OFL.txt', 'utf8') +
-    '-->',
-);

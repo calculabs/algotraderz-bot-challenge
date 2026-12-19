@@ -1,5 +1,5 @@
 // Public viewer extracted from hangar.mjs
-import { designOf, catalog, frostHull, zandoHull, finishes, titleCase } from '../../src/fleet.mjs';
+import { designOf, catalog, frostHull, mochiHull, zandoHull, finishes, titleCase } from '../../src/fleet.mjs';
 
 import { unpack } from './babylon.js';
 let viewer, loading, active;
@@ -106,7 +106,7 @@ export function installFlightViewer(dialog) {
           .join(' · ')
       : design.hull === zandoHull
         ? finishes[design.finish][0]
-        : design.hull === frostHull
+        : design.hull === frostHull || design.hull === mochiHull
           ? 'Signature AlgoShip'
           : titleCase(design.primary) + ' / ' + titleCase(design.accent);
     showModel(host, row, origin);
@@ -121,6 +121,8 @@ export function installFlightViewer(dialog) {
 }
 
 export const icons = {
+  [mochiHull]:
+    'M9 11 C3 2 16 0 16 7 Q20 6 24 7 C24 0 37 2 31 11 L33 14 40 12 36 18 32 19 C30 32 10 32 8 19 L4 18 0 12 7 14Z M12 19 C10 22 14 24 17 20 C20 15 15 14 12 19Z M23 20 C26 24 30 22 28 19 C25 14 20 15 23 20Z',
   [zandoHull]:
     'M20 0 Q24 7 24 14 L28 11 30 17 Q35 22 40 21 Q37 25 30 25 L34 31 28 27 23 28 22 26 Q20 28 18 26 L17 28 12 27 6 31 10 25 Q3 25 0 21 Q5 22 10 17 L12 11 16 14 Q16 7 20 0Z',
   [frostHull]:

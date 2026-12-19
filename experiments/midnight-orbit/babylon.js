@@ -10,9 +10,10 @@ import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
 import { applyGeometry } from './geometry.mjs';
 import { eye } from './hangar.mjs';
 import { prepareSky, skybox } from './bab-sky.js';
+import { createMochi } from './mochi/render.js';
 import { createFrost } from './frost/render.js';
 import { createZandobot } from './zandobot/render.js';
-import { options, designOf, frostHull, zandoHull } from '../../src/fleet.mjs';
+import { options, designOf, frostHull, mochiHull, zandoHull } from '../../src/fleet.mjs';
 import { active } from './telemetry.mjs';
 import fleet from './fleet.json';
 import { unpackMesh } from './fleet-codec.mjs';
@@ -186,6 +187,7 @@ export function makeWorld(canvas, exhibit = false) {
     const d = designOf(row);
     const { ship, model, jet, animate } =
       d.hull === zandoHull ? createZandobot(scene, d) :
+      d.hull === mochiHull ? createMochi(scene) :
       d.hull === frostHull ? createFrost(scene, d) : standard(d, row);
     const mat = ship.material;
     const lag = Vector3.Zero();

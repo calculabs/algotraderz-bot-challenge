@@ -12,6 +12,8 @@ export const hulls = {
 // default pool, public slash-command choices and standard hull exporter.
 export const frostOwner = '406645256063418383';
 export const frostHull = 'frost-helix';
+export const mochiOwner = '508582337156612096';
+export const mochiHull = 'mochi';
 export const zandoHull = 'zandobot';
 export const isZandobot = (owner, url) =>
   owner == null && url === 'https://calculabs.github.io/algotraderz-bot-challenge/share.html?feed=zandobot';
@@ -27,12 +29,14 @@ export const finishes = {
 export const catalog = {
   ...hulls,
   [zandoHull]: ['Zandobot', 'Signature AlgoShip', 'Swept wings, twin ion wakes and a sculpted Z on the aft deck.'],
+  [mochiHull]: ['Mochi', 'Signature AlgoShip', 'Pandacham’s pink panda with a bubble cockpit, neon ears and a fluffy tail. Fixed pink finish.'],
   [frostHull]: ['Frost Helix', 'Signature AlgoShip', 'ChilledAffect’s crystal spirals and gold trim. Choose a canopy and engine color.'],
 };
+const mochiFleet = { ...hulls, [mochiHull]: catalog[mochiHull] };
 const frostFleet = { ...hulls, [frostHull]: catalog[frostHull] };
 const zandoFleet = { ...hulls, [zandoHull]: catalog[zandoHull] };
 export const hullsFor = (owner, url) =>
-  isZandobot(owner, url) ? zandoFleet : owner === frostOwner ? frostFleet : hulls;
+  isZandobot(owner, url) ? zandoFleet : owner === frostOwner ? frostFleet : owner === mochiOwner ? mochiFleet : hulls;
 export const paints = {
   pearl: '#d4d6d5',
   graphite: '#39414e',
@@ -115,6 +119,9 @@ export function designOf(row) {
     const finish = row.ship?.finish;
     if (row.ship?.hull === zandoHull || finish == null) design.hull = zandoHull;
     design.finish = typeof finish === 'string' && Object.hasOwn(finishes, finish) ? finish : defaultFinish;
+  }
+  if (row.owner === mochiOwner && row.ship?.hull === mochiHull) {
+    Object.assign(design, { hull: mochiHull, primary: 'pearl', accent: 'rose', lights: 'rose', engine: 'rose', canopy: 'garnet', underbelly: 'plum' });
   }
   if (row.owner === frostOwner && row.ship?.hull === frostHull) {
     Object.assign(design, { hull: frostHull, primary: 'ice', accent: 'pearl', lights: 'ice', underbelly: 'midnight-steel' });

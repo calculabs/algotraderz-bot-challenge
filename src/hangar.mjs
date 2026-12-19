@@ -1,5 +1,5 @@
 import { finishLogin, hangarRequest, signIn } from './hangar-auth.mjs';
-import { designOf, catalog, hullsFor, frostHull, zandoHull, finishes, options, titleCase, recordKey } from './fleet.mjs';
+import { designOf, catalog, hullsFor, frostHull, mochiHull, zandoHull, finishes, options, titleCase, recordKey } from './fleet.mjs';
 
 const local =
   ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) || location.protocol === 'file:';
@@ -68,7 +68,7 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
     connect = q('.sign-in');
   function controls() {
     submit.textContent = local ? 'Keep demo design' : 'Save design';
-    q('.copy').hidden = !!session.fleet || design.hull === frostHull;
+    q('.copy').hidden = !!session.fleet || design.hull === frostHull || design.hull === mochiHull;
     note.textContent = local
       ? 'Local demo only. No leaderboard account is connected.'
       : 'Saving to ' + row.name + (row.slot ? ' · Slot ' + row.slot : '') + '. Only the design changes.';
@@ -78,10 +78,12 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
   function render() {
     const [name, style, description] = catalog[design.hull];
     const custom = design.hull === zandoHull;
+    const fixed = design.hull === mochiHull;
+    q('.paint-title').hidden = fixed;
     q('.paint-title').textContent = custom ? 'Finish' : 'Colors';
     q('.finishes').hidden = !custom;
     for (const palette of dialog.querySelectorAll('[data-palette]')) {
-      palette.hidden = custom || (design.hull === frostHull && !['canopy', 'engine'].includes(palette.dataset.palette));
+      palette.hidden = fixed || custom || (design.hull === frostHull && !['canopy', 'engine'].includes(palette.dataset.palette));
     }
     q('.model-title small').textContent = custom ? finishes[design.finish][0] : style;
     q('.model-title h3').textContent = name;

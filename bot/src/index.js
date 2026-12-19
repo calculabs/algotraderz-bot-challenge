@@ -22,7 +22,7 @@ import { MAX_ACCOUNTS_PER_PERSON } from "../../src/roster.mjs";
 import { computeMetrics, podiumOf } from "../../src/leaderboard.mjs";
 import { fetchTradeRows, fetchWeekActivity } from "../../src/topstep-api.mjs";
 
-import { options, frostHull, frostOwner, hullsFor, recordKey, awardWeek, titleCase } from "../../src/fleet.mjs";
+import { options, frostHull, frostOwner, mochiHull, mochiOwner, hullsFor, recordKey, awardWeek, titleCase } from "../../src/fleet.mjs";
 
 const JSON_HEADERS = { "content-type": "application/json" };
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type" };
@@ -366,7 +366,7 @@ async function saveShip(env, found, account, ship) {
   if (!Object.hasOwn(hullsFor(found.discordId), ship.hull)) throw Error("Unavailable hull");
   const current = currentDesign(account, found.discordId);
   if (Object.keys(options).every(key => current[key] === ship[key])) return false;
-  if (found.discordId === frostOwner) account.signatureChosen = true;
+  if (found.discordId === frostOwner || found.discordId === mochiOwner) account.signatureChosen = true;
   account.ship = ship;
   await env.ROSTER.put(rosterKey(found.discordId), JSON.stringify(found));
   await rebuildRoster(env);
@@ -481,6 +481,9 @@ const COMMANDS = {
       if (value === undefined) continue;
       if (typeof value !== "string" || !Object.hasOwn(choices, value)) return reply("Choose a listed " + key + ".");
       ship[key] = value;
+    }
+    if (ship.hull === mochiHull) {
+      return reply(`**${accountName(entry.name, slot)}** · Mochi has a fixed pink finish. Use Edit AlgoShip on the board to switch designs.`);
     }
     if (ship.hull === frostHull && ["primary", "accent", "lights", "underbelly"].some(k => optionValue(interaction, k) !== undefined)) {
       return reply("Frost Helix has fixed ice and gold armor. Choose canopy or engine, or switch hulls in Edit AlgoShip.");
