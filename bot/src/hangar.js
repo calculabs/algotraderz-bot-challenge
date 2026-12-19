@@ -1,6 +1,6 @@
 // Discord authorizes identity only. Exchange the one-use code here, discard the
 // Discord credentials, and give the page an opaque, short-lived paint session.
-import { designOf, options, recordKey, frostOwner, frostHull, hullsFor } from "../../src/fleet.mjs";
+import { designOf, options, recordKey, frostOwner, frostHull, hullsFor, isZandobot, finishes, defaultFinish } from "../../src/fleet.mjs";
 
 import participants from "../../participants.json" with { type: "json" };
 
@@ -8,7 +8,11 @@ const seeds = (participants.participants ?? participants).filter(p => !p.owner &
 const seedKey = "fleet:seed-designs";
 export async function seedDesigns(env) {
   const stored = await env.ROSTER.get(seedKey, "json");
-  return Object.fromEntries(seeds.map(recordKey).filter(k => stored?.[k]).map(k => [k, stored[k]]));
+  return Object.fromEntries(seeds.map(seed => {
+    const key = recordKey(seed);
+    const ship = stored?.[key] ?? seed.ship;
+    return [key, isZandobot(seed.owner, seed.url) ? designOf({ ...seed, ship }) : ship];
+  }).filter(([, ship]) => ship));
 }
 
 // This permission is independent of /remove and /announce privileges.
@@ -70,12 +74,14 @@ async function identify(env, { code, verifier }) {
   if (typeof id === "string" && /^\d{15,20}$/.test(id)) return id;
 }
 
-function validShip(ship, owner) {
+function validShip(ship, owner, url) {
   if (!ship || typeof ship !== "object" || Array.isArray(ship)) return false;
+  if (Object.hasOwn(ship, "finish") && (!isZandobot(owner, url) ||
+      typeof ship.finish !== "string" || !Object.hasOwn(finishes, ship.finish))) return false;
   // Tabs opened before the underbelly picker send just the previous six fields.
-  return Object.keys(ship).every(k => Object.hasOwn(options, k)) &&
+  return Object.keys(ship).every(k => k === "finish" || Object.hasOwn(options, k)) &&
     Object.entries(options).every(([k, choices]) => {
-      if (k === "hull") choices = hullsFor(owner);
+      if (k === "hull") choices = hullsFor(owner, url);
       if (k === "underbelly" && !Object.hasOwn(ship, k)) return true;
       return typeof ship[k] === "string" && Object.hasOwn(choices, ship[k]);
     });
@@ -129,12 +135,13 @@ export async function handleHangar(request, env, services) {
     if (targeted && !managesFleet(env, session.owner)) return reply(403);
     const target = targeted ? body.target : session.owner;
     if (Object.keys(body).length !== (targeted ? 4 : 3) || !Number.isInteger(slot) ||
-        typeof url !== "string" || !validShip(ship, target)) return reply(400);
+        typeof url !== "string" || !validShip(ship, target, url)) return reply(400);
     if (target === null) {
       const seed = seeds.find(a => a.url === url);
       if (slot !== 0 || !seed) return reply(409);
       const designs = await seedDesigns(env);
       ship.underbelly ??= designOf({ ...seed, ship: designs[recordKey(seed)] ?? seed.ship }).underbelly;
+      if (isZandobot(target, url)) ship.finish ??= designs[recordKey(seed)]?.finish ?? defaultFinish;
       designs[recordKey(seed)] = ship;
       await env.ROSTER.put(seedKey, JSON.stringify(designs));
     } else {

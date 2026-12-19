@@ -1,5 +1,5 @@
 // Public viewer extracted from hangar.mjs
-import { designOf, catalog, frostHull, titleCase } from '../../src/fleet.mjs';
+import { designOf, catalog, frostHull, zandoHull, finishes, titleCase } from '../../src/fleet.mjs';
 
 import { unpack } from './babylon.js';
 let viewer, loading, active;
@@ -104,9 +104,11 @@ export function installFlightViewer(dialog) {
         ]
           .filter(Boolean)
           .join(' · ')
-      : design.hull === frostHull
-        ? 'Signature AlgoShip'
-        : titleCase(design.primary) + ' / ' + titleCase(design.accent);
+      : design.hull === zandoHull
+        ? finishes[design.finish][0]
+        : design.hull === frostHull
+          ? 'Signature AlgoShip'
+          : titleCase(design.primary) + ' / ' + titleCase(design.accent);
     showModel(host, row, origin);
   }
   function fly(row, direction, commit, done) {
@@ -119,6 +121,8 @@ export function installFlightViewer(dialog) {
 }
 
 export const icons = {
+  [zandoHull]:
+    'M20 0 Q24 7 24 14 L28 11 30 17 Q35 22 40 21 Q37 25 30 25 L34 31 28 27 23 28 22 26 Q20 28 18 26 L17 28 12 27 6 31 10 25 Q3 25 0 21 Q5 22 10 17 L12 11 16 14 Q16 7 20 0Z',
   [frostHull]:
     'M20 0 23 9 28 11 23 5 22 6 20 0 18 6 17 5 12 11 17 9 18 14 16 22 20 25 24 22 22 14 23 9Z M19 32 C-6 27 8 4 16 14 Q18 21 12 18 Q15 18 14 15 C8 12 5 24 19 32 M21 32 C46 27 32 4 24 14 Q22 21 28 18 Q25 18 26 15 C32 12 35 24 21 32',
   interceptor:

@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1,viewport-fit=cover"
+  />
+  <link rel="icon" href="data:," /><title>Zandobot · Midnight Orbit</title>
+  <style>
+    @font-face {
+      font-family: BC;
+      src: url(data:font/ttf;base64,FONT);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #f0f6ff;
+      background: #030817;
+      overflow: hidden;
+      font: 600 13px system-ui;
+      user-select: none;
+      --pad: clamp(22px, 3.7vw, 76px);
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    header,
+    footer {
+      position: fixed;
+      left: var(--pad);
+      right: var(--pad);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      gap: 14px;
+    }
+    header {
+      top: clamp(22px, 4vh, 56px);
+    }
+    header div {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font: 700 14px system-ui;
+      letter-spacing: 0.27em;
+    }
+    header span {
+      color: #a7b9dc;
+      font-weight: 450;
+    }
+    header svg {
+      width: 46px;
+      color: #b8dcff;
+    }
+    header .labs {
+      font-size: 12px;
+      letter-spacing: 0.38em;
+    }
+    .labs svg {
+      width: 28px;
+    }
+    footer {
+      bottom: clamp(18px, 4.6vh, 60px);
+      align-items: flex-end;
+    }
+    h1 {
+      font: italic clamp(43px, 4.7vw, 85px)/0.98 BC;
+      margin: 6px 0 0;
+      color: #f5f8ff;
+      text-shadow: 0 4px 20px #000a;
+    }
+    small {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: #75efe1;
+      font:
+        600 12px ui-monospace,
+        monospace;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+    svg {
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.6;
+      width: 18px;
+    }
+    nav,
+    section {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      border: 1px solid #b2d3ff47;
+      border-radius: 50px;
+      background: #091125b5;
+      backdrop-filter: blur(14px);
+      padding: 4px;
+      box-shadow: 0 6px 20px #02061560;
+    }
+    nav {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    button {
+      appearance: none;
+      border: 0;
+      color: #c9d7ee;
+      font: inherit;
+      background: none;
+      border-radius: 30px;
+      height: 39px;
+      min-width: 40px;
+      cursor: pointer;
+      touch-action: manipulation;
+      display: grid;
+      place-items: center;
+    }
+    button:hover {
+      background: #88b5e621;
+      color: white;
+    }
+    button[aria-pressed='true'] {
+      color: #caf1ff;
+      background: #91ceff29;
+      box-shadow: inset 0 0 0 1px #96d6ff40;
+    }
+    nav button {
+      padding: 0 18px;
+    }
+    output {
+      font:
+        13px ui-monospace,
+        monospace;
+      min-width: 46px;
+      text-align: center;
+    }
+    i {
+      width: 1px;
+      height: 22px;
+      background: #acccff42;
+      margin: 0 4px;
+    }
+    #spin {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #spin svg {
+      width: 19px;
+    }
+    @media (max-width: 1080px) {
+      nav button {
+        padding: 0 12px;
+      }
+      h1 {
+        font-size: 39px;
+      }
+      small {
+        font-size: 10px;
+      }
+    }
+    @media (max-width: 890px) {
+      nav button {
+        padding: 0 8px;
+      }
+      section {
+        position: absolute;
+        right: 0;
+        bottom: 64px;
+      }
+    }
+    @media (max-width: 739px) {
+      header div {
+        font-size: 10px;
+        gap: 7px;
+      }
+      header svg {
+        width: 32px;
+      }
+      header .labs {
+        font-size: 9px;
+        letter-spacing: 0.21em;
+      }
+      .labs svg {
+        width: 20px;
+      }
+      footer {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 20px;
+        bottom: max(26px, env(safe-area-inset-bottom));
+      }
+      nav {
+        position: static;
+        transform: none;
+        grid-column: 1/-1;
+        justify-self: center;
+      }
+      section {
+        position: static;
+        grid-column: 2;
+        grid-row: 1;
+      }
+      nav button {
+        padding: 0 10px;
+        font-size: 12px;
+      }
+      h1 {
+        font-size: 34px;
+        white-space: nowrap;
+      }
+      small {
+        font-size: 9px;
+        gap: 6px;
+        letter-spacing: 0.1em;
+      }
+      button {
+        height: 35px;
+        min-width: 32px;
+      }
+      output {
+        font-size: 11px;
+        min-width: 32px;
+      }
+      i {
+        margin: 0 1px;
+      }
+    }
+    @media (max-width: 374px) {
+      body {
+        --pad: 12px;
+      }
+      nav button {
+        padding: 0 7px;
+      }
+      h1 {
+        font-size: 29px;
+      }
+    }
+    @media (max-height: 480px) {
+      header {
+        top: 12px;
+      }
+      footer {
+        bottom: 12px;
+        display: flex;
+        align-items: flex-end;
+      }
+      nav {
+        position: absolute;
+        transform: translateX(-50%);
+        bottom: 0;
+      }
+      section {
+        position: absolute;
+        bottom: 58px;
+      }
+      h1 {
+        font-size: 27px;
+      }
+      small {
+        font-size: 9px;
+      }
+    }
+    @media (max-width: 990px) {
+      nav button {
+        padding: 0 10px;
+      }
+      nav {
+        font-size: 12px;
+      }
+    }
+    @media (max-width: 739px) {
+      header .labs {
+        display: none;
+      }
+      nav button {
+        padding: 0 6px;
+      }
+      nav {
+        gap: 0;
+      }
+      body {
+        --pad: 16px;
+      }
+    }
+    @media (max-width: 370px) {
+      nav button {
+        padding: 0 4px;
+        min-width: 27px;
+      }
+      #spin svg {
+        display: none;
+      }
+      h1 {
+        font-size: 26px;
+      }
+      body {
+        --pad: 10px;
+      }
+    }
+    @media (min-width: 891px) and (max-width: 1240px) {
+      nav button {
+        padding: 0 9px;
+      }
+      section {
+        bottom: 58px;
+        position: absolute;
+        right: 0;
+      }
+    }
+    @media (max-width: 410px) {
+      nav button {
+        padding: 0 5px;
+        font-size: 11px;
+        min-width: 26px;
+      }
+      #spin svg {
+        display: none;
+      }
+    }
+    @media (max-width: 600px) and (max-height: 480px) {
+      footer > div {
+        display: none;
+      }
+    }
+    @media (max-width: 650px) and (max-height: 480px) {
+      footer > div {
+        display: none;
+      }
+      footer {
+        justify-content: center;
+      }
+      section {
+        right: 0;
+        bottom: 54px;
+        position: absolute;
+      }
+      nav button {
+        min-width: 28px;
+      }
+    }
+    @media (min-width: 651px) and (max-width: 900px) and (max-height: 480px) {
+      nav button {
+        min-width: 27px;
+        padding: 0 5px;
+      }
+      nav {
+        left: 57%;
+      }
+    }
+    [hidden] {
+      display: none !important;
+    }
+    #materials {
+      position: fixed;
+      top: clamp(16px, 3vh, 42px);
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      border: 1px solid #b2d3ff47;
+      border-radius: 40px;
+      background: #070d20e0;
+      padding: 4px;
+      gap: 2px;
+    }
+    #materials button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+    }
+    #compare {
+      padding: 0 16px;
+    }
+    #materials select {
+      appearance: none;
+      color: #f1f6ff;
+      background: transparent;
+      border: none;
+      font: inherit;
+      text-align: center;
+      text-align-last: center;
+      cursor: pointer;
+      padding: 0 4px;
+      height: 35px;
+    }
+    #materials option {
+      color: #eef4ff;
+      background: #0c1830;
+    }
+    #materials select:hover {
+      color: #87effc;
+    }
+    #samples {
+      position: fixed;
+      inset: clamp(82px, 11vh, 136px) 2vw clamp(116px, 15vh, 180px);
+      display: grid;
+      grid-template-columns: 42fr 29fr 29fr;
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      pointer-events: none;
+    }
+    #samples article {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 0;
+      border-left: 1px solid #a7c7ff29;
+      padding: 0 4px 11px;
+    }
+    #samples article:first-child {
+      grid-row: span 2;
+      border: 0;
+      justify-content: center;
+    }
+    #samples article:nth-child(n + 4) {
+      border-top: 1px solid #a7c7ff29;
+    }
+    .stage {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+    }
+    #samples article:first-child .stage {
+      max-height: 75%;
+    }
+    #samples button {
+      pointer-events: auto;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      border: 1px solid #97b1df4a;
+      font-weight: 650;
+      font-size: clamp(12px, 1vw, 16px);
+      color: #f5f9ff;
+      padding: 0 15px;
+      background: #070d1edb;
+    }
+    #samples button:hover {
+      background: #1b2944;
+      border-color: #92e9ff;
+    }
+    #samples button span {
+      color: #9ddfff;
+      font:
+        600 11px ui-monospace,
+        monospace;
+    }
+    #samples button::after {
+      content: '↗';
+      color: #bdccdf;
+      font-size: 15px;
+    }
+    #samples p {
+      margin: 10px 0 0;
+      max-width: 33ch;
+      line-height: 1.55;
+      font-weight: 500;
+      font-size: clamp(12px, 0.96vw, 16px);
+      text-align: center;
+      color: #c2cfe1;
+      text-shadow: 0 1px 7px #010513;
+    }
+    #samples article:first-child button {
+      border-color: #7ddde990;
+      background: linear-gradient(110deg, #113347, #1a1e3c);
+      font-size: clamp(15px, 1.25vw, 20px);
+      height: 45px;
+    }
+    #samples article:first-child button:hover {
+      border-color: #c8fcff;
+    }
+    @media (max-width: 1240px) {
+      #samples {
+        bottom: calc(119px + clamp(18px, 4.6vh, 60px));
+      }
+    }
+    @media (max-width: 1020px) {
+      header .labs {
+        display: none;
+      }
+      #materials {
+        left: auto;
+        right: var(--pad);
+        transform: none;
+      }
+    }
+    @media (max-width: 739px) {
+      #materials {
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        top: 53px;
+      }
+      #compare {
+        padding: 0 9px;
+      }
+      #materials select {
+        font-size: 12px;
+      }
+      header {
+        top: 10px;
+        justify-content: center;
+      }
+      #samples {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: 1.25fr 1fr 1fr;
+        inset: 105px 6px 144px;
+      }
+      #samples article:first-child {
+        grid-row: 1;
+        grid-column: span 2;
+      }
+      #samples article {
+        padding: 0 1px 5px;
+      }
+      #samples article:nth-child(even) {
+        border-left: 0;
+      }
+      #samples article:nth-child(n + 2) {
+        border-top: 1px solid #a7c7ff29;
+      }
+      #samples p {
+        display: none;
+      }
+      #samples button,
+      #samples article:first-child button {
+        font-size: 11px;
+        height: 29px;
+        padding: 0 9px;
+        gap: 6px;
+      }
+      #samples button span {
+        font-size: 9px;
+      }
+      #samples button::after {
+        font-size: 12px;
+      }
+      nav button {
+        padding: 0 5px;
+        min-width: 26px;
+      }
+      footer {
+        gap: 9px;
+        bottom: 12px;
+      }
+      #samples {
+        bottom: 117px;
+      }
+    }
+    @media (max-width: 460px) {
+      #spin svg,
+      #samples button span {
+        display: none;
+      }
+      nav button {
+        font-size: 11px;
+        padding: 0 4px;
+      }
+    }
+    @media (max-width: 370px) {
+      #materials button {
+        min-width: 25px;
+      }
+      nav button {
+        font-size: 10px;
+        padding: 0 3px;
+        min-width: 22px;
+      }
+    }
+    @media (max-height: 560px) {
+      #materials {
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        top: 5px;
+      }
+      #materials button,
+      #materials select {
+        height: 27px;
+        min-width: 25px;
+        font-size: 11px;
+      }
+      header,
+      footer > div {
+        display: none;
+      }
+      #samples {
+        inset: 49px 4px 58px;
+        grid-template-columns: 40fr 30fr 30fr;
+        grid-template-rows: repeat(2, minmax(0, 1fr));
+      }
+      #samples article:first-child {
+        grid-column: 1;
+        grid-row: span 2;
+      }
+      #samples article {
+        padding: 0 0 3px;
+      }
+      #samples p,
+      #samples button span {
+        display: none;
+      }
+      #samples button,
+      #samples article:first-child button {
+        height: 24px;
+        font-size: 11px;
+        gap: 5px;
+        padding: 0 9px;
+      }
+      footer {
+        bottom: 7px;
+      }
+      nav {
+        left: 0;
+        transform: none;
+      }
+      section {
+        bottom: 0;
+      }
+      nav button {
+        padding: 0 5px;
+        min-width: 25px;
+        font-size: 11px;
+      }
+      #spin svg {
+        display: none;
+      }
+    }
+    @media (max-height: 560px) and (max-width: 640px) {
+      section {
+        display: none;
+      }
+      nav {
+        left: 50%;
+        transform: translateX(-50%);
+      }
+    }
+  </style>
+  <body>
+    <canvas
+      aria-label="Zandobot AlgoShip. Drag to orbit, scroll or pinch to zoom. Double-click or press 0 to reset."
+    ></canvas>
+    <header>
+      <div>
+        <svg viewBox="0 0 46 40">
+          <circle cx="23" cy="20" r="14" stroke="#d6e7ff" />
+          <path
+            d="M28 9L17 25l6-2 6 2-1-16Z"
+            fill="#cbaaff"
+            stroke="none"
+            transform="rotate(15 23 20)"
+          />
+          <path d="M4 21C-11 42 42 21 44 10Q45 5 33 9" /></svg
+        >MIDNIGHT <span>ORBIT</span>
+      </div>
+      <div class="labs">
+        <svg viewBox="0 0 30 30">
+          <path d="M15 2 28 15 15 28 2 15Z M15 2V28M2 15H28M8 9l7 6 7-6M8 21l7-6 7 6" /></svg
+        >CALCULABS
+      </div>
+    </header>
+    <div id="materials" role="group" aria-label="Hull finishes">
+      <button id="compare" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" /></svg
+        >Compare
+      </button>
+      <i></i>
+      <button id="previous" aria-label="Previous finish">❮</button>
+      <select id="finish" aria-label="Choose a finish">
+        <option value="all">All finishes</option>
+        <option value="signature">Signature</option>
+        <option value="titanium">Black Titanium</option>
+        <option value="oil">Oil Slick</option>
+        <option value="carbon">Forged Carbon</option>
+        <option value="mercury">Liquid Mercury</option>
+        <option value="original">Original</option>
+      </select>
+      <button id="next" aria-label="Next finish">❯</button>
+    </div>
+    <main id="samples" aria-label="Compare finishes" hidden></main>
+    <footer>
+      <div>
+        <small>AlgoShip</small>
+        <h1>ZANDOBOT</h1>
+      </div>
+      <nav aria-label="Viewing angle">
+        <button data-camera="hero" aria-pressed="true">Hero</button><button data-camera="top">Top</button
+        ><button data-camera="front">Front</button><button data-camera="side">Side</button
+        ><button data-camera="aft">Rear</button><button data-camera="deck">Z</button
+        ><button data-camera="belly">Belly</button><i></i
+        ><button id="spin" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M9 9H3V3m0 6a10 10 0 1 1-.3 5M10 7v10l7-5Z" /></svg>Spin
+        </button>
+      </nav>
+      <section>
+        <button id="out" aria-label="Zoom out">−</button><output>100%</output
+        ><button id="in" aria-label="Zoom in">+</button><i></i
+        ><button id="reset" title="Reset (0)" aria-label="Reset view">
+          <svg viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8 8 0 1 1 1.7 6" /></svg>
+        </button>
+      </section>
+    </footer>
+    <script>
+      SCRIPT_HERE;
+    </script>
+  </body>
+</html>

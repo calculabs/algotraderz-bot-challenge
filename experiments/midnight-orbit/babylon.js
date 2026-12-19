@@ -11,7 +11,8 @@ import { applyGeometry } from './geometry.mjs';
 import { eye } from './hangar.mjs';
 import { prepareSky, skybox } from './bab-sky.js';
 import { createFrost } from './frost/render.js';
-import { options, designOf, frostHull } from '../../src/fleet.mjs';
+import { createZandobot } from './zandobot/render.js';
+import { options, designOf, frostHull, zandoHull } from '../../src/fleet.mjs';
 import { active } from './telemetry.mjs';
 import fleet from './fleet.json';
 import { unpackMesh } from './fleet-codec.mjs';
@@ -183,7 +184,9 @@ export function makeWorld(canvas, exhibit = false) {
   }
   function create(row) {
     const d = designOf(row);
-    const { ship, model, jet, animate } = d.hull === frostHull ? createFrost(scene, d) : standard(d, row);
+    const { ship, model, jet, animate } =
+      d.hull === zandoHull ? createZandobot(scene, d) :
+      d.hull === frostHull ? createFrost(scene, d) : standard(d, row);
     const mat = ship.material;
     const lag = Vector3.Zero();
     let reflection;

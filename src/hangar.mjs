@@ -1,5 +1,5 @@
 import { finishLogin, hangarRequest, signIn } from './hangar-auth.mjs';
-import { designOf, catalog, hullsFor, frostHull, options, titleCase, recordKey } from './fleet.mjs';
+import { designOf, catalog, hullsFor, frostHull, zandoHull, finishes, options, titleCase, recordKey } from './fleet.mjs';
 
 const local =
   ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) || location.protocol === 'file:';
@@ -44,7 +44,8 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
         <h3>Hull class</h3>
         <div class="hulls"></div>
         <p class="spec"></p>
-        <h3>Colors</h3>
+        <h3 class="paint-title">Colors</h3>
+        <div class="finishes" hidden></div>
         ${colors('primary')}${colors('accent')}${colors('underbelly')}${colors('canopy')}${colors('lights', 'Running lights')}${colors('engine')}
         <div class="save-row"><button class="reset">Reset</button>
         <button class="apply"></button></div>
@@ -76,10 +77,13 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
     pilot = q('.pilot');
   function render() {
     const [name, style, description] = catalog[design.hull];
+    const custom = design.hull === zandoHull;
+    q('.paint-title').textContent = custom ? 'Finish' : 'Colors';
+    q('.finishes').hidden = !custom;
     for (const palette of dialog.querySelectorAll('[data-palette]')) {
-      palette.hidden = design.hull === frostHull && !['canopy', 'engine'].includes(palette.dataset.palette);
+      palette.hidden = custom || (design.hull === frostHull && !['canopy', 'engine'].includes(palette.dataset.palette));
     }
-    q('.model-title small').textContent = style;
+    q('.model-title small').textContent = custom ? finishes[design.finish][0] : style;
     q('.model-title h3').textContent = name;
     q('.spec').textContent = description;
     dialog
@@ -124,9 +128,15 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
   function select() {
     underside = false;
     row = rows[pilot.selectedIndex];
-    q('.hulls').innerHTML = Object.entries(hullsFor(row.owner)).map(([k, [name]]) =>
+    const available = hullsFor(row.owner, row.url);
+    q('.hulls').innerHTML = Object.entries(available).map(([k, [name]]) =>
       `<button data-key="hull" data-value="${k}"><svg viewBox="0 0 40 32" aria-hidden="true"><path fill="currentColor" d="${icons[k]}"/></svg>${name}</button>`
     ).join('');
+    q('.finishes').innerHTML = Object.hasOwn(available, zandoHull)
+      ? Object.entries(finishes).map(([key, [label]]) =>
+          `<button data-key="finish" data-value="${key}">${label}</button>`
+        ).join('')
+      : '';
     design = drafts.get(recordKey(row)) ?? designOf(row);
     effect.value = 'live';
     render();
@@ -174,7 +184,7 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
     if (b?.dataset.key) {
       if (b.dataset.key === 'underbelly') underside = true;
       if (['primary', 'canopy'].includes(b.dataset.key)) underside = false;
-      if (b.dataset.key === 'hull' && !Object.hasOwn(hullsFor(row.owner), b.dataset.value)) return;
+      if (b.dataset.key === 'hull' && !Object.hasOwn(hullsFor(row.owner, row.url), b.dataset.value)) return;
       design[b.dataset.key] = b.dataset.value;
       drafts.set(recordKey(row), design);
       render();
