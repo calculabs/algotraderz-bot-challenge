@@ -130,7 +130,7 @@ vec3 platform(vec3 col, vec2 d, vec2 berth){
    bool chosen=abs(berth.x-bays.w)<.1;
    float heat=berth.y;
    float a=atan(d.y,d.x),rr=length(d);
-   vec3 tint=chosen?vec3(.95,.54,.27):mix(ice,violet,.29+.23*sin(a));
+   vec3 tint=chosen?mix(violet,pink,.54+.21*sin(a)):mix(ice,violet,.29+.23*sin(a));
    tint=mix(tint,vec3(.37,.87,1.),heat*.88);
    float ticks=step(.78,fract(a*18.46));
    col+=tint*(1.-smoothstep(1.,1.25,rr))*(.15*lineGlow(rr-1.,.22)+.048*exp(-abs(d.x)*2.));
