@@ -21,7 +21,12 @@ const body = 0,
 const underwing = 20,
   badge = 40;
 
+let geometry;
 export function zandobotHull() {
+  return (geometry ??= buildHull());
+}
+
+function buildHull() {
   const hull = surface(),
     windscreen = surface(),
     boosters = [],
@@ -401,5 +406,8 @@ export function zandobotHull() {
       glow(jet(0.09 + 5.74 * t, 0, 0), 0.76 + 0.52 * t, 0.198, 1, t);
     }
   }
-  return { data: hull.finish(), window: windscreen.finish(), lights, boosters };
+  return {
+    data: hull.finish(), window: windscreen.finish(), lights, boosters,
+    fit: { scale: 0.58 }, pivot: [0, 0], shield: [4.8, 2.6, 4.8],
+  };
 }

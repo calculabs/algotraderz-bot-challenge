@@ -14,8 +14,12 @@ float sat(float v){return clamp(v,0.,1.);}
 // LANDING
 // COSMOS
 // VICTORY
+// LENS
 void main(){
  vec2 pos=(coords-.5)*vec2(aspect,1.);
+ #ifdef GRAVITY_LENS
+ if(descent<.55 && lensTransform[3].w>0.) pos=mix(lens(pos),pos,smoothstep(.0,.55,descent));
+ #endif
  vec2 p=pos*(1.+.078*thrust+.075*(zoomOut-1.))+drift;
  if(descent>.55){
   gl_FragColor=vec4(cloudLayer(pos,spaceport(coords)),1.);return;

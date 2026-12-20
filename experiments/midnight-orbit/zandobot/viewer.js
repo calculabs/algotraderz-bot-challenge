@@ -18,7 +18,7 @@ const {
   ship,
   model: { data },
   animate,
-} = createZandobot(scene);
+} = createZandobot(scene, { finish: 'mercury' });
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const views = {
   get hero() {

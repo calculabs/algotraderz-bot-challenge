@@ -2,7 +2,8 @@ import { Engine } from '@babylonjs/core/Engines/engine.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
-import { finishes, defaultFinish } from '../../../src/fleet.mjs';
+import { createHorizon } from '../event-horizon/render.js';
+import { finishes, defaultFinish, horizonFinish } from '../../../src/fleet.mjs';
 import { applyGeometry } from '../geometry.mjs';
 import { zandobotHull } from './hull.js';
 import enamel from './enamel.frag';
@@ -10,7 +11,7 @@ import vertexSource from '../hull.vert';
 
 let geometry;
 function build() {
-  const { data, window, lights, boosters } = zandobotHull();
+  const { lights, ...model } = zandobotHull();
   const flares = new VertexData(),
     positions = [],
     indices = [],
@@ -31,9 +32,10 @@ function build() {
     indices.push(k, k + 1, k + 2, k, k + 2, k + 3);
   }
   Object.assign(flares, { positions, indices, colors, uvs });
-  return { data, window, flares, boosters, fit: { scale: 0.58 }, pivot: [0, 0], shield: [4.8, 2.6, 4.8] };
+  return { ...model, flares };
 }
 export function createZandobot(scene, { finish = defaultFinish } = {}) {
+  if (finish === horizonFinish) return createHorizon(scene);
   const model = (geometry ??= build());
   const shader = new ShaderMaterial(
     'Midnight clearcoat',

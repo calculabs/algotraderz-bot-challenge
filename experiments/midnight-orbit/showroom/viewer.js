@@ -7,7 +7,7 @@ import { Camera } from '@babylonjs/core/Cameras/camera.js';
 import '@babylonjs/core/Culling/ray.js';
 import { skybox } from '../bab-sky.js';
 
-export function showroom(create, views, { perspective = false, bankAngle = 0, framing = 1 } = {}) {
+export function showroom(create, views, { perspective = false, bankAngle = 0, framing = 1, lens } = {}) {
   const canvas = document.querySelector('canvas'),
     engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false });
   const scene = new Scene(engine);
@@ -16,7 +16,7 @@ export function showroom(create, views, { perspective = false, bankAngle = 0, fr
   camera.setTarget(new Vector3(0, 0, -1));
   if (!perspective) camera.mode = Camera.ORTHOGRAPHIC_CAMERA;
   camera.minZ = 0.1;
-  const sky = skybox(scene, true);
+  const sky = skybox(scene, true, lens);
   const {
     ship,
     model: { data },
@@ -60,10 +60,10 @@ export function showroom(create, views, { perspective = false, bankAngle = 0, fr
   function preset(name) {
     rotate(false);
     highlight(name);
-    const [a, b] = views[name];
+    const [a, b, magnification = 1] = views[name];
     goal = yaw + Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw));
     tilt = b;
-    setZoom(1);
+    setZoom(magnification);
   }
   function setZoom(value) {
     target = Math.max(0.6, Math.min(2.6, value));
@@ -202,6 +202,7 @@ export function showroom(create, views, { perspective = false, bankAngle = 0, fr
     preset(view);
     yaw = goal;
     pitch = tilt;
+    zoom = target;
     if (view !== 'hero') bank = 0;
   }
   engine.runRenderLoop(render);

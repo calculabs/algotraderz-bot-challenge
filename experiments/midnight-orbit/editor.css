@@ -555,6 +555,10 @@ html:has(#hangar[open]) {
   box-shadow: inset 0 0 0 1px #ffffff38;
   background: linear-gradient(145deg, var(--finish));
 }
+.finishes [data-value='event-horizon'] {
+  grid-column: 1 / -1;
+  --finish: #11142b, #30ecff 24%, #162747 38%, #09091c 55%, #f6299f 78%, #1a0c31;
+}
 .finishes [data-value='mercury'] { --finish: #273b61, #fff 30%, #7796b6 46%, #0b142a 49%, #dbefff 80%, #465c85; }
 .finishes [data-value='signature'] { --finish: #0c111e, #47577b, #356469, #382645, #040709; }
 .finishes [data-value='titanium'] { --finish: #141922, #626a7b, #1a212d, #353e4a; }

@@ -25,8 +25,10 @@ export const afterglowDefault = {
 export const zandoHull = 'zandobot';
 export const isZandobot = (owner, url) =>
   owner == null && url === 'https://calculabs.github.io/algotraderz-bot-challenge/share.html?feed=zandobot';
-export const defaultFinish = 'mercury';
+export const horizonFinish = 'event-horizon';
+export const defaultFinish = horizonFinish;
 export const finishes = {
+  [horizonFinish]: ['Event Horizon'],
   mercury: ['Liquid Mercury', 5],
   signature: ['Signature', 1],
   titanium: ['Black Titanium', 2],

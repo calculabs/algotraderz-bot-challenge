@@ -135,9 +135,9 @@ test("sole fleet owner can edit current ships across players and save the seeded
   const fixed = { target: null, slot: 0, url: seed.url, ship };
   assert.equal((await post("save", { ...fixed, url: "fake" }, token)).status, 409);
   assert.equal((await post("save", fixed, token)).status, 200);
-  assert.deepEqual(env.ROSTER.get("fleet:seed-designs")[recordKey(seed)], { ...ship, finish: "mercury" });
+  assert.deepEqual(env.ROSTER.get("fleet:seed-designs")[recordKey(seed)], { ...ship, finish: "event-horizon" });
   assert.equal(store.has("user:null"), false);
-  assert.deepEqual((await (await post("login", login)).json()).accounts[0].ship, { ...ship, finish: "mercury" });
+  assert.deepEqual((await (await post("login", login)).json()).accounts[0].ship, { ...ship, finish: "event-horizon" });
   env.HANGAR_OWNER_ID = "";
   assert.equal((await post("save", fixed, token)).status, 403);
 });
@@ -209,13 +209,14 @@ test("Zandobot upgrades the old seed, saves every finish and can switch back to 
   const signIn = async () => (await (await post("login", login)).json()).accounts[0].ship;
   const { token, accounts: [seed] } = await (await post("login", login)).json();
   assert.equal(seed.ship.hull, zandoHull);
-  assert.equal(seed.ship.finish, "mercury");
+  assert.equal(seed.ship.finish, "event-horizon");
   const legacy = { ...ship, hull: "vanguard", accent: "cobalt" };
   const key = recordKey(seed);
   env.ROSTER.put("fleet:seed-designs", JSON.stringify({ [key]: legacy }));
   const current = await signIn();
-  assert.deepEqual(current, { ...legacy, hull: zandoHull, finish: "mercury" });
+  assert.deepEqual(current, { ...legacy, hull: zandoHull, finish: "event-horizon" });
   const saveSeed = design => post("save", { target: null, slot: 0, url: seed.url, ship: design }, token);
+  assert(Object.hasOwn(finishes, "mercury"));
   for (const finish of Object.keys(finishes)) {
     const design = { ...current, finish };
     assert.equal((await saveSeed(design)).status, 200);

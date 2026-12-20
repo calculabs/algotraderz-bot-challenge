@@ -127,14 +127,14 @@ import '@babylonjs/core/Engines/Extensions/engine.rawTexture.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
-import { Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector.js';
+import { Matrix, Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector.js';
 let cosmos, preparing;
 export function prepareSky() {
   return (preparing ??= background().then((pixels) => {
     cosmos ??= stars(pixels);
   }));
 }
-export function skybox(scene, exhibit) {
+export function skybox(scene, exhibit, lensShader) {
   const n = RawTexture.CreateRTexture(
     bytes,
     512,
@@ -161,10 +161,11 @@ export function skybox(scene, exhibit) {
   const mat = (m.material = new ShaderMaterial(
     'orbit',
     scene,
-    { vertexSource, fragmentSource: frag },
+    { vertexSource, fragmentSource: lensShader ? frag.replace('// LENS', lensShader) : frag },
     {
       attributes: ['position'],
       uniforms: [
+        ...(lensShader ? ['lensTransform'] : []),
         'victory',
         'showcase',
         'reveal',
@@ -187,6 +188,12 @@ export function skybox(scene, exhibit) {
       samplers: ['galaxy', 'earth', 'noiseTex', 'padsMap'],
     },
   ));
+  // Clear the last lens before visible craft submit their projection. Cached
+  // and departing models can stay in the scene after a viewer switch.
+  if (lensShader) {
+    const off = Matrix.Zero();
+    scene.onBeforeCameraRenderObservable.add(() => mat.setMatrix('lensTransform', off));
+  }
   mat.backFaceCulling = false;
   mat.disableDepthWrite = true;
   mat

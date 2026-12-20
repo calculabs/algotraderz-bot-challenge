@@ -13,6 +13,7 @@ import { prepareSky, skybox } from './bab-sky.js';
 import { createAfterglow } from './afterglow/render.js';
 import { createMochi } from './mochi/render.js';
 import { createFrost } from './frost/render.js';
+import lens from './event-horizon/lens.glsl';
 import { createZandobot } from './zandobot/render.js';
 import { options, designOf, frostHull, mochiHull, afterglowHull, zandoHull } from '../../src/fleet.mjs';
 import { active } from './telemetry.mjs';
@@ -121,7 +122,7 @@ export function makeWorld(canvas, exhibit = false) {
   cam.fov = (Math.PI * 48) / 180;
   cam.minZ = 0.1;
   cam.maxZ = 260;
-  const sky = skybox(scene, exhibit);
+  const sky = skybox(scene, exhibit, lens);
   function mesh(name, data, vertexSource, fragmentSource, attributes, uniforms, glow = false) {
     const m = new Mesh(name, scene);
     applyGeometry(m, data);
