@@ -22,6 +22,7 @@ export function frostHelix() {
     normals = [],
     colors = [],
     indices = [],
+    boosters = [],
     lights = [];
   function glimmer(p, size, kind = 0, alpha = 1) {
     lights.push({ p, size, kind, alpha });
@@ -559,6 +560,7 @@ export function frostHelix() {
     }
     glimmer(v(x, y, z - 0.09 * r), r * 3.7, 2, 0.51);
     glimmer(v(x, y, z - 0.58 * r), r * 6.4, 2, 1);
+    boosters.push({ position: point(0, 0.03, 0), scale: r / 0.171 });
     // Keep the same overlap of luminous slices on the short wing jets.
     const slices = Math.ceil((10.7 * plumeLength) / r);
     for (let i = 0; i < slices; i++) {
@@ -728,5 +730,5 @@ export function frostHelix() {
   }
   const data = new VertexData();
   Object.assign(data, { positions, normals, colors, indices });
-  return { data, lights };
+  return { data, lights, boosters };
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { seedDesigns } from "../src/hangar.js";
 import worker from "../src/index.js";
-import { designOf, recordKey, frostOwner, frostHull, mochiOwner, mochiHull, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
+import { designOf, recordKey, frostOwner, frostHull, mochiOwner, mochiHull, afterglowOwner, afterglowHull, afterglowDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
 
 const alice = "111111111111111111", bob = "222222222222222222";
 const origin = "https://board.example";
@@ -276,4 +276,54 @@ test("Mochi stays out of the public pool and cannot be equipped by name or on an
   const { post } = fixture(t, manager);
   const { token } = await (await post("login", login)).json();
   assert.equal((await post("save", { ...save, target: alice, ship: custom }, token)).status, 400);
+});
+
+test("Afterglow defaults by Discord ID and saves five independent colors per slot", async t => {
+  const { post, store, user, env } = fixture(t, afterglowOwner);
+  store.delete("user:" + alice);
+  const accounts = user.accounts.map(a => ({ ...a, ship }));
+  store.set("user:" + afterglowOwner, JSON.stringify({ ...user, accounts, name: "Renamed", discordId: afterglowOwner }));
+  const signIn = async () => (await post("login", login)).json();
+  const { token, accounts: first } = await signIn();
+  assert.deepEqual(first.map(a => a.ship), [afterglowDefault, afterglowDefault]);
+  assert.deepEqual(first[0].ship, {
+    hull: "afterglow", primary: "midnight", accent: "solar", lights: "graphite",
+    canopy: "violet", engine: "rose", underbelly: "plum", cloudIntensity: 4
+  });
+  assert.deepEqual(env.ROSTER.get("user:" + afterglowOwner).accounts, accounts);
+  const custom = { ...afterglowDefault, primary: "lagoon", accent: "ice", lights: "rose", canopy: "silver", engine: "iris" };
+  const change = ship => post("save", { ...save, ship }, token);
+  for (const cloudIntensity of [-1, 11, 2.5, "4", null, false]) {
+    assert.equal((await change({ ...custom, cloudIntensity })).status, 400);
+  }
+  assert.equal((await change({ ...ship, cloudIntensity: 3 })).status, 400);
+  for (const cloudIntensity of [0, 10, 5, 4]) {
+    const next = { ...afterglowDefault, cloudIntensity };
+    assert.equal((await change(next)).status, 200);
+    assert.deepEqual((await signIn()).accounts.map(a => a.ship), [afterglowDefault, next]);
+    const legacy = { ...next };
+    delete legacy.cloudIntensity;
+    assert.deepEqual((await (await change(legacy)).json()).ship, next);
+  }
+  for (const key of ["primary", "accent", "lights", "canopy", "engine"]) {
+    assert.equal((await change({ ...custom, [key]: "invalid" })).status, 400);
+  }
+  assert.equal((await change(custom)).status, 200);
+  assert.deepEqual((await signIn()).accounts.map(a => a.ship), [afterglowDefault, custom]);
+  assert.deepEqual(env.ROSTER.get("roster:all").find(e => e.discordId === afterglowOwner).accounts[1].ship, custom);
+  assert.equal((await change(ship)).status, 200);
+  assert.deepEqual((await signIn()).accounts.map(a => a.ship), [afterglowDefault, ship]);
+  assert.equal((await change(afterglowDefault)).status, 200);
+  assert.deepEqual((await signIn()).accounts, first);
+});
+
+test("Afterglow is unavailable on other accounts even with a matching display name", async t => {
+  assert(!Object.hasOwn(options.hull, afterglowHull));
+  for (const owner of [alice, frostOwner, mochiOwner, null]) {
+    assert(!Object.hasOwn(hullsFor(owner), afterglowHull));
+    assert.notEqual(designOf({ owner, name: "EverEvolving365", ship: afterglowDefault }).hull, afterglowHull);
+  }
+  const { post } = fixture(t, manager);
+  const { token } = await (await post("login", login)).json();
+  assert.equal((await post("save", { ...save, target: alice, ship: afterglowDefault }, token)).status, 400);
 });

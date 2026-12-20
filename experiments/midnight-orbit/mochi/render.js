@@ -8,7 +8,7 @@ import fragmentSource from './candy.frag';
 import vertexSource from '../hull.vert';
 
 function build() {
-  const { data, window, lights } = mochiHull();
+  const { data, window, lights, boosters } = mochiHull();
   const flares = new VertexData(),
     positions = [],
     indices = [],
@@ -29,7 +29,7 @@ function build() {
     indices.push(k, k + 1, k + 2, k, k + 2, k + 3);
   }
   Object.assign(flares, { positions, indices, colors, uvs });
-  return { data, window, flares, fit: { scale: 0.57 }, pivot: [0, 0], shield: [5.6, 2.7, 3.6] };
+  return { data, window, flares, boosters, fit: { scale: 0.57 }, pivot: [0, 0], shield: [5.6, 2.7, 3.6] };
 }
 let geometry;
 export function createMochi(scene) {

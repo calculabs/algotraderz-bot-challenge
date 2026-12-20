@@ -7,7 +7,7 @@ import { Camera } from '@babylonjs/core/Cameras/camera.js';
 import '@babylonjs/core/Culling/ray.js';
 import { skybox } from '../bab-sky.js';
 
-export function showroom(create, views, { perspective = false, bankAngle = 0 } = {}) {
+export function showroom(create, views, { perspective = false, bankAngle = 0, framing = 1 } = {}) {
   const canvas = document.querySelector('canvas'),
     engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false });
   const scene = new Scene(engine);
@@ -178,7 +178,7 @@ export function showroom(create, views, { perspective = false, bankAngle = 0 } =
     else
       span +=
         (Math.max(wanted, 5.65 / aspect, (3.53 * height) / safeH) - span) * (1 - Math.exp(-dt * 4));
-    const size = span / zoom;
+    const size = (span * framing) / zoom;
     if (perspective) camera.fov = 2 * Math.atan(size / (2 * distance));
     else {
       camera.orthoTop = size / 2;

@@ -14,6 +14,14 @@ export const frostOwner = '406645256063418383';
 export const frostHull = 'frost-helix';
 export const mochiOwner = '508582337156612096';
 export const mochiHull = 'mochi';
+export const afterglowOwner = '854502644382695425';
+export const afterglowHull = 'afterglow';
+export const validCloudIntensity = (value) => Number.isInteger(value) && value >= 0 && value <= 10;
+// Reuse the saved paint channels. Afterglow's accent and lights color the two cloud layers.
+export const afterglowDefault = {
+  hull: afterglowHull, primary: 'midnight', accent: 'solar', lights: 'graphite',
+  canopy: 'violet', engine: 'rose', underbelly: 'plum', cloudIntensity: 4,
+};
 export const zandoHull = 'zandobot';
 export const isZandobot = (owner, url) =>
   owner == null && url === 'https://calculabs.github.io/algotraderz-bot-challenge/share.html?feed=zandobot';
@@ -29,14 +37,17 @@ export const finishes = {
 export const catalog = {
   ...hulls,
   [zandoHull]: ['Zandobot', 'Signature AlgoShip', 'Swept wings, twin ion wakes and a sculpted Z on the aft deck.'],
+  [afterglowHull]: ['Afterglow', 'Signature AlgoShip', 'Liquid wings, rolling clouds and twin comet trails.'],
   [mochiHull]: ['Mochi', 'Signature AlgoShip', 'Pandacham’s pink panda with a bubble cockpit, neon ears and a fluffy tail. Fixed pink finish.'],
   [frostHull]: ['Frost Helix', 'Signature AlgoShip', 'ChilledAffect’s crystal spirals and gold trim. Choose a canopy and engine color.'],
 };
+const afterglowFleet = { ...hulls, [afterglowHull]: catalog[afterglowHull] };
 const mochiFleet = { ...hulls, [mochiHull]: catalog[mochiHull] };
 const frostFleet = { ...hulls, [frostHull]: catalog[frostHull] };
 const zandoFleet = { ...hulls, [zandoHull]: catalog[zandoHull] };
 export const hullsFor = (owner, url) =>
-  isZandobot(owner, url) ? zandoFleet : owner === frostOwner ? frostFleet : owner === mochiOwner ? mochiFleet : hulls;
+  isZandobot(owner, url) ? zandoFleet : owner === frostOwner ? frostFleet : owner === mochiOwner ? mochiFleet :
+  owner === afterglowOwner ? afterglowFleet : hulls;
 export const paints = {
   pearl: '#d4d6d5',
   graphite: '#39414e',
@@ -96,6 +107,15 @@ export const options = {
 export const titleCase = (s) => s.split('-').map(word => word[0].toUpperCase() + word.slice(1)).join(' ');
 
 export function designOf(row) {
+  if (row.owner === afterglowOwner && row.ship?.hull === afterglowHull) {
+    const design = { ...afterglowDefault };
+    if (validCloudIntensity(row.ship.cloudIntensity)) design.cloudIntensity = row.ship.cloudIntensity;
+    for (const key of ['primary', 'accent', 'lights', 'canopy', 'engine']) {
+      const value = row.ship[key];
+      if (typeof value === 'string' && Object.hasOwn(options[key], value)) design[key] = value;
+    }
+    return design;
+  }
   let hash = 0;
   for (const c of row.url || row.name || '') hash = (Math.imul(hash, 31) + c.codePointAt(0)) >>> 0;
   const classes = Object.keys(hulls);

@@ -789,10 +789,11 @@ export async function boot(snapshot, weekend) {
       pitch + 0.095 * lift,
       roll,
       yaw,
-      strength + heat * 0.98,
+      strength,
       scale * (1 + 0.055 * lift),
       enginePower,
       elapsed,
+      heat,
       !landed && !motion && !reduced.matches && i === selected && rows[i].rank === 1,
     );
   }

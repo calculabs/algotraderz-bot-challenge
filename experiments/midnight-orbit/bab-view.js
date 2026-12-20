@@ -3,8 +3,10 @@ import { Camera } from '@babylonjs/core/Cameras/camera.js';
 import { makeWorld } from './babylon.js';
 import { craftKey } from '../../src/fleet.mjs';
 
-const startYaw = -0.78,
-  startPitch = 0.61;
+// The public preview lands at Mochi’s three-quarter angle. Keep the
+// steeper editor view for inspecting paint and canopy changes.
+const previewPose = { yaw: 0.68, pitch: 0.285 };
+const editorPose = { yaw: -0.78, pitch: 0.61 };
 const qx = (a) => Quaternion.RotationAxis(Vector3.Right(), a);
 const qy = (a) => Quaternion.RotationAxis(Vector3.Up(), a);
 const qz = (a) => Quaternion.RotationAxis(Vector3.Forward(), a);
@@ -18,6 +20,7 @@ export function createViewer() {
   let host,
     item,
     key,
+    home,
     zoom = 1,
     yaw,
     pitch,
@@ -37,7 +40,9 @@ export function createViewer() {
   // Retain just the last departure for a quick back step or reopen. Refresh
   // telemetry even on a cache hit, since a live update can arrive mid-flight.
   let spare;
-  const designKey = (row) => JSON.stringify([row.owner, ...craftKey(row)]);
+  // Cloud intensity changes in place so dragging the slider never reuploads the volume.
+  const designKey = (row) => JSON.stringify([row.owner, ...craftKey(row)],
+    (key, value) => key === 'cloudIntensity' ? undefined : value);
   function acquire(row) {
     const design = designKey(row);
     if (spare?.design === design) {
@@ -60,8 +65,8 @@ export function createViewer() {
   const touches = new Map();
   function reset() {
     touches.clear();
-    yaw = startYaw;
-    pitch = startPitch;
+    yaw = home.yaw;
+    pitch = home.pitch;
     opening = null;
     setZoom(1);
   }
@@ -201,7 +206,7 @@ export function createViewer() {
     touches.clear();
     settle();
     const incoming = acquire(next);
-    const arrival = qx(startPitch).multiply(qy(startYaw));
+    const arrival = qx(home.pitch).multiply(qy(home.yaw));
     flight = {
       from: item,
       to: incoming,
@@ -271,7 +276,7 @@ export function createViewer() {
       -4 * (1 - enter),
       arrivalScale,
       bob,
-      startPitch,
+      home.pitch,
       thrust,
     );
     const drift = 1 - smooth(0, 0.84, p);
@@ -280,8 +285,8 @@ export function createViewer() {
       t,
       0,
       t,
-      Math.sin(f.fromYaw - startYaw) * drift - side * 0.53 * Math.sin(Math.PI * p),
-      -Math.sin(f.fromPitch - startPitch) * drift,
+      Math.sin(f.fromYaw - home.yaw) * drift - side * 0.53 * Math.sin(Math.PI * p),
+      -Math.sin(f.fromPitch - home.pitch) * drift,
       1,
     );
     if (p === 1) {
@@ -366,8 +371,8 @@ export function createViewer() {
       t,
       0,
       t,
-      Math.sin(yaw - startYaw),
-      -Math.sin(pitch - startPitch),
+      Math.sin(yaw - home.yaw),
+      -Math.sin(pitch - home.pitch),
       1,
       0,
       null,
@@ -444,7 +449,7 @@ export function createViewer() {
     else if (flight) pass(dt, bob);
     else {
       place(item, frame, rested(pose, disabled), 0, 0, 0, 1, bob, pitch, 0);
-      w.sky(W / H, t, 0, t, Math.sin(yaw - startYaw), -Math.sin(pitch - startPitch), 1);
+      w.sky(W / H, t, 0, t, Math.sin(yaw - home.yaw), -Math.sin(pitch - home.pitch), 1);
     }
     w.scene.render();
   }
@@ -480,6 +485,7 @@ export function createViewer() {
     key = nextKey;
     host = target;
     output = host.closest('.display-case')?.querySelector('output');
+    home = output ? previewPose : editorPose;
     host.replaceChildren(canvas);
     item = acquire(next);
     reset();

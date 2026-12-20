@@ -10,10 +10,11 @@ import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
 import { applyGeometry } from './geometry.mjs';
 import { eye } from './hangar.mjs';
 import { prepareSky, skybox } from './bab-sky.js';
+import { createAfterglow } from './afterglow/render.js';
 import { createMochi } from './mochi/render.js';
 import { createFrost } from './frost/render.js';
 import { createZandobot } from './zandobot/render.js';
-import { options, designOf, frostHull, mochiHull, zandoHull } from '../../src/fleet.mjs';
+import { options, designOf, frostHull, mochiHull, afterglowHull, zandoHull } from '../../src/fleet.mjs';
 import { active } from './telemetry.mjs';
 import fleet from './fleet.json';
 import { unpackMesh } from './fleet-codec.mjs';
@@ -56,6 +57,7 @@ async function decodeFleet() {
     }),
   );
 }
+let singlePlume;
 function exhaust(ports) {
   const data = new VertexData(),
     p = [],
@@ -167,9 +169,12 @@ export function makeWorld(canvas, exhibit = false) {
       .setFloat('brushed', +d.underbelly.startsWith('brushed'))
       .setFloat('exhibit', +exhibit);
     mat.setVector2('pivot', new Vector2(...model.pivot));
+    return { ship, model };
+  }
+  function plume(ship, data, fuel) {
     const jet = mesh(
       'plumes',
-      (model.exhaust ??= exhaust(model.ports)),
+      data,
       tv,
       tf,
       ['position', 'color'],
@@ -178,17 +183,38 @@ export function makeWorld(canvas, exhibit = false) {
     );
     jet.parent = ship;
     jet.material.alphaMode = Engine.ALPHA_PREMULTIPLIED_PORTERDUFF;
-    const fuel = hex(options.engine[d.engine]).toLinearSpace();
-    fuel.scaleInPlace(1 / Math.max(fuel.r, fuel.g, fuel.b));
     jet.material.setFloat('exhibit', +exhibit).setColor3('fuel', fuel);
-    return { ship, model, jet };
+    return jet;
   }
   function create(row) {
     const d = designOf(row);
-    const { ship, model, jet, animate } =
+    const { ship, model, animate, setCloudIntensity } =
       d.hull === zandoHull ? createZandobot(scene, d) :
+      d.hull === afterglowHull ? createAfterglow(scene, d) :
       d.hull === mochiHull ? createMochi(scene) :
       d.hull === frostHull ? createFrost(scene, d) : standard(d, row);
+    const fuel = hex(options.engine[d.engine]).toLinearSpace();
+    fuel.scaleInPlace(1 / Math.max(fuel.r, fuel.g, fuel.b));
+    // Standard models have one packed exhaust mesh. Signature models keep
+    // their idle effects and add the shared plume only while hovered.
+    const jet = model.ports && plume(ship, (model.exhaust ??= exhaust(model.ports)), fuel);
+    let boosters;
+    function attachBooster({ position, axis, tint, scale = 1 }) {
+      singlePlume ??= exhaust([[0, 0, 0]]);
+      const nozzle = plume(ship, singlePlume, tint ? new Color3(...tint) : fuel);
+      nozzle.position.copyFrom(position);
+      if (axis) {
+        nozzle.rotationQuaternion = Quaternion.FromUnitVectorsToRef(
+          new Vector3(0, 0, -1),
+          axis,
+          new Quaternion(),
+        );
+      }
+      // The hulls use different local units. Match plume length in scene space.
+      nozzle.scaling.setAll((0.93 * scale) / model.fit.scale);
+      nozzle.alphaIndex = 3;
+      return nozzle;
+    }
     const mat = ship.material;
     const lag = Vector3.Zero();
     let reflection;
@@ -235,6 +261,7 @@ export function makeWorld(canvas, exhibit = false) {
       prevTime = 0;
     function setTelemetry(next) {
       row = next;
+      setCloudIntensity?.(row.ship?.cloudIntensity);
       const dd = row.drawdown,
         low = dd?.mll > 0 && dd.cushion != null && !dd.breached && dd.cushion / dd.mll < 0.25;
       if (low && !shield) {
@@ -257,6 +284,13 @@ export function makeWorld(canvas, exhibit = false) {
       mat.setFloat('off', +!!dd?.breached);
     }
     setTelemetry(row);
+    function fire(nozzle, time, power, speed) {
+      nozzle.material
+        .setFloat('time', time)
+        .setFloat('power', power)
+        .setFloat('speed', speed)
+        .setVector3('lag', lag);
+    }
     function update(t, bank, speed, throttle, heat = 0, leader = false) {
       const competing = active(row);
       const burning = competing || (heat > 0.01 && !row.drawdown?.breached && row.source !== 'error');
@@ -281,15 +315,21 @@ export function makeWorld(canvas, exhibit = false) {
       lag.z = 0;
       if (lag.length() > 0.55) lag.normalize().scaleInPlace(0.55);
       const flicker = row.return_pct < 0 ? 0.84 + 0.16 * Math.sin(t * 7) : 1;
+      // Crossfade the signature exhaust into full fleet thrust. Flight
+      // transitions in the viewer also pass heat, but keep their own jets.
+      const blend = !exhibit && burning && heat > 0.01 ? heat : 0;
       if (animate) {
-        const intensity = burning ? (0.61 + power * 0.46) * flicker : 0;
+        const intensity = burning ? (0.61 + power * 0.46) * flicker * (1 - 0.75 * blend) : 0;
         animate(t, intensity, !!row.drawdown?.breached);
       }
-      jet?.material
-        .setFloat('time', t)
-        .setFloat('power', power * flicker)
-        .setFloat('speed', speed)
-        .setVector3('lag', lag);
+      if (jet && burning) fire(jet, t, power * flicker, speed);
+      if (blend && model.boosters) boosters ??= model.boosters.map(attachBooster);
+      if (boosters) {
+        for (const nozzle of boosters) {
+          nozzle.setEnabled(blend > 0);
+          if (blend) fire(nozzle, t, power * flicker * blend, speed);
+        }
+      }
       if (shield) {
         shield.material.setFloat('time', t);
         shield.scaling.set(...model.shield).scaleInPlace(1 + 0.021 * Math.sin(5 * t));
@@ -316,7 +356,7 @@ export function makeWorld(canvas, exhibit = false) {
     rotation = Quaternion.RotationAxis(Vector3.Right(), camera.pitch)
       .multiply(Quaternion.RotationAxis(Vector3.Up(), camera.yaw));
   }
-  function fly(m, dist, x, y, pitch, roll, yaw, strength, scale, speed, t, leader) {
+  function fly(m, dist, x, y, pitch, roll, yaw, strength, scale, speed, t, heat, leader) {
     const s = m.ship;
     s.setEnabled(true);
     s.position.set(x * dist, y * dist, -dist / Math.tan(cam.fov / 2) / 2);
@@ -325,7 +365,7 @@ export function makeWorld(canvas, exhibit = false) {
       .multiply(Quaternion.RotationAxis(Vector3.Right(), pitch))
       .multiply(Quaternion.RotationAxis(Vector3.Up(), Math.PI + yaw));
     s.rotationQuaternion = rotation.multiply(s.rotationQuaternion);
-    m.update(t, roll, speed, strength, 0, leader);
+    m.update(t, roll, speed, strength, heat, leader);
   }
   // Face each pad toward its own line of sight. Outboard ships would otherwise
   // show their sides and the lower row would appear to stand on its nose.

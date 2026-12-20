@@ -35,6 +35,7 @@ const pearl = 0,
 export function mochiHull() {
   const base = surface(),
     canopy = surface(),
+    boosters = [],
     lights = [];
   const { grid, tube } = base;
   function halo(point, radius, energy, age = -1) {
@@ -612,6 +613,7 @@ export function mochiHull() {
     path(neon, 0.01, (t) => rail(t).add(v(s * 0.015, 0, 0)));
     for (let i = 0; i < 7; i++) halo(rail((i + 0.5) / 7).add(v(s * 0.027, 0, 0)), 0.253, 0.163);
     halo(v(s * x, y, -1.178), 0.51, 0.38);
+    boosters.push({ position: v(s * x, y, -1.145), tint: [1, 0.075, 0.46] });
     for (let i = 0; i < 65; i++) {
       const age = i / 65;
       halo(v(s * x, y, -1.145 - 2.36 * age), 0.88 - 0.38 * age, 0.212, age);
@@ -685,5 +687,5 @@ export function mochiHull() {
     // Mechanical pylon between the wing and nacelle.
     bulb(lacquer, s * 1.192, -0.064, -0.34, 0.155, 0.139, 0.39, 0.59);
   }
-  return { data: base.finish(), window: canopy.finish(), lights };
+  return { data: base.finish(), window: canopy.finish(), lights, boosters };
 }

@@ -1,6 +1,6 @@
 // Discord authorizes identity only. Exchange the one-use code here, discard the
 // Discord credentials, and give the page an opaque, short-lived paint session.
-import { designOf, options, recordKey, frostOwner, frostHull, mochiOwner, mochiHull, hullsFor, isZandobot, finishes, defaultFinish } from "../../src/fleet.mjs";
+import { designOf, options, recordKey, frostOwner, frostHull, mochiOwner, mochiHull, afterglowOwner, afterglowHull, afterglowDefault, validCloudIntensity, hullsFor, isZandobot, finishes, defaultFinish } from "../../src/fleet.mjs";
 
 import participants from "../../participants.json" with { type: "json" };
 
@@ -34,6 +34,7 @@ async function editableAccounts(env, owner, { getState, getFleet, accountName })
 
 // Apply signature defaults on read, preserving saved choices independently per slot.
 export function equippedShip(account, owner) {
+  if (owner === afterglowOwner && !account.signatureChosen) return { ...afterglowDefault };
   if (owner === mochiOwner && !account.signatureChosen) {
     return designOf({ ...account, owner, ship: { hull: mochiHull } });
   }
@@ -81,7 +82,8 @@ function validShip(ship, owner, url) {
   if (Object.hasOwn(ship, "finish") && (!isZandobot(owner, url) ||
       typeof ship.finish !== "string" || !Object.hasOwn(finishes, ship.finish))) return false;
   // Tabs opened before the underbelly picker send just the previous six fields.
-  return Object.keys(ship).every(k => k === "finish" || Object.hasOwn(options, k)) &&
+  return Object.keys(ship).every(k => k === "finish" || Object.hasOwn(options, k) ||
+      (k === "cloudIntensity" && ship.hull === afterglowHull && validCloudIntensity(ship[k]))) &&
     Object.entries(options).every(([k, choices]) => {
       if (k === "hull") choices = hullsFor(owner, url);
       if (k === "underbelly" && !Object.hasOwn(ship, k)) return true;
@@ -152,7 +154,8 @@ export async function handleHangar(request, env, services) {
       const account = entry?.accounts.find(a => a.slot === slot && a.url === url);
       if (!account || found.discordId !== target) return reply(409);
       ship.underbelly ??= currentDesign(account, target).underbelly;
-      if (ship.hull === frostHull || ship.hull === mochiHull) Object.assign(ship, designOf({ owner: target, ship }));
+      if (ship.hull === afterglowHull) ship.cloudIntensity ??= currentDesign(account, target).cloudIntensity;
+      if (ship.hull === frostHull || ship.hull === mochiHull || ship.hull === afterglowHull) Object.assign(ship, designOf({ owner: target, ship }));
       await services.saveShip(env, found, account, ship);
     }
     return reply(200, { ship });

@@ -24,6 +24,7 @@ const underwing = 20,
 export function zandobotHull() {
   const hull = surface(),
     windscreen = surface(),
+    boosters = [],
     lights = [];
   const { grid, tube } = hull;
   const glow = (point, radius, intensity, kind = 0, age = 0) =>
@@ -390,10 +391,15 @@ export function zandobotHull() {
     for (let i = 0; i < 24; i++) glow(jet(0.09, 0.882, (tau * i) / 24), 0.24, 0.139);
     glow(jet(0.06, 0, 0), 0.68, 0.46);
     glow(jet(0.06, 0, 0), 0.23, 0.94);
+    boosters.push({
+      position: jet(0.09, 0, 0),
+      axis,
+      tint: s > 0 ? [1, 0.138, 0.45] : [0.031, 1, 0.88],
+    });
     for (let i = 0; i < 85; i++) {
       const t = i / 85;
       glow(jet(0.09 + 5.74 * t, 0, 0), 0.76 + 0.52 * t, 0.198, 1, t);
     }
   }
-  return { data: hull.finish(), window: windscreen.finish(), lights };
+  return { data: hull.finish(), window: windscreen.finish(), lights, boosters };
 }

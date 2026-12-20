@@ -12,7 +12,7 @@ import { options } from '../../../src/fleet.mjs';
 let cached;
 function geometry() {
   if (cached) return cached;
-  const { data, lights } = frostHelix();
+  const { data, lights, boosters } = frostHelix();
   // The shared floor-reflection shader uses UVs for the paint and wing hinges.
   data.uvs = new Float32Array((data.positions.length / 3) * 2);
   const flares = new VertexData(),
@@ -45,6 +45,7 @@ function geometry() {
     bytes,
     data,
     flares,
+    boosters,
     fit: { scale: 0.93 },
     pivot: [0, 0],
     shield: [1.92, 1.53, 2.82],

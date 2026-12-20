@@ -1,5 +1,5 @@
 import { finishLogin, hangarRequest, signIn } from './hangar-auth.mjs';
-import { designOf, catalog, hullsFor, frostHull, mochiHull, zandoHull, finishes, options, titleCase, recordKey } from './fleet.mjs';
+import { designOf, catalog, hullsFor, frostHull, mochiHull, afterglowHull, afterglowDefault, zandoHull, finishes, options, titleCase, recordKey } from './fleet.mjs';
 
 const local =
   ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) || location.protocol === 'file:';
@@ -44,9 +44,15 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
         <h3>Hull class</h3>
         <div class="hulls"></div>
         <p class="spec"></p>
+        <button class="sunset" hidden>Restore sunset</button>
         <h3 class="paint-title">Colors</h3>
         <div class="finishes" hidden></div>
-        ${colors('primary')}${colors('accent')}${colors('underbelly')}${colors('canopy')}${colors('lights', 'Running lights')}${colors('engine')}
+        <div class="palettes"></div>
+        <div class="cloud-control" hidden>
+          <label for="cloudIntensity">Cloud intensity</label>
+          <input id="cloudIntensity" type="range" min="0" max="10" step="1">
+          <output for="cloudIntensity"></output>
+        </div>
         <div class="save-row"><button class="reset">Reset</button>
         <button class="apply"></button></div>
         <div class="account-tools" ${local ? 'hidden' : ''}>
@@ -68,17 +74,39 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
     connect = q('.sign-in');
   function controls() {
     submit.textContent = local ? 'Keep demo design' : 'Save design';
-    q('.copy').hidden = !!session.fleet || design.hull === frostHull || design.hull === mochiHull;
+    q('.copy').hidden = !!session.fleet || [frostHull, mochiHull, afterglowHull].includes(design.hull);
     note.textContent = local
       ? 'Local demo only. No leaderboard account is connected.'
       : 'Saving to ' + row.name + (row.slot ? ' · Slot ' + row.slot : '') + '. Only the design changes.';
   }
   const effect = q('#effect'),
     pilot = q('.pilot');
+  const clouds = q('#cloudIntensity');
+  clouds.oninput = () => {
+    if (design.hull === afterglowHull) preview({ ...design, cloudIntensity: clouds.valueAsNumber });
+  };
   function render() {
     const [name, style, description] = catalog[design.hull];
     const custom = design.hull === zandoHull;
     const fixed = design.hull === mochiHull;
+    const sunset = design.hull === afterglowHull;
+    q('.sunset').hidden = !sunset;
+    q('.cloud-control').hidden = !sunset;
+    if (sunset) {
+      clouds.value = design.cloudIntensity;
+      const value = design.cloudIntensity === 0 ? '0 · Off' : design.cloudIntensity + ' / 10';
+      clouds.setAttribute('aria-valuetext', value);
+      q('.cloud-control output').value = value;
+    }
+    const palettes = q('.palettes');
+    if (palettes.dataset.hull !== design.hull) {
+      palettes.dataset.hull = design.hull;
+      palettes.innerHTML = sunset
+        ? colors('primary', 'Liquid hull') + colors('accent', 'Cloud highlights') + colors('lights', 'Cloud shadows') +
+          colors('canopy') + colors('engine', 'Engine & comet tail')
+        : colors('primary') + colors('accent') + colors('underbelly') + colors('canopy') +
+          colors('lights', 'Running lights') + colors('engine');
+    }
     q('.paint-title').hidden = fixed;
     q('.paint-title').textContent = custom ? 'Finish' : 'Colors';
     q('.finishes').hidden = !custom;
@@ -123,7 +151,7 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
     }
     q('.flip').textContent = underside ? 'View top' : 'View underside';
     q('.ship-view').classList.toggle('underside', underside);
-    q('[data-palette=underbelly] small').textContent = titleCase(design.underbelly);
+    if (!sunset) q('[data-palette=underbelly] small').textContent = titleCase(design.underbelly);
     showModel(q('.ship-view'), demo);
     controls();
   }
@@ -139,7 +167,7 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
           `<button data-key="finish" data-value="${key}">${label}</button>`
         ).join('')
       : '';
-    design = drafts.get(recordKey(row)) ?? designOf(row);
+    design = drafts.get(recordKey(row))?.current ?? designOf(row);
     effect.value = 'live';
     render();
   }
@@ -178,6 +206,19 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
     drafts.delete(recordKey(row));
     select();
   };
+  function preview(next) {
+    const key = recordKey(row);
+    const draft = drafts.get(key) ?? {};
+    draft.current = design = next;
+    if (next.hull === afterglowHull) draft.sunset = next;
+    else draft.standard = next;
+    drafts.set(key, draft);
+    render();
+  }
+  q('.sunset').onclick = () => {
+    if (design.hull !== afterglowHull) return;
+    preview({ ...afterglowDefault });
+  };
   dialog.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (b?.classList.contains('flight-close')) dialog.close();
@@ -186,10 +227,20 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
     if (b?.dataset.key) {
       if (b.dataset.key === 'underbelly') underside = true;
       if (['primary', 'canopy'].includes(b.dataset.key)) underside = false;
-      if (b.dataset.key === 'hull' && !Object.hasOwn(hullsFor(row.owner, row.url), b.dataset.value)) return;
-      design[b.dataset.key] = b.dataset.value;
-      drafts.set(recordKey(row), design);
-      render();
+      const { key, value } = b.dataset;
+      if (key === 'hull') {
+        if (!Object.hasOwn(hullsFor(row.owner, row.url), value) || design.hull === value) return;
+        // Keep the cloud palette independent while trying standard hulls.
+        const draft = drafts.get(recordKey(row));
+        if (value === afterglowHull) {
+          return preview(draft?.sunset ?? (row.ship?.hull === value ? designOf(row) : { ...afterglowDefault }));
+        }
+        if (design.hull === afterglowHull) {
+          const standard = draft?.standard ?? designOf(row.ship?.hull === afterglowHull ? { ...row, ship: null } : row);
+          return preview({ ...standard, hull: value });
+        }
+      }
+      preview({ ...design, [key]: value });
     }
   });
   function signOut(message) {
