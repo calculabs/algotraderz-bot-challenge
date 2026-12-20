@@ -9,13 +9,14 @@ const ice = 0,
   gold = 5,
   cyan = 6,
   steel = 7;
+export const iceMaterials = { ice, blue, navy, glass, brass, gold, cyan, steel };
 const v = (x, y, z) => new V(x, y, z);
 const { PI, sin, cos } = Math,
   tau = 2 * PI;
 const mix = (a, b, t) => V.Lerp(a, b, t);
 const offset = (p, x, y, z) => p.add(v(x, y, z));
 
-export function frostHelix() {
+export function iceBuilder() {
   let seed = 739;
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const positions = [],
@@ -24,8 +25,8 @@ export function frostHelix() {
     indices = [],
     boosters = [],
     lights = [];
-  function glimmer(p, size, kind = 0, alpha = 1) {
-    lights.push({ p, size, kind, alpha });
+  function glimmer(p, size, kind = 0, alpha = 1, t) {
+    lights.push({ p, size, kind, alpha, t });
   }
   function tri(a, b, c, id, ns) {
     const n = V.Cross(b.subtract(a), c.subtract(a)).normalize();
@@ -185,6 +186,77 @@ export function frostHelix() {
       } else if (height > 0.31) glimmer(tip, 0.113, 0, 0.55);
     });
   }
+  function thruster({ x, y, z }, r, plumeLength) {
+    const point = (a, d, t) => v(x + r * a * cos(t), y + r * a * sin(t), z - r * d);
+    const steps = r < 0.12 ? 24 : 48;
+    const profile = [
+      [0.015, -0.33, navy],
+      [0.3, -0.3, blue],
+      [0.54, -0.28, navy],
+      [0.58, -0.26, cyan],
+      [0.71, -0.12, steel],
+      [0.74, -0.045, cyan],
+      [0.81, 0, blue],
+      [0.86, 0.018, cyan],
+      [1, -0.05, ice],
+      [1.04, -0.16, blue],
+      [1.03, -0.44, ice],
+      [1, -0.52, brass],
+      [0.97, -0.65, steel],
+      [0.98, -0.82, navy],
+      [0.98, -0.89, gold],
+      [0.95, -1.1, navy],
+      [0.83, -1.6, steel],
+    ];
+    for (let j = 1; j < profile.length; j++) {
+      const [a, d] = profile[j - 1],
+        [b, e, id] = profile[j];
+      for (let i = 0; i < steps; i++) {
+        const u = (i * tau) / steps,
+          t = ((i + 1) * tau) / steps;
+        quad(
+          point(a, d, u),
+          point(a, d, t),
+          point(b, e, t),
+          point(b, e, u),
+          id === ice && i % 6 === 0 ? blue : id,
+        );
+      }
+    }
+    for (let i = 0; i < 18; i++) {
+      const t = (tau * i) / 18;
+      tri(point(0.04, -0.29, t), point(0.66, -0.145, t + 0.29), point(0.48, -0.19, t + 0.38), navy);
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = (tau * i) / 4 + 0.413;
+      glimmer(point(0.819, 0.04, a), r * 0.75, 0, 0.62);
+    }
+    glimmer(v(x, y, z - 0.09 * r), r * 3.7, 2, 0.51);
+    glimmer(v(x, y, z - 0.58 * r), r * 6.4, 2, 1);
+    boosters.push({ position: point(0, 0.03, 0), scale: r / 0.171 });
+    // Keep the same overlap of luminous slices on the short wing jets.
+    const slices = Math.ceil((10.7 * plumeLength) / r);
+    for (let i = 0; i < slices; i++) {
+      const t = i / slices;
+      lights.push({
+        p: v(x, y, z - 0.03 * r - plumeLength * t),
+        size: r * (3.95 - 1.7 * t),
+        kind: 3,
+        alpha: 2.75,
+        t,
+      });
+    }
+  }
+  function finish() {
+    const data = new VertexData();
+    Object.assign(data, { positions, normals, colors, indices });
+    return { data, lights, boosters };
+  }
+  return { tri, quad, pipe, loft, shard, fringe, thruster, glimmer, finish };
+}
+
+export function frostHelix() {
+  const { tri, quad, pipe, loft, shard, fringe, thruster, glimmer, finish } = iceBuilder();
   // Smooth, tapered smoked sapphire canopy with a low metal sill.
   function canopy() {
     const cockpit = (x, y, z) => v(x * 0.578, y * 0.658, 1.536 + z * 0.43);
@@ -513,67 +585,6 @@ export function frostHelix() {
     fringe(s, main[3][lower], main[4][lower], [0.13, 0.18, 0.27, 0.12, 0, 0.134, 0.088, 0.127]);
     spiral(s);
   }
-  function thruster({ x, y, z }, r, plumeLength) {
-    const point = (a, d, t) => v(x + r * a * cos(t), y + r * a * sin(t), z - r * d);
-    const steps = r < 0.12 ? 24 : 48;
-    const profile = [
-      [0.015, -0.33, navy],
-      [0.3, -0.3, blue],
-      [0.54, -0.28, navy],
-      [0.58, -0.26, cyan],
-      [0.71, -0.12, steel],
-      [0.74, -0.045, cyan],
-      [0.81, 0, blue],
-      [0.86, 0.018, cyan],
-      [1, -0.05, ice],
-      [1.04, -0.16, blue],
-      [1.03, -0.44, ice],
-      [1, -0.52, brass],
-      [0.97, -0.65, steel],
-      [0.98, -0.82, navy],
-      [0.98, -0.89, gold],
-      [0.95, -1.1, navy],
-      [0.83, -1.6, steel],
-    ];
-    for (let j = 1; j < profile.length; j++) {
-      const [a, d] = profile[j - 1],
-        [b, e, id] = profile[j];
-      for (let i = 0; i < steps; i++) {
-        const u = (i * tau) / steps,
-          t = ((i + 1) * tau) / steps;
-        quad(
-          point(a, d, u),
-          point(a, d, t),
-          point(b, e, t),
-          point(b, e, u),
-          id === ice && i % 6 === 0 ? blue : id,
-        );
-      }
-    }
-    for (let i = 0; i < 18; i++) {
-      const t = (tau * i) / 18;
-      tri(point(0.04, -0.29, t), point(0.66, -0.145, t + 0.29), point(0.48, -0.19, t + 0.38), navy);
-    }
-    for (let i = 0; i < 4; i++) {
-      const a = (tau * i) / 4 + 0.413;
-      glimmer(point(0.819, 0.04, a), r * 0.75, 0, 0.62);
-    }
-    glimmer(v(x, y, z - 0.09 * r), r * 3.7, 2, 0.51);
-    glimmer(v(x, y, z - 0.58 * r), r * 6.4, 2, 1);
-    boosters.push({ position: point(0, 0.03, 0), scale: r / 0.171 });
-    // Keep the same overlap of luminous slices on the short wing jets.
-    const slices = Math.ceil((10.7 * plumeLength) / r);
-    for (let i = 0; i < slices; i++) {
-      const t = i / slices;
-      lights.push({
-        p: v(x, y, z - 0.03 * r - plumeLength * t),
-        size: r * (3.95 - 1.7 * t),
-        kind: 3,
-        alpha: 2.75,
-        t,
-      });
-    }
-  }
   function spiral(s) {
     // Inner gold rail, measured in plan from tail to bow, half-beam,
     // elevation and thickness. The high part is over the engines.
@@ -728,7 +739,5 @@ export function frostHelix() {
     glimmer(core.at(-1), 0.278, 0);
     glimmer(core.at(-1), 0.208, 1, 0.86);
   }
-  const data = new VertexData();
-  Object.assign(data, { positions, normals, colors, indices });
-  return { data, lights, boosters };
+  return finish();
 }

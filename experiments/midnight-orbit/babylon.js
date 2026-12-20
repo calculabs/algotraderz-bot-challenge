@@ -13,10 +13,12 @@ import { prepareSky, skybox } from './bab-sky.js';
 import { createAfterglow } from './afterglow/render.js';
 import { createNightwatch } from './nightwatch/render.js';
 import { createMochi } from './mochi/render.js';
+import { createInfinity } from './infinity/render.js';
+import { createSovereign } from './sovereign/render.js';
 import { createFrost } from './frost/render.js';
 import lens from './event-horizon/lens.glsl';
 import { createZandobot } from './zandobot/render.js';
-import { options, designOf, frostHull, mochiHull, nightwatchHull, afterglowHull, zandoHull } from '../../src/fleet.mjs';
+import { options, designOf, frostHull, infinityHull, sovereignHull, mochiHull, nightwatchHull, afterglowHull, zandoHull } from '../../src/fleet.mjs';
 import { active } from './telemetry.mjs';
 import fleet from './fleet.json';
 import { unpackMesh } from './fleet-codec.mjs';
@@ -190,11 +192,13 @@ export function makeWorld(canvas, exhibit = false) {
   }
   function create(row) {
     const d = designOf(row);
-    const { ship, model, animate, setCloudIntensity } =
+    const { ship, model, animate, setCloudIntensity, hover, flight, deploy } =
       d.hull === zandoHull ? createZandobot(scene, d) :
       d.hull === afterglowHull ? createAfterglow(scene, d) :
       d.hull === nightwatchHull ? createNightwatch(scene) :
       d.hull === mochiHull ? createMochi(scene) :
+      d.hull === infinityHull ? createInfinity(scene, d) :
+      d.hull === sovereignHull ? createSovereign(scene, d) :
       d.hull === frostHull ? createFrost(scene, d) : standard(d, row);
     const fuel = hex(options.engine[d.engine]).toLinearSpace();
     fuel.scaleInPlace(1 / Math.max(fuel.r, fuel.g, fuel.b));
@@ -323,6 +327,7 @@ export function makeWorld(canvas, exhibit = false) {
       const blend = !exhibit && burning && heat > 0.01 ? heat : 0;
       if (animate) {
         const intensity = burning ? (0.61 + power * 0.46) * flicker * (1 - 0.75 * blend) : 0;
+        hover?.(blend > 0.1);
         animate(t, intensity, !!row.drawdown?.breached);
       }
       if (jet && burning) fire(jet, t, power * flicker, speed);
@@ -341,6 +346,8 @@ export function makeWorld(canvas, exhibit = false) {
     return {
       ship,
       model,
+      flight,
+      deploy,
       update,
       setTelemetry,
       mirror,

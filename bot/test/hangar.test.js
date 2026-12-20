@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { seedDesigns } from "../src/hangar.js";
 import worker from "../src/index.js";
-import { designOf, recordKey, frostOwner, frostHull, mochiOwner, mochiHull, nightwatchOwner, nightwatchHull, afterglowOwner, afterglowHull, afterglowDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
+import { designOf, recordKey, frostOwner, frostHull, infinityHull, sovereignHull, mochiOwner, mochiHull, nightwatchOwner, nightwatchHull, afterglowOwner, afterglowHull, afterglowDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
 
 const alice = "111111111111111111", bob = "222222222222222222";
 const origin = "https://board.example";
@@ -185,16 +185,27 @@ test("both signature slots preserve independent colors and hull choices", async 
   assert.equal(env.ROSTER.get("roster:all").find(e => e.discordId === frostOwner).accounts[1].ship.hull, frostHull);
   assert.equal((await post("save", { ...save, ship: oracle }, token)).status, 200);
   assert.deepEqual((await signIn()).accounts.map(a => a.ship), [oracle, oracle]);
+  for (const [one, two] of [[infinityHull, sovereignHull], [sovereignHull, infinityHull]]) {
+    assert.equal((await post("save", { ...first, ship: { ...ship, hull: one } }, token)).status, 200);
+    assert.equal((await post("save", { ...save, ship: { ...custom, hull: two } }, token)).status, 200);
+    const slots = (await signIn()).accounts;
+    assert.deepEqual(slots.map(a => a.ship.hull), [one, two]);
+    assert.deepEqual(slots.map(a => a.ship.engine), ["rose", "lagoon"]);
+    assert.deepEqual(slots.map(a => a.ship.canopy), ["garnet", "silver"]);
+    assert.ok(slots.every(a => a.ship.primary === "ice" && a.ship.accent === "pearl"));
+  }
 });
 
 test("no signature grant by display name, standard command choices or fleet management", async t => {
   const { post, store } = fixture(t, manager);
   const { token } = await (await post("login", login)).json();
   const before = [...store];
-  const custom = { ...ship, hull: frostHull };
-  assert(!Object.hasOwn(options.hull, frostHull));
-  assert.notEqual(designOf({ name: "ChilledAffect", owner: alice, ship: custom }).hull, frostHull);
-  assert.equal((await post("save", { ...save, target: alice, ship: custom }, token)).status, 400);
+  for (const hull of [frostHull, infinityHull, sovereignHull]) {
+    const custom = { ...ship, hull };
+    assert(!Object.hasOwn(options.hull, hull));
+    assert.notEqual(designOf({ name: "ChilledAffect", owner: alice, ship: custom }).hull, hull);
+    assert.equal((await post("save", { ...save, target: alice, ship: custom }, token)).status, 400);
+  }
   assert.deepEqual([...store], before);
 });
 

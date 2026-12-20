@@ -1,5 +1,5 @@
 // Public viewer extracted from hangar.mjs
-import { designOf, catalog, frostHull, mochiHull, nightwatchHull, afterglowHull, zandoHull, finishes, titleCase } from '../../src/fleet.mjs';
+import { designOf, catalog, frostHull, infinityHull, sovereignHull, isIceHull, mochiHull, nightwatchHull, afterglowHull, zandoHull, finishes, titleCase } from '../../src/fleet.mjs';
 
 import { unpack } from './babylon.js';
 let viewer, loading, active;
@@ -106,7 +106,7 @@ export function installFlightViewer(dialog) {
           .join(' · ')
       : design.hull === zandoHull
         ? finishes[design.finish][0]
-        : design.hull === frostHull || design.hull === mochiHull || design.hull === nightwatchHull || design.hull === afterglowHull
+        : isIceHull(design.hull) || design.hull === mochiHull || design.hull === nightwatchHull || design.hull === afterglowHull
           ? 'Signature AlgoShip'
           : titleCase(design.primary) + ' / ' + titleCase(design.accent);
     showModel(host, row, origin);
@@ -129,6 +129,10 @@ export const icons = {
     'M9 11 C3 2 16 0 16 7 Q20 6 24 7 C24 0 37 2 31 11 L33 14 40 12 36 18 32 19 C30 32 10 32 8 19 L4 18 0 12 7 14Z M12 19 C10 22 14 24 17 20 C20 15 15 14 12 19Z M23 20 C26 24 30 22 28 19 C25 14 20 15 23 20Z',
   [zandoHull]:
     'M20 0 Q24 7 24 14 L28 11 30 17 Q35 22 40 21 Q37 25 30 25 L34 31 28 27 23 28 22 26 Q20 28 18 26 L17 28 12 27 6 31 10 25 Q3 25 0 21 Q5 22 10 17 L12 11 16 14 Q16 7 20 0Z',
+  [infinityHull]:
+    'M20 0 23 8 22 10A10 10 0 0 1 24 29L24 32 20 30 16 32 16 29A10 10 0 0 1 18 10L17 8Z M18 13A7 7 0 0 0 17 26L19 23 16 19 19 16Z M22 13 21 16 24 19 21 23 23 26A7 7 0 0 0 22 13Z',
+  [sovereignHull]:
+    'M20 0 31 26 29 26 30 30 24 29 23 32 17 32 16 29 10 30 11 26 9 26Z M20 9 16 23 20 20 24 23Z',
   [frostHull]:
     'M20 0 23 9 28 11 23 5 22 6 20 0 18 6 17 5 12 11 17 9 18 14 16 22 20 25 24 22 22 14 23 9Z M19 32 C-6 27 8 4 16 14 Q18 21 12 18 Q15 18 14 15 C8 12 5 24 19 32 M21 32 C46 27 32 4 24 14 Q22 21 28 18 Q25 18 26 15 C32 12 35 24 21 32',
   interceptor:

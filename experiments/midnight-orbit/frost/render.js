@@ -9,10 +9,8 @@ import { frostHelix } from './hull.js';
 import crystal from './crystal.frag';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { options } from '../../../src/fleet.mjs';
-let cached;
-function geometry() {
-  if (cached) return cached;
-  const { data, lights, boosters } = frostHelix();
+let cached, grainBytes;
+export function iceGeometry({ data, lights, boosters }) {
   // The shared floor-reflection shader uses UVs for the paint and wing hinges.
   data.uvs = new Float32Array((data.positions.length / 3) * 2);
   const flares = new VertexData(),
@@ -37,24 +35,30 @@ function geometry() {
   for (const { p, size, kind, alpha, t } of lights) quad(p, size, kind, alpha, t);
   Object.assign(flares, { positions, indices, colors, uvs });
 
-  const bytes = new Uint8Array(256 * 256 * 4);
-  let seed = 191;
-  for (let i = 0; i < bytes.length; i++)
-    bytes[i] = (seed = Math.imul(1664525, seed) + 1013904223) >>> 24;
-  return (cached = {
-    bytes,
+  if (!grainBytes) {
+    grainBytes = new Uint8Array(256 * 256 * 4);
+    let seed = 191;
+    for (let i = 0; i < grainBytes.length; i++)
+      grainBytes[i] = (seed = Math.imul(1664525, seed) + 1013904223) >>> 24;
+  }
+  return {
+    bytes: grainBytes,
     data,
     flares,
     boosters,
     fit: { scale: 0.93 },
     pivot: [0, 0],
     shield: [1.92, 1.53, 2.82],
-  });
+  };
 }
 export function createFrost(scene, design = { canopy: 'sapphire', engine: 'ice' }) {
-  const model = geometry();
+  cached ??= iceGeometry(frostHelix());
+  return createIce(scene, cached, design, 'Frost Helix');
+}
+
+export function createIce(scene, model, design, name, fragmentSource = crystal) {
   const { data, flares, bytes } = model;
-  const ship = new Mesh('Frost Helix', scene);
+  const ship = new Mesh(name, scene);
   applyGeometry(ship, data);
   const shader = new ShaderMaterial(
     'Glacial enamel',
@@ -84,7 +88,7 @@ export function createFrost(scene, design = { canopy: 'sapphire', engine: 'ice' 
    metal=color.w;edge=color.xyz;
    gl_Position=worldViewProjection*vec4(local,1.);
  }`,
-      fragmentSource: crystal,
+      fragmentSource,
     },
     {
       attributes: ['position', 'normal', 'color'],
@@ -129,7 +133,7 @@ attribute vec3 position;
 attribute vec4 color;
 attribute vec2 uv;
 uniform mat4 world,viewProjection;
-uniform float time;
+uniform float time,drive;
 varying vec2 st;varying float type,energy,t;
 void main(){
   vec3 p=(world*vec4(position,1.)).xyz;
@@ -138,8 +142,13 @@ void main(){
   st=uv;
   float scale=length(world[0].xyz);
   if(type>2.5){
+    p+=world[2].xyz*(-drive*t*.93);
     p.xy+=uv*scale*color.x*(.75-.33*t);
   }else{
+    if(type>.5 && type<1.5 && t>0.){
+      float phase=fract(t-time*.21);
+      energy*=.58+2.1*exp(-abs(phase-.5)*18.);
+    }
     p.xy+=uv*scale*color.x*.5;
     p.z+=.038*scale;
   }
@@ -169,7 +178,7 @@ void main(){
     },
     {
       attributes: ['position', 'color', 'uv'],
-      uniforms: ['world', 'viewProjection', 'time', 'power', 'jetTint', 'off'],
+      uniforms: ['world', 'viewProjection', 'time', 'power', 'jetTint', 'off', 'drive'],
       needAlphaBlending: true,
     },
   );
@@ -189,12 +198,12 @@ void main(){
     .setFloat('glint', -5)
     .setFloat('pulse', 0)
     .setFloat('off', 0);
-  halo.setColor3('jetTint', tint).setFloat('off', 0).setFloat('power', 1);
+  halo.setFloat('drive', 0).setColor3('jetTint', tint).setFloat('off', 0).setFloat('power', 1);
   ship.isPickable = dust.isPickable = false;
   ship.alwaysSelectAsActiveMesh = dust.alwaysSelectAsActiveMesh = true;
   function animate(time, power = 1, off = false) {
     shader.setFloat('time', time);
     halo.setFloat('time', time).setFloat('power', power).setFloat('off', +off);
   }
-  return { ship, model, animate };
+  return { ship, model, animate, halo, grain };
 }

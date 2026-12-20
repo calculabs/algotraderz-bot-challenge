@@ -16,6 +16,7 @@ export function showroom(
     framing = 1,
     distance = perspective ? 9 : 12,
     lens,
+    sweepRadius = 0,
     skyGrade,
   } = {},
 ) {
@@ -178,6 +179,16 @@ export function showroom(
       r = Math.max(r, x * scale);
       b = Math.min(b, y * scale);
       h = Math.max(h, y * scale);
+    }
+    // A spinning subassembly can extend beyond the fixed hull in any direction.
+    if (sweepRadius) {
+      const edge = perspective
+        ? sweepRadius / Math.sqrt(1 - (sweepRadius / distance) ** 2)
+        : sweepRadius;
+      l = Math.min(l, -edge);
+      r = Math.max(r, edge);
+      b = Math.min(b, -edge);
+      h = Math.max(h, edge);
     }
     const mobile = width < 740;
     const safeH = mobile

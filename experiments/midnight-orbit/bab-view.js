@@ -56,6 +56,28 @@ export function createViewer() {
     craft.design = design;
     return craft;
   }
+  // Only the public preview has interactive equipment. A cached craft
+  // keeps its switch state through a quick back step or a telemetry refresh.
+  function equipment() {
+    const button = host.closest('.display-case')?.querySelector('.craft-action');
+    if (!button) return;
+    const toggle = item.deploy ?? item.flight;
+    button.hidden = !toggle;
+    if (!toggle) {
+      button.onclick = null;
+      return;
+    }
+    const labels = item.deploy ? ['Launch', 'Recall'] : ['Boost', 'Cruise'];
+    button.title = item.deploy ? 'Launch or recall six escorts' : 'Align or release the gyroscopic rings';
+    button.textContent = labels[+!!item.engaged];
+    button.setAttribute('aria-pressed', String(!!item.engaged));
+    button.onclick = () => {
+      if (!item || flight || departure) return;
+      item.engaged = !item.engaged;
+      toggle(item.engaged);
+      equipment();
+    };
+  }
   function release(craft) {
     if (!craft) return;
     spare?.dispose();
@@ -158,6 +180,13 @@ export function createViewer() {
       r = Math.max(r, x);
       b = Math.min(b, y);
       top = Math.max(top, y);
+    }
+    const radius = craft.model.sweepRadius;
+    if (radius) {
+      l = Math.min(l, -radius);
+      r = Math.max(r, radius);
+      b = Math.min(b, -radius);
+      top = Math.max(top, radius);
     }
     const opening = initial ?? { width: r - l, height: top - b };
     const ar = W / H,
@@ -479,6 +508,7 @@ export function createViewer() {
     disabled = !!next.drawdown?.breached;
     if (sameSide && item && key === nextKey && host === target) {
       item.setTelemetry(next);
+      equipment();
       return;
     }
     hide();
@@ -488,6 +518,7 @@ export function createViewer() {
     home = output ? previewPose : editorPose;
     host.replaceChildren(canvas);
     item = acquire(next);
+    equipment();
     reset();
     if (prev) {
       yaw = prev.yaw;

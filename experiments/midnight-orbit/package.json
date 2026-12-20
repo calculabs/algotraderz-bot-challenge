@@ -5,7 +5,7 @@
   "scripts": {
     "bake": "node export.mjs",
     "build": "node build.mjs",
-    "test": "node --test telemetry.test.mjs victory.test.mjs"
+    "test": "node --test telemetry.test.mjs victory.test.mjs infinity/clearance.test.mjs sovereign/flight.test.mjs"
   },
   "devDependencies": {
     "@babylonjs/core": "8.56.2",

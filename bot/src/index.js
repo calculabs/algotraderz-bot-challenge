@@ -22,7 +22,7 @@ import { MAX_ACCOUNTS_PER_PERSON } from "../../src/roster.mjs";
 import { computeMetrics, podiumOf } from "../../src/leaderboard.mjs";
 import { fetchTradeRows, fetchWeekActivity } from "../../src/topstep-api.mjs";
 
-import { options, frostHull, frostOwner, mochiHull, mochiOwner, nightwatchOwner, nightwatchHull, afterglowOwner, afterglowHull, hullsFor, recordKey, awardWeek, titleCase } from "../../src/fleet.mjs";
+import { options, catalog, isIceHull, icePaint, sovereignHull, frostOwner, mochiHull, mochiOwner, nightwatchOwner, nightwatchHull, afterglowOwner, afterglowHull, hullsFor, recordKey, awardWeek, titleCase } from "../../src/fleet.mjs";
 
 const JSON_HEADERS = { "content-type": "application/json" };
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type" };
@@ -492,12 +492,13 @@ const COMMANDS = {
     if (ship.hull === mochiHull) {
       return reply(`**${accountName(entry.name, slot)}** · Mochi has a fixed pink finish. Use Edit AlgoShip on the board to switch designs.`);
     }
-    if (ship.hull === frostHull && ["primary", "accent", "lights", "underbelly"].some(k => optionValue(interaction, k) !== undefined)) {
-      return reply("Frost Helix has fixed ice and gold armor. Choose canopy or engine, or switch hulls in Edit AlgoShip.");
+    const carrier = ship.hull === sovereignHull;
+    if (isIceHull(ship.hull) && Object.keys(options).some(k => k !== "hull" && !icePaint(ship.hull, k) && optionValue(interaction, k) !== undefined)) {
+      return reply(`${catalog[ship.hull][0]} has fixed ice and gold armor. Choose ${carrier ? "engine color" : "canopy or engine"}, or switch hulls in Edit AlgoShip.`);
     }
     const changed = await saveShip(env, found, account, ship);
-    if (ship.hull === frostHull) {
-      return reply(`**${accountName(entry.name, slot)}** · Frost Helix · ${ship.canopy} canopy · ${ship.engine} engines\n` +
+    if (isIceHull(ship.hull)) {
+      return reply(`**${accountName(entry.name, slot)}** · ${catalog[ship.hull][0]} · ${carrier ? "" : ship.canopy + " canopy · "}${ship.engine} engines\n` +
         (changed ? "Saved. Allow a few minutes for the board to refresh." : "Use Edit AlgoShip on the board to switch signature designs."));
     }
     return reply(`**${accountName(entry.name, slot)}** · ${ship.hull} · ${ship.primary} / ${ship.accent} · ${titleCase(ship.underbelly)} underbelly · ${ship.canopy} canopy · ${ship.lights} running lights · ${ship.engine} engines\n` +

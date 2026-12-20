@@ -356,6 +356,7 @@ html:has(.flight-panel[open]) {
   letter-spacing: 0.1em;
 }
 .view-tools {
+  position: relative;
   display: flex;
   align-items: center;
   pointer-events: auto;
@@ -368,6 +369,32 @@ html:has(.flight-panel[open]) {
   width: 42px;
   height: 42px;
   border-radius: 8px;
+}
+.view-tools .craft-action {
+  position: absolute;
+  right: 100%;
+  margin-right: 10px;
+  width: auto;
+  padding: 0 14px;
+  font: 600 13px system-ui;
+  color: #bfeaff;
+  border: 1px solid #477da6;
+  background: #12213ae6;
+}
+.craft-action[aria-pressed='true'] {
+  color: #ffcf8b;
+  border-color: currentColor;
+}
+.craft-action:not([hidden]) + .orbit-hint {
+  display: none;
+}
+@media (max-width: 1100px), (max-aspect-ratio: 1/1) {
+  .view-tools .craft-action {
+    right: 0;
+    bottom: calc(100% + 8px);
+    margin: 0;
+    height: 33px;
+  }
 }
 .view-tools output {
   text-align: center;

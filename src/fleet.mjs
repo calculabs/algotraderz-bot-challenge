@@ -12,6 +12,11 @@ export const hulls = {
 // default pool, public slash-command choices and standard hull exporter.
 export const frostOwner = '406645256063418383';
 export const frostHull = 'frost-helix';
+export const infinityHull = 'frost-infinity';
+export const sovereignHull = 'glacial-sovereign';
+const iceHulls = [frostHull, infinityHull, sovereignHull];
+export const isIceHull = hull => iceHulls.includes(hull);
+export const icePaint = (hull, key) => key === 'engine' || (key === 'canopy' && hull !== sovereignHull);
 export const nightwatchOwner = '1071245860677099571';
 export const nightwatchHull = 'nightwatch';
 export const mochiOwner = '508582337156612096';
@@ -44,12 +49,14 @@ export const catalog = {
   [afterglowHull]: ['Afterglow', 'Signature AlgoShip', 'Liquid wings, rolling clouds and twin comet trails.'],
   [nightwatchHull]: ['Nightwatch', 'Signature AlgoShip', 'PhantomStiX’s swept wings, smoked canopy and triple red optics. Fixed black and red finish.'],
   [mochiHull]: ['Mochi', 'Signature AlgoShip', 'Pandacham’s pink panda with a bubble cockpit, neon ears and a fluffy tail. Fixed pink finish.'],
+  [infinityHull]: ['Frost Infinity', 'Signature AlgoShip', 'Twin rings orbit a crystal core. Boost aligns the rings for flight.'],
+  [sovereignHull]: ['Glacial Sovereign', 'Signature AlgoShip', 'An ice carrier with a gold spiral deck. Launch six escorts from its AlgoShip viewer.'],
   [frostHull]: ['Frost Helix', 'Signature AlgoShip', 'ChilledAffect’s crystal spirals and gold trim. Choose a canopy and engine color.'],
 };
 const afterglowFleet = { ...hulls, [afterglowHull]: catalog[afterglowHull] };
 const nightwatchFleet = { ...hulls, [nightwatchHull]: catalog[nightwatchHull] };
 const mochiFleet = { ...hulls, [mochiHull]: catalog[mochiHull] };
-const frostFleet = { ...hulls, [frostHull]: catalog[frostHull] };
+const frostFleet = { ...hulls, ...Object.fromEntries(iceHulls.map(k => [k, catalog[k]])) };
 const zandoFleet = { ...hulls, [zandoHull]: catalog[zandoHull] };
 export const hullsFor = (owner, url) =>
   isZandobot(owner, url) ? zandoFleet : owner === frostOwner ? frostFleet : owner === mochiOwner ? mochiFleet :
@@ -152,8 +159,8 @@ export function designOf(row) {
   if (row.owner === mochiOwner && row.ship?.hull === mochiHull) {
     Object.assign(design, { hull: mochiHull, primary: 'pearl', accent: 'rose', lights: 'rose', engine: 'rose', canopy: 'garnet', underbelly: 'plum' });
   }
-  if (row.owner === frostOwner && row.ship?.hull === frostHull) {
-    Object.assign(design, { hull: frostHull, primary: 'ice', accent: 'pearl', lights: 'ice', underbelly: 'midnight-steel' });
+  if (row.owner === frostOwner && isIceHull(row.ship?.hull)) {
+    Object.assign(design, { hull: row.ship.hull, primary: 'ice', accent: 'pearl', lights: 'ice', underbelly: 'midnight-steel' });
   }
   // Older designs used the engine tint on the hull. Preserve that initial look
   // before the editor or /ship changes either channel independently.

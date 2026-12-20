@@ -1,5 +1,5 @@
 import { finishLogin, hangarRequest, signIn } from './hangar-auth.mjs';
-import { designOf, catalog, hullsFor, frostHull, mochiHull, nightwatchHull, afterglowHull, afterglowDefault, zandoHull, finishes, options, titleCase, recordKey } from './fleet.mjs';
+import { designOf, catalog, hullsFor, isIceHull, icePaint, mochiHull, nightwatchHull, afterglowHull, afterglowDefault, zandoHull, finishes, options, titleCase, recordKey } from './fleet.mjs';
 
 const local =
   ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) || location.protocol === 'file:';
@@ -74,7 +74,7 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
     connect = q('.sign-in');
   function controls() {
     submit.textContent = local ? 'Keep demo design' : 'Save design';
-    q('.copy').hidden = !!session.fleet || [frostHull, mochiHull, nightwatchHull, afterglowHull].includes(design.hull);
+    q('.copy').hidden = !!session.fleet || isIceHull(design.hull) || [mochiHull, nightwatchHull, afterglowHull].includes(design.hull);
     note.textContent = local
       ? 'Local demo only. No leaderboard account is connected.'
       : 'Saving to ' + row.name + (row.slot ? ' · Slot ' + row.slot : '') + '. Only the design changes.';
@@ -111,7 +111,7 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
     q('.paint-title').textContent = custom ? 'Finish' : 'Colors';
     q('.finishes').hidden = !custom;
     for (const palette of dialog.querySelectorAll('[data-palette]')) {
-      palette.hidden = fixed || custom || (design.hull === frostHull && !['canopy', 'engine'].includes(palette.dataset.palette));
+      palette.hidden = fixed || custom || (isIceHull(design.hull) && !icePaint(design.hull, palette.dataset.palette));
     }
     q('.model-title small').textContent = custom ? finishes[design.finish][0] : style;
     q('.model-title h3').textContent = name;
@@ -160,7 +160,7 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
     row = rows[pilot.selectedIndex];
     const available = hullsFor(row.owner, row.url);
     q('.hulls').innerHTML = Object.entries(available).map(([k, [name]]) =>
-      `<button data-key="hull" data-value="${k}"><svg viewBox="0 0 40 32" aria-hidden="true"><path fill="currentColor" d="${icons[k]}"/></svg>${name}</button>`
+      `<button data-key="hull" data-value="${k}"${isIceHull(k) ? ' data-ice' : ''}><svg viewBox="0 0 40 32" aria-hidden="true"><path fill="currentColor" d="${icons[k]}"/></svg>${name}</button>`
     ).join('');
     q('.finishes').innerHTML = Object.hasOwn(available, zandoHull)
       ? Object.entries(finishes).map(([key, [label]]) =>
