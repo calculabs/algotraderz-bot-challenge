@@ -22,7 +22,7 @@ import { MAX_ACCOUNTS_PER_PERSON } from "../../src/roster.mjs";
 import { computeMetrics, podiumOf } from "../../src/leaderboard.mjs";
 import { fetchTradeRows, fetchWeekActivity } from "../../src/topstep-api.mjs";
 
-import { options, frostHull, frostOwner, mochiHull, mochiOwner, afterglowOwner, afterglowHull, hullsFor, recordKey, awardWeek, titleCase } from "../../src/fleet.mjs";
+import { options, frostHull, frostOwner, mochiHull, mochiOwner, nightwatchOwner, nightwatchHull, afterglowOwner, afterglowHull, hullsFor, recordKey, awardWeek, titleCase } from "../../src/fleet.mjs";
 
 const JSON_HEADERS = { "content-type": "application/json" };
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type" };
@@ -367,7 +367,7 @@ async function saveShip(env, found, account, ship) {
   const current = currentDesign(account, found.discordId);
   if (ship.hull !== afterglowHull) delete ship.cloudIntensity;
   if (current.cloudIntensity === ship.cloudIntensity && Object.keys(options).every(key => current[key] === ship[key])) return false;
-  if (found.discordId === frostOwner || found.discordId === mochiOwner || found.discordId === afterglowOwner) account.signatureChosen = true;
+  if (found.discordId === frostOwner || found.discordId === mochiOwner || found.discordId === nightwatchOwner || found.discordId === afterglowOwner) account.signatureChosen = true;
   account.ship = ship;
   await env.ROSTER.put(rosterKey(found.discordId), JSON.stringify(found));
   await rebuildRoster(env);
@@ -485,6 +485,9 @@ const COMMANDS = {
     }
     if (ship.hull === afterglowHull) {
       return reply("Use Edit AlgoShip on the board to customize Afterglow’s liquid hull, clouds, canopy and comet tail.");
+    }
+    if (ship.hull === nightwatchHull) {
+      return reply(`**${accountName(entry.name, slot)}** · Nightwatch has a fixed black and red finish. Use Edit AlgoShip on the board to switch designs.`);
     }
     if (ship.hull === mochiHull) {
       return reply(`**${accountName(entry.name, slot)}** · Mochi has a fixed pink finish. Use Edit AlgoShip on the board to switch designs.`);

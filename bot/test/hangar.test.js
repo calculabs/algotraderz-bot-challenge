@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { seedDesigns } from "../src/hangar.js";
 import worker from "../src/index.js";
-import { designOf, recordKey, frostOwner, frostHull, mochiOwner, mochiHull, afterglowOwner, afterglowHull, afterglowDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
+import { designOf, recordKey, frostOwner, frostHull, mochiOwner, mochiHull, nightwatchOwner, nightwatchHull, afterglowOwner, afterglowHull, afterglowDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
 
 const alice = "111111111111111111", bob = "222222222222222222";
 const origin = "https://board.example";
@@ -276,6 +276,37 @@ test("Mochi stays out of the public pool and cannot be equipped by name or on an
   }
   const { post } = fixture(t, manager);
   const { token } = await (await post("login", login)).json();
+  assert.equal((await post("save", { ...save, target: alice, ship: custom }, token)).status, 400);
+});
+
+test("Nightwatch defaults by Discord ID, preserves slot choices and rejects other pilots", async t => {
+  const { post, store, user, env } = fixture(t, nightwatchOwner);
+  store.delete("user:" + alice);
+  store.set("user:" + nightwatchOwner, JSON.stringify({ ...user, name: "Renamed", discordId: nightwatchOwner }));
+  const signIn = async () => (await post("login", login)).json();
+  const { token, accounts } = await signIn();
+  const custom = accounts[1].ship;
+  assert.equal(custom.hull, nightwatchHull);
+  assert.equal(custom.primary, "obsidian");
+  assert.deepEqual(env.ROSTER.get("user:" + nightwatchOwner).accounts, user.accounts);
+  assert(Object.hasOwn(hullsFor(nightwatchOwner), nightwatchHull));
+  assert(!Object.hasOwn(options.hull, nightwatchHull));
+  for (const owner of [alice, mochiOwner, frostOwner, afterglowOwner, null]) {
+    assert(!Object.hasOwn(hullsFor(owner), nightwatchHull));
+    assert.notEqual(designOf({ owner, name: "PhantomStiX", ship: custom }).hull, nightwatchHull);
+  }
+  assert.equal((await post("save", save, token)).status, 200);
+  assert.deepEqual((await signIn()).accounts.map(a => a.ship.hull), [nightwatchHull, ship.hull]);
+  const saved = await post("save", { ...save, ship: { ...custom, primary: "pearl" } }, token);
+  assert.equal(saved.status, 200);
+  assert.deepEqual((await saved.json()).ship, custom);
+  assert.deepEqual((await signIn()).accounts, accounts);
+});
+
+test("Nightwatch cannot be assigned to another account by the fleet editor", async t => {
+  const { post } = fixture(t, manager);
+  const { token } = await (await post("login", login)).json();
+  const custom = { ...ship, hull: nightwatchHull };
   assert.equal((await post("save", { ...save, target: alice, ship: custom }, token)).status, 400);
 });
 

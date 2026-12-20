@@ -134,7 +134,8 @@ export function prepareSky() {
     cosmos ??= stars(pixels);
   }));
 }
-export function skybox(scene, exhibit, lensShader) {
+export function skybox(scene, exhibit, lensShader, skyGrade) {
+  const skyFragment = skyGrade ? frag.replace('// SHOWROOM_SKY', skyGrade) : frag;
   const n = RawTexture.CreateRTexture(
     bytes,
     512,
@@ -161,7 +162,10 @@ export function skybox(scene, exhibit, lensShader) {
   const mat = (m.material = new ShaderMaterial(
     'orbit',
     scene,
-    { vertexSource, fragmentSource: lensShader ? frag.replace('// LENS', lensShader) : frag },
+    {
+      vertexSource,
+      fragmentSource: lensShader ? skyFragment.replace('// LENS', lensShader) : skyFragment,
+    },
     {
       attributes: ['position'],
       uniforms: [

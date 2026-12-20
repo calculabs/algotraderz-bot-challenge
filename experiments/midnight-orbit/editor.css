@@ -512,7 +512,7 @@ html:has(#hangar[open]) {
   }
 }
 
-.hulls button:is([data-value='frost-helix'], [data-value='mochi'], [data-value='afterglow'], [data-value='zandobot']) {
+.hulls button:is([data-value='frost-helix'], [data-value='mochi'], [data-value='nightwatch'], [data-value='afterglow'], [data-value='zandobot']) {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
@@ -521,7 +521,7 @@ html:has(#hangar[open]) {
   border-color: #477da6;
   background: linear-gradient(115deg, #162544, #1a3252, #162544);
 }
-.hulls button:is([data-value='frost-helix'], [data-value='mochi'], [data-value='afterglow'], [data-value='zandobot'])[aria-pressed='true'] {
+.hulls button:is([data-value='frost-helix'], [data-value='mochi'], [data-value='nightwatch'], [data-value='afterglow'], [data-value='zandobot'])[aria-pressed='true'] {
   border-color: #ffca84;
   box-shadow: inset 0 0 16px #70caff33;
 }

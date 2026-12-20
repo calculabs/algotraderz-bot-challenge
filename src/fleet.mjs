@@ -12,6 +12,8 @@ export const hulls = {
 // default pool, public slash-command choices and standard hull exporter.
 export const frostOwner = '406645256063418383';
 export const frostHull = 'frost-helix';
+export const nightwatchOwner = '1071245860677099571';
+export const nightwatchHull = 'nightwatch';
 export const mochiOwner = '508582337156612096';
 export const mochiHull = 'mochi';
 export const afterglowOwner = '854502644382695425';
@@ -40,16 +42,18 @@ export const catalog = {
   ...hulls,
   [zandoHull]: ['Zandobot', 'Signature AlgoShip', 'Swept wings, twin ion wakes and a sculpted Z on the aft deck.'],
   [afterglowHull]: ['Afterglow', 'Signature AlgoShip', 'Liquid wings, rolling clouds and twin comet trails.'],
+  [nightwatchHull]: ['Nightwatch', 'Signature AlgoShip', 'PhantomStiX’s swept wings, smoked canopy and triple red optics. Fixed black and red finish.'],
   [mochiHull]: ['Mochi', 'Signature AlgoShip', 'Pandacham’s pink panda with a bubble cockpit, neon ears and a fluffy tail. Fixed pink finish.'],
   [frostHull]: ['Frost Helix', 'Signature AlgoShip', 'ChilledAffect’s crystal spirals and gold trim. Choose a canopy and engine color.'],
 };
 const afterglowFleet = { ...hulls, [afterglowHull]: catalog[afterglowHull] };
+const nightwatchFleet = { ...hulls, [nightwatchHull]: catalog[nightwatchHull] };
 const mochiFleet = { ...hulls, [mochiHull]: catalog[mochiHull] };
 const frostFleet = { ...hulls, [frostHull]: catalog[frostHull] };
 const zandoFleet = { ...hulls, [zandoHull]: catalog[zandoHull] };
 export const hullsFor = (owner, url) =>
   isZandobot(owner, url) ? zandoFleet : owner === frostOwner ? frostFleet : owner === mochiOwner ? mochiFleet :
-  owner === afterglowOwner ? afterglowFleet : hulls;
+  owner === afterglowOwner ? afterglowFleet : owner === nightwatchOwner ? nightwatchFleet : hulls;
 export const paints = {
   pearl: '#d4d6d5',
   graphite: '#39414e',
@@ -141,6 +145,9 @@ export function designOf(row) {
     const finish = row.ship?.finish;
     if (row.ship?.hull === zandoHull || finish == null) design.hull = zandoHull;
     design.finish = typeof finish === 'string' && Object.hasOwn(finishes, finish) ? finish : defaultFinish;
+  }
+  if (row.owner === nightwatchOwner && row.ship?.hull === nightwatchHull) {
+    Object.assign(design, { hull: nightwatchHull, primary: 'obsidian', accent: 'graphite', lights: 'rose', engine: 'rose', canopy: 'smoke', underbelly: 'gunmetal' });
   }
   if (row.owner === mochiOwner && row.ship?.hull === mochiHull) {
     Object.assign(design, { hull: mochiHull, primary: 'pearl', accent: 'rose', lights: 'rose', engine: 'rose', canopy: 'garnet', underbelly: 'plum' });

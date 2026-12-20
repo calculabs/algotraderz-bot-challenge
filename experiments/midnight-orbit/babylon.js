@@ -11,11 +11,12 @@ import { applyGeometry } from './geometry.mjs';
 import { eye } from './hangar.mjs';
 import { prepareSky, skybox } from './bab-sky.js';
 import { createAfterglow } from './afterglow/render.js';
+import { createNightwatch } from './nightwatch/render.js';
 import { createMochi } from './mochi/render.js';
 import { createFrost } from './frost/render.js';
 import lens from './event-horizon/lens.glsl';
 import { createZandobot } from './zandobot/render.js';
-import { options, designOf, frostHull, mochiHull, afterglowHull, zandoHull } from '../../src/fleet.mjs';
+import { options, designOf, frostHull, mochiHull, nightwatchHull, afterglowHull, zandoHull } from '../../src/fleet.mjs';
 import { active } from './telemetry.mjs';
 import fleet from './fleet.json';
 import { unpackMesh } from './fleet-codec.mjs';
@@ -192,6 +193,7 @@ export function makeWorld(canvas, exhibit = false) {
     const { ship, model, animate, setCloudIntensity } =
       d.hull === zandoHull ? createZandobot(scene, d) :
       d.hull === afterglowHull ? createAfterglow(scene, d) :
+      d.hull === nightwatchHull ? createNightwatch(scene) :
       d.hull === mochiHull ? createMochi(scene) :
       d.hull === frostHull ? createFrost(scene, d) : standard(d, row);
     const fuel = hex(options.engine[d.engine]).toLinearSpace();

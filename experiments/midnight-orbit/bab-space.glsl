@@ -38,6 +38,7 @@ void main(){
  tc.y=mix(tc.y,.64+pos.y*.62+(drift.y-.295),showcase);
  vec3 sky=texture2D(galaxy,tc).rgb;
  if(showcase>.5)sky=sky*smoothstep(.39,.51,tc.y)*vec3(.31,.49,.67)+vec3(.01,.026,.052);
+ // SHOWROOM_SKY
  // Limb and oceans
  float R=2.16;
  vec2 g=vec2(p.x,p.y+R-.01);

@@ -7,7 +7,18 @@ import { Camera } from '@babylonjs/core/Cameras/camera.js';
 import '@babylonjs/core/Culling/ray.js';
 import { skybox } from '../bab-sky.js';
 
-export function showroom(create, views, { perspective = false, bankAngle = 0, framing = 1, lens } = {}) {
+export function showroom(
+  create,
+  views,
+  {
+    perspective = false,
+    bankAngle = 0,
+    framing = 1,
+    distance = perspective ? 9 : 12,
+    lens,
+    skyGrade,
+  } = {},
+) {
   const canvas = document.querySelector('canvas'),
     engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false });
   const scene = new Scene(engine);
@@ -16,7 +27,7 @@ export function showroom(create, views, { perspective = false, bankAngle = 0, fr
   camera.setTarget(new Vector3(0, 0, -1));
   if (!perspective) camera.mode = Camera.ORTHOGRAPHIC_CAMERA;
   camera.minZ = 0.1;
-  const sky = skybox(scene, true, lens);
+  const sky = skybox(scene, true, lens, skyGrade);
   const {
     ship,
     model: { data },
@@ -153,7 +164,6 @@ export function showroom(create, views, { perspective = false, bankAngle = 0, fr
       : q;
     const m = ship.computeWorldMatrix(true).m,
       pts = data.positions;
-    const distance = perspective ? 9 : 12;
     let l = 10,
       r = -10,
       b = 10,
