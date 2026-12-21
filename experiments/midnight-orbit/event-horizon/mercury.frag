@@ -1,8 +1,7 @@
 varying vec3 N,P,obj;
-varying float id,bevel;
+varying float id;
 float band(float x,float k){return exp(-abs(x)*k);}
 float sat(float x){return clamp(x,0.,1.);}
-float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
 vec3 studio(vec3 r, vec3 hue){
   float horizon=r.y-.16*r.x+.092*sin(4.5*r.x+1.45*r.z);
   float light=horizon+.32;
@@ -21,14 +20,13 @@ void main(){
   vec3 hue=sideColor(obj.x);
   float x=abs(obj.x);
   float matId=mod(floor(id+.5),20.);
-  bool crestZ=id>39.;
   float t=obj.z*3.3+time*2.11-2.5*x;
   float vein=sin(5.24*x+1.6*t+sin(3.2*obj.y+1.48*t))+sin(t)*.68;
   if(matId==6.){gl_FragColor=vec4(hue*1.14+vec3(.4,.38,.47)*(.73+.27*sin(t)),1.);return;}
   if(matId<2.||matId==13.||id>19.){
     float a=7.6*x+1.8*t+1.55*sin(1.24*t+4.7*obj.y);
     vec3 ripple=vec3(sin(a+vein),cos(t+vein*2.),sin(t*2.9-1.97*vein));
-    n=normalize(n+(crestZ?.021:.045+.058*smoothstep(1.3,2.6,x))*ripple);
+    n=normalize(n+(.045+.058*smoothstep(1.3,2.6,x))*ripple);
   }
   vec3 r=reflect(-v,n);
   float facing=sat(dot(n,v)), rim=pow(1.-facing,2.65);
@@ -46,16 +44,7 @@ void main(){
     c+=mix(vec3(.07,.9,1.),vec3(1.,.16,.63),smoothstep(-.5,.52,r.x))*
       (.81*band(arc,95.)+.18*band(arc,11.)+.32*rim);
   }
-  if(crestZ){
-    float dissolve=rupture(obj);
-    if(dissolve>hash(floor(obj.xz*165.)))discard;
-    c=vec3(.009,.006,.031)+env*.42+rim*.28;
-    c+=hue*(.096+.65*bevel+.48*rim+1.7*sin(3.14159*dissolve));
-  } else {
-    float shoulder=smoothstep(.97,2.42,x);
-    c+=hue*shoulder*(.079+.32*band(vein,9.)+.23*rim);
-    // Twin pools of light beneath the floating insignia.
-    c+=hue*.24*exp(-3.1*length((obj-vec3(0.,.46,-1.23))*vec3(1.,2.,1.5)));
-  }
+  float shoulder=smoothstep(.97,2.42,x);
+  c+=hue*shoulder*(.079+.32*band(vein,9.)+.23*rim);
   gl_FragColor=vec4(c,1.);
 }

@@ -17,9 +17,8 @@ const body = 0,
   glass = 11,
   trim = 13;
 
-// Preserve the base paint ID while identifying the two special surfaces.
-const underwing = 20,
-  badge = 40;
+// Preserve the base paint ID on the underwing.
+const underwing = 20;
 
 let geometry;
 export function zandobotHull() {
@@ -116,57 +115,6 @@ function buildHull() {
     },
     true,
   );
-  // Wrap every face of the embossed Z around the top of the fairing.
-  // Local +Y points toward the canopy when viewed from above the engines.
-  function deckPoint({ x, y, z: lift }) {
-    const t = 0.455 - 0.85 * y;
-    const [z, w, center, h] = curve(stern, t);
-    const power = 0.84 + 0.16 * pow(t, 6);
-    const lateral = -1.32 * x;
-    const height = h * pow(1 - pow(abs(lateral) / w, 2 / power), power / 2);
-    return v(lateral, center + height + lift, z);
-  }
-  // The Z is a pair of swept blades joined by an S-curved diagonal.
-  // Both ends of the diagonal share their cross sections with the blades.
-  function sweep(a, b, c, d) {
-    return (t) => {
-      const u = 1 - t;
-      const at = (i) =>
-        u * u * u * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t * t * t * d[i];
-      return v(at(0), at(1), 0);
-    };
-  }
-  const tip = [-0.265, 0.051],
-    elbow = [0.244, 0.177],
-    notch = [0.044, 0.079];
-  const outer = sweep(tip, [-0.134, 0.244], [0.036, 0.105], elbow);
-  const inner = sweep(tip, [-0.154, 0.131], [-0.074, 0.091], notch);
-  const diagonal = sweep(elbow, [0.169, 0.041], [0.018, -0.002], [-notch[0], -notch[1]]);
-  const flip = (path) => (t) => path(1 - t).scale(-1);
-  function stroke(left, right, taper) {
-    function point(t, u) {
-      const p = V.Lerp(left(t), right(t), u);
-      // A central ridge rolls down to a fine edge and runs out at the tips.
-      p.z = 0.009 + taper(t) * (0.011 + 0.052 * (1 - pow(abs(2 * u - 1), 1.52)));
-      return p;
-    }
-    grid(body + badge, 48, 20, (t, u) => deckPoint(point(t, u)));
-    for (const u of [0, 1]) {
-      grid(body + badge, 48, 3, (t, h) => {
-        const p = point(t, u);
-        p.z = lerp(-0.009, p.z, h);
-        return deckPoint(p);
-      });
-    }
-    return (t, u) => deckPoint(point(t, u));
-  }
-  const blade = stroke(inner, outer, (t) => sin((t * PI) / 2));
-  stroke(flip(diagonal), diagonal, () => 1);
-  stroke(flip(outer), flip(inner), (t) => cos((t * PI) / 2));
-  for (const [k, t] of [0.27, 0.55, 0.81].entries()) {
-    const source = blade(t, 0.53);
-    for (let i = 0; i < 30; i++) glow(source, 0.075, k, 3, i / 30);
-  }
   for (const s of sides) {
     const core = shell(
       keel,

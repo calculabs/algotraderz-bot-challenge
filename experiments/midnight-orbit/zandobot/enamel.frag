@@ -111,9 +111,6 @@ void main(){
       float flecks=fibers(uv*vec2(14.,9.),r);
       vec3 graphite=mix(vec3(.026,.032,.048),vec3(.42,.48,.54),flecks);
       c=graphite*lightLevel+env*(.23+.42*rim)+rim*cool*.14+clearcoat*.25;
-    }else if(finish==1. && zone==2.){
-      c=vec3(.008,.006,.021)+env*1.14+rim*vec3(.29,.32,.46);
-      c+=vec3(.48,.56,.78)*bar(s+.29,12.);
     }else if(finish<=2.){
       // Longitudinal brushing under a broad satin highlight.
       float grain=hash(floor(uv*vec2(570.,5.)))-.5;

@@ -76,20 +76,6 @@ export function createZandobot(scene, { finish = defaultFinish } = {}) {
       st=uv;age=color.w;kind=color.z;energy=color.y;
       tint=position.x>0.?vec3(1.,.138,.45):vec3(.031,1.,.88);
       if(kind==2.)tint=vec3(1.,.58,.28);
-      if(kind==3.){
-        // Advect each wisp in hull space before expanding the camera-facing quad.
-        float seed=color.y;
-        age=fract(age+time*(.316+.031*seed)+.24*seed);
-        float phase=time*1.64-age*6.5+seed*2.12;
-        vec3 drift=vec3(.198*age*sin(phase)+.064*sin(phase*2.4)*sqrt(age),
-          age*(.79+.095*sin(phase*1.2)), -age*(.59+.14*cos(phase)));
-        p=(world*vec4(position+drift,1.)).xyz;
-        tint=mix(vec3(.69,.77,.96),mix(vec3(.40,.83,1.),vec3(.95,.52,.82),.5*seed),smoothstep(0.,.55,age));
-        energy=.127*smoothstep(0.,.071,age)*pow(1.-age,1.28);
-        p.xy+=uv*scale*vec2(.044+.185*age,.091+.155*age);
-        gl_Position=viewProjection*vec4(p,1.);
-        return;
-      }
       if(kind==1.){
         energy*=thrust;
         p.y+=age*scale*.047*sin(age*15.-time*2.);
@@ -105,26 +91,8 @@ export function createZandobot(scene, { finish = defaultFinish } = {}) {
     varying vec2 st;
     varying vec3 tint;
     varying float energy,kind,age;
-    float hash(vec2 p){
-      vec3 h=fract(p.xyx*vec3(.1031,.103,.0973));
-      h+=dot(h,h.yzx+33.33);
-      return fract((h.x+h.y)*h.z);
-    }
-    float noise(vec2 p){
-      vec2 i=floor(p),f=fract(p);
-      f=f*f*(3.-2.*f);
-      return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
-                 mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);
-    }
     void main(){
       float r=length(st);
-      if(kind==3.){
-        vec2 q=st*vec2(1.6,1.1)+vec2(age*4.,age*2.);
-        float curl=noise(q)+.5*noise(q*2.37)+.25*noise(q*5.3);
-        float mist=exp(-3.6*r*r)*smoothstep(.4,1.27,curl)*(1.-smoothstep(.65,1.,r));
-        gl_FragColor=vec4(tint*energy*mist,1.);
-        return;
-      }
       float luminance=exp(-r*5.)+.31*exp(-r*r*8.);
       if(kind==1.)luminance=(.72*exp(-r*r*64.)+.13*exp(-r*r*8.))*pow(1.-age,1.45);
       if(kind==2.)luminance=1.67*exp(-r*13.)+.15*exp(-r*3.)+.22*exp(-abs(st.y)*55.-abs(st.x)*4.);

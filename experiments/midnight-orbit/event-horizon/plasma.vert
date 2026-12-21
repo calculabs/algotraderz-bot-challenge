@@ -31,13 +31,6 @@ void main(){
     energy*=(1.-.88*smoothstep(.73,.997,abs(cam.z)))*(.93+.07*sin(21.*u-6.*time));
     energy*=thrust*pow(1.-u,1.85)*(1.+charge*.42);
     tint=mix(tint,vec3(.39,.12,1.),u*.58);
-  }else if(kind==3.){
-    float f=rupture(p);
-    float phase=age*128.+time*2.7;
-    p=crest(p);
-    p+=f*vec3(.32*sin(phase)+.21*sign(p.x),.23+.24*cos(phase*1.24),-.52-.51*sin(phase*.24));
-    energy*=.04+f*(.8+.2*sin(phase))*(1.-.68*f);
-    tint=mix(tint,vec3(.78,.7,1.),.31);
   }else if(kind==4.){
     float f=fract(age+time*(.17+.045*color.y));
     p=flex(p);

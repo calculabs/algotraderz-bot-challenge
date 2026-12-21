@@ -15,7 +15,7 @@ import veil from './veil.vert';
 import aurora from './veil.frag';
 
 // The two sheets rise along the gull wings and fold into the trailing plasma.
-function effects({ data, lights }) {
+function effects({ lights }) {
   const particles = { positions: [], colors: [], uvs: [], indices: [] };
   const sheets = { positions: [], uvs: [], indices: [] };
   function spark(x, y, z, radius, power, kind = 0, age = 0) {
@@ -35,20 +35,6 @@ function effects({ data, lights }) {
   }
   for (const { point, radius, intensity, kind } of lights) {
     if (!kind) spark(point.x, point.y, point.z, radius, intensity);
-  }
-  // Emit from the actual blade surfaces as the inset melts away.
-  for (let i = 0; i < data.uvs.length / 2; i += 7) {
-    if (data.uvs[2 * i] !== 40) continue;
-    const phase = (i * 0.61803399) % 1;
-    spark(
-      data.positions[3 * i],
-      data.positions[3 * i + 1],
-      data.positions[3 * i + 2],
-      0.015 + 0.028 * phase,
-      0.47,
-      3,
-      phase,
-    );
   }
   const wing = [
     [1.24, 0.16, 0.49],

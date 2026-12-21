@@ -57,7 +57,7 @@ const layers = finishes.slice(0, -1).map(({ text, value }, index) => {
   article.append(stage, label);
   if (!index) {
     const summary = document.createElement('p');
-    summary.innerHTML = 'Iridescent black titanium<br>Carbon underwings · Obsidian Z';
+    summary.innerHTML = 'Iridescent black titanium<br>Carbon underwings';
     article.append(summary);
   }
   samples.append(article);
