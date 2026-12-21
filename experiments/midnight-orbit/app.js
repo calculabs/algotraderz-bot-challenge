@@ -988,13 +988,18 @@ export async function boot(snapshot, weekend) {
       clearTags();
       readout.classList.remove('fading');
       aim.set(0, 0);
-      attitude.set(0, 0);
-      position.set(0, 0);
       pedal(false);
-      enginePower = 0;
-      orbitCamera.reset(account.open || paused || reduced.matches);
-      view = wide ? 1.52 : 1;
-      if (account.open || paused || reduced.matches) descent = landed ? 1 : 0;
+      // During flight let the existing steering, boost and zoom filters settle
+      // from the last orbit frame instead of snapping the sky back to neutral.
+      const instant = account.open || paused || reduced.matches;
+      orbitCamera.reset(instant);
+      if (instant) {
+        attitude.set(0, 0);
+        position.set(0, 0);
+        enginePower = 0;
+        view = wide ? 1.52 : 1;
+        descent = landed ? 1 : 0;
+      }
     }
     if (landed) lastDocked = selected;
     else lastLeader = selected;
@@ -1548,20 +1553,10 @@ export async function boot(snapshot, weekend) {
     if (deck.eye) hitZones.sort((a, b) => a.depth - b.depth);
   }
   // The same lead model dives through the atmosphere and reappears on ascent.
-  function passage(t) {
+  function passage(t, dt) {
     if (descent > 0.55) {
       drawDeck(t);
       return;
-    }
-    // Stage one new hull per frame on the way down, before the cloud
-    // handoff would otherwise allocate the entire hangar at once.
-    if (landed) {
-      const next = groups.hangar.find((id) => !craft.has(id));
-      if (next !== undefined) {
-        const item = model(next);
-        item.hide();
-        item.ship.isReady(true);
-      }
     }
     const progress = ease(clamp(descent / 0.55, 0, 1));
 
@@ -1573,6 +1568,8 @@ export async function boot(snapshot, weekend) {
       if (!rows[id]) continue;
       const p = camera.project(slot);
       if (p.d < 2.7) continue;
+      const item = model(id);
+      item.orbitHeat = hoverHeat(item.orbitHeat ?? 0, false, dt, false);
       if (id === lastLeader) {
         fly(
           id,
@@ -1583,6 +1580,8 @@ export async function boot(snapshot, weekend) {
           p.roll - 0.64 * arc,
           p.yaw + 0.2 * arc,
           p.thrust + arc,
+          1,
+          item.orbitHeat,
         );
       } else {
         const side = Math.sign(p.x) || 1;
@@ -1595,6 +1594,8 @@ export async function boot(snapshot, weekend) {
           p.roll + side * arc,
           p.yaw,
           p.thrust + arc,
+          1,
+          item.orbitHeat,
         );
       }
     }
@@ -1663,7 +1664,7 @@ export async function boot(snapshot, weekend) {
     const hot = landed ? undefined : hoveredPilot();
     hitZones.length = 0;
     if (live && !paused) score.mix(descent, sp);
-    if (transit) passage(t);
+    if (transit) passage(t, dt);
     else if (landed) drawDeck(t);
     else {
       const frame = formation(t, x, y, sp);
@@ -1671,6 +1672,19 @@ export async function boot(snapshot, weekend) {
       paintFormation(frame, paused ? 0 : dt, crossing ? undefined : hot);
     }
     if (!prepareReturn) world.scene.render();
+  }
+  // A single procedural hull can take several frames to build. Prepare the
+  // deck behind the loading screen, including each child mesh's shaders.
+  let batchStart = performance.now();
+  for (const id of groups.hangar) {
+    const item = model(id);
+    item.hide();
+    item.ship.isReady(true);
+    for (const mesh of item.ship.getChildMeshes()) mesh.isReady(true);
+    if (performance.now() - batchStart >= 8) {
+      await (globalThis.scheduler?.yield?.() ?? new Promise((resolve) => setTimeout(resolve, 0)));
+      batchStart = performance.now();
+    }
   }
   world.scene.onAfterRenderObservable.addOnce(prepareViewer);
   world.engine.runRenderLoop(() => render(performance.now()));
