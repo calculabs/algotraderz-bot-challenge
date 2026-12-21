@@ -1,5 +1,6 @@
 import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector.js';
 import { Camera } from '@babylonjs/core/Cameras/camera.js';
+import '@babylonjs/core/Culling/ray.js';
 import { makeWorld } from './babylon.js';
 import { craftKey } from '../../src/fleet.mjs';
 
@@ -29,6 +30,8 @@ export function createViewer() {
     t = 0,
     last,
     output,
+    spinButton,
+    spinning = false,
     dirty,
     opening,
     pose,
@@ -85,7 +88,12 @@ export function createViewer() {
     spare = craft;
   }
   const touches = new Map();
+  function setSpin(on) {
+    spinning = on;
+    spinButton?.setAttribute('aria-pressed', String(on));
+  }
   function reset() {
+    setSpin(false);
     touches.clear();
     yaw = home.yaw;
     pitch = home.pitch;
@@ -102,14 +110,17 @@ export function createViewer() {
     panel.querySelector('[data-view=out]').disabled = zoom <= 0.65;
   }
   function orbit(dx, dy) {
+    setSpin(false);
     yaw += dx;
     pitch = clamp(pitch + dy, -1.53, 1.53);
     dirty = true;
   }
   function adjust(act) {
-    if (!item || flight) return;
+    if (!item || flight || departure) return;
     settle();
     switch (act) {
+      case 'spin':
+        return setSpin(!spinning);
       case 'reset':
         return reset();
       case 'left':
@@ -131,14 +142,23 @@ export function createViewer() {
     return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
   }
   canvas.onpointerdown = (e) => {
-    if (flight || e.button !== 0 || touches.size > 1) return;
+    if (flight || departure || e.button !== 0 || touches.size > 1) return;
+    setSpin(false);
     settle();
     canvas.setPointerCapture(e.pointerId);
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   };
   canvas.onpointercancel = canvas.onlostpointercapture = (e) => touches.delete(e.pointerId);
+  canvas.onpointerleave = () => item?.inspectHover?.(false);
   canvas.onpointermove = (e) => {
     const p = touches.get(e.pointerId);
+    if (!p && item?.inspectHover && !entry && !flight && !departure) {
+      const box = canvas.getBoundingClientRect();
+      const x = ((e.clientX - box.left) * canvas.width) / box.width;
+      const y = ((e.clientY - box.top) * canvas.height) / box.height;
+      item.inspectHover(w.scene.pick(x, y, (mesh) =>
+        mesh === item.ship || (mesh.parent === item.ship && mesh.isPickable), true).hit);
+    }
     if (!p) return;
     const old = touches.size === 2 ? gap() : 0;
     const dx = e.clientX - p.x,
@@ -232,6 +252,8 @@ export function createViewer() {
   };
   function fly(next, step, handoff, done) {
     if (!item || !frame || reduced.matches || flight) return false;
+    setSpin(false);
+    item.inspectHover?.(false);
     touches.clear();
     settle();
     const incoming = acquire(next);
@@ -346,6 +368,8 @@ export function createViewer() {
   }
   function depart(slot, landed, done) {
     if (!item || !frame || !W || !H || (entry && !entry.started)) return false;
+    setSpin(false);
+    item.inspectHover?.(false);
     touches.clear();
     cancelPass();
     const dialog = host.closest('dialog');
@@ -466,9 +490,13 @@ export function createViewer() {
       if (flight) flight.toFrame = fit(flight.to, flight.arrival, null, 1);
       dirty = true;
     }
-    if (dirty && !flight && !departure) orient();
     const now = performance.now();
     const dt = Math.min(0.075, (now - last) / 1000);
+    if (spinning && !entry && !flight && !departure) {
+      yaw += 0.28 * dt;
+      dirty = true;
+    }
+    if (dirty && !flight && !departure) orient();
     if (!reduced.matches) t += dt;
     last = now;
     const bob = reduced.matches ? 0 : 0.059 * Math.sin(1.5 * t);
@@ -483,6 +511,8 @@ export function createViewer() {
     w.scene.render();
   }
   function hide() {
+    setSpin(false);
+    item?.inspectHover?.(false);
     settle();
     w.engine.stopRenderLoop(render);
     cancelPass();
@@ -515,6 +545,7 @@ export function createViewer() {
     key = nextKey;
     host = target;
     output = host.closest('.display-case')?.querySelector('output');
+    spinButton = host.closest('.display-case')?.querySelector('[data-view=spin]');
     home = output ? previewPose : editorPose;
     host.replaceChildren(canvas);
     item = acquire(next);

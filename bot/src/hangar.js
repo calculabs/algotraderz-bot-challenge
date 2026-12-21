@@ -1,6 +1,6 @@
 // Discord authorizes identity only. Exchange the one-use code here, discard the
 // Discord credentials, and give the page an opaque, short-lived paint session.
-import { designOf, options, recordKey, frostOwner, frostHull, isIceHull, mochiOwner, mochiHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, horizonDefault, validCloudIntensity, hullsFor, isZandobot, finishes, defaultFinish } from "../../src/fleet.mjs";
+import { designOf, options, recordKey, frostOwner, frostHull, isIceHull, mochiOwner, mochiHull, patchHull, isPandaHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, horizonDefault, validCloudIntensity, hullsFor, isZandobot, finishes, defaultFinish } from "../../src/fleet.mjs";
 
 import participants from "../../participants.json" with { type: "json" };
 
@@ -45,7 +45,7 @@ export function equippedShip(account, owner) {
     return designOf({ ...account, owner, ship: { hull: nightwatchHull } });
   }
   if (owner === mochiOwner && !account.signatureChosen) {
-    return designOf({ ...account, owner, ship: { hull: mochiHull } });
+    return designOf({ ...account, owner, ship: { hull: account.slot === 2 ? patchHull : mochiHull } });
   }
   if (owner === frostOwner && !account.signatureChosen && [1, 2].includes(account.slot)) {
     const colors = account.slot === 1 ? { canopy: "sapphire", engine: "ice" } : account.ship;
@@ -167,7 +167,7 @@ export async function handleHangar(request, env, services) {
       if (!account || found.discordId !== target) return reply(409);
       ship.underbelly ??= currentDesign(account, target).underbelly;
       if (target === evolvingOwner) ship.finish ??= currentDesign(account, target).finish ?? defaultFinish;
-      if (isIceHull(ship.hull) || ship.hull === mochiHull || ship.hull === nightwatchHull) Object.assign(ship, designOf({ owner: target, ship }));
+      if (isIceHull(ship.hull) || isPandaHull(ship.hull) || ship.hull === nightwatchHull) Object.assign(ship, designOf({ owner: target, ship }));
       await services.saveShip(env, found, account, ship);
     }
     return reply(200, { ship });

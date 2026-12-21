@@ -401,6 +401,20 @@ html:has(.flight-panel[open]) {
   min-width: 44px;
   font: 12px var(--mono);
 }
+.view-tools [data-view='spin'] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 82px;
+  font: 600 13px system-ui;
+  border-right: 1px solid #b9d4ee30;
+  border-radius: 9px 0 0 9px;
+}
+.featured .view-tools button[data-view='spin'][aria-pressed='true'] {
+  color: #ffcf8b;
+  background: #ffb25322;
+}
 .view-tools [data-view='reset'] {
   border-left: 1px solid #b9d4ee30;
   border-radius: 0 9px 9px 0;
@@ -410,7 +424,8 @@ html:has(.flight-panel[open]) {
 }
 .orbit-hint {
   position: absolute;
-  right: 190px;
+  right: calc(100% + 18px);
+  white-space: nowrap;
   font: 12px system-ui;
   color: #b5c3d8;
   pointer-events: none;
@@ -545,6 +560,12 @@ html:has(.flight-panel[open]) {
     width: 36px;
     height: 38px;
   }
+  .view-tools [data-view='spin'] {
+    width: 54px;
+  }
+  .view-tools [data-view='spin'] svg {
+    display: none;
+  }
   .view-tools output {
     min-width: 36px;
     font-size: 11px;
@@ -602,6 +623,14 @@ html:has(.flight-panel[open]) {
   }
   .ship-spec svg {
     display: none;
+  }
+}
+@media (max-width: 390px) {
+  .model-info {
+    flex-wrap: wrap;
+  }
+  .view-tools {
+    margin-left: auto;
   }
 }
 @media (max-height: 560px) and (orientation: landscape) {

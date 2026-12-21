@@ -22,7 +22,7 @@ import { MAX_ACCOUNTS_PER_PERSON } from "../../src/roster.mjs";
 import { computeMetrics, podiumOf } from "../../src/leaderboard.mjs";
 import { fetchTradeRows, fetchWeekActivity } from "../../src/topstep-api.mjs";
 
-import { options, catalog, isIceHull, icePaint, sovereignHull, frostOwner, mochiHull, mochiOwner, nightwatchOwner, nightwatchHull, evolvingOwner, zandoHull, finishes, hullsFor, recordKey, awardWeek, titleCase } from "../../src/fleet.mjs";
+import { options, catalog, isIceHull, icePaint, sovereignHull, frostOwner, isPandaHull, mochiOwner, nightwatchOwner, nightwatchHull, evolvingOwner, zandoHull, finishes, hullsFor, recordKey, awardWeek, titleCase } from "../../src/fleet.mjs";
 
 const JSON_HEADERS = { "content-type": "application/json" };
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type" };
@@ -488,8 +488,8 @@ const COMMANDS = {
     if (ship.hull === nightwatchHull) {
       return reply(`**${accountName(entry.name, slot)}** · Nightwatch has a fixed black and red finish. Use Edit AlgoShip on the board to switch designs.`);
     }
-    if (ship.hull === mochiHull) {
-      return reply(`**${accountName(entry.name, slot)}** · Mochi has a fixed pink finish. Use Edit AlgoShip on the board to switch designs.`);
+    if (isPandaHull(ship.hull)) {
+      return reply(`**${accountName(entry.name, slot)}** · ${catalog[ship.hull][0]} has a fixed finish. Use Edit AlgoShip on the board to switch designs.`);
     }
     const carrier = ship.hull === sovereignHull;
     if (isIceHull(ship.hull) && Object.keys(options).some(k => k !== "hull" && !icePaint(ship.hull, k) && optionValue(interaction, k) !== undefined)) {

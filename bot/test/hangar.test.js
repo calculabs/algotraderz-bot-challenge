@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { seedDesigns } from "../src/hangar.js";
 import worker from "../src/index.js";
-import { designOf, recordKey, frostOwner, frostHull, infinityHull, sovereignHull, mochiOwner, mochiHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, afterglowDefault, horizonDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
+import { designOf, recordKey, frostOwner, frostHull, infinityHull, sovereignHull, mochiOwner, mochiHull, patchHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, afterglowDefault, horizonDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
 
 const alice = "111111111111111111", bob = "222222222222222222";
 const origin = "https://board.example";
@@ -272,35 +272,41 @@ test("Only the fixed feed can equip Afterglow and only EverEvolving365 gets the 
   }
 });
 
-test("Mochi follows Pandacham's Discord ID across all three slots, with independent opt-outs", async t => {
+test("Pandacham gets Patch in slot 2 and Mochi in slots 1 and 3, with independent opt-outs", async t => {
   const { post, store, user, env } = fixture(t, mochiOwner);
   store.delete("user:" + alice);
   const accounts = user.accounts.map(a => ({ ...a, accountId: a.slot === 3 ? 4 : a.accountId, ship }));
   store.set("user:" + mochiOwner, JSON.stringify({ ...user, accounts, name: "Renamed", discordId: mochiOwner }));
   const signIn = async () => (await post("login", login)).json();
   const first = await signIn();
-  assert.deepEqual(first.accounts.map(a => a.ship.hull), [mochiHull, mochiHull, mochiHull]);
+  assert.deepEqual(first.accounts.map(a => a.ship.hull), [mochiHull, patchHull, mochiHull]);
   assert.deepEqual(env.ROSTER.get("user:" + mochiOwner).accounts, accounts);
   assert.equal((await post("save", save, first.token)).status, 200);
   assert.deepEqual((await signIn()).accounts.map(a => a.ship.hull), [mochiHull, ship.hull, mochiHull]);
   const saved = await post("save", { ...save, ship: { ...ship, hull: mochiHull } }, first.token);
   assert.equal(saved.status, 200);
-  assert.deepEqual((await saved.json()).ship, first.accounts[1].ship);
+  assert.deepEqual((await saved.json()).ship, first.accounts[0].ship);
+  assert.deepEqual((await signIn()).accounts.map(a => a.ship.hull), [mochiHull, mochiHull, mochiHull]);
+  const restored = await post("save", { ...save, ship: { ...ship, hull: patchHull } }, first.token);
+  assert.equal(restored.status, 200);
+  assert.deepEqual((await restored.json()).ship, first.accounts[1].ship);
   assert.deepEqual((await signIn()).accounts, first.accounts);
   assert(!Object.hasOwn(hullsFor(mochiOwner), frostHull));
 });
 
-test("Mochi stays out of the public pool and cannot be equipped by name or on another pilot", async t => {
-  assert(!Object.hasOwn(options.hull, mochiHull));
-  const custom = { ...ship, hull: mochiHull };
-  for (const owner of [alice, frostOwner, null]) {
-    assert(!Object.hasOwn(hullsFor(owner), mochiHull));
-    assert.notEqual(designOf({ owner, name: "Pandacham88888", ship: custom }).hull, mochiHull);
-  }
-  const { post } = fixture(t, manager);
-  const { token } = await (await post("login", login)).json();
-  assert.equal((await post("save", { ...save, target: alice, ship: custom }, token)).status, 400);
-});
+for (const hull of [mochiHull, patchHull]) {
+  test(`${hull} stays out of the public pool and cannot be equipped by name or on another pilot`, async t => {
+    assert(!Object.hasOwn(options.hull, hull));
+    const custom = { ...ship, hull };
+    for (const owner of [alice, frostOwner, null]) {
+      assert(!Object.hasOwn(hullsFor(owner), hull));
+      assert.notEqual(designOf({ owner, name: "Pandacham88888", ship: custom }).hull, hull);
+    }
+    const { post } = fixture(t, manager);
+    const { token } = await (await post("login", login)).json();
+    assert.equal((await post("save", { ...save, target: alice, ship: custom }, token)).status, 400);
+  });
+}
 
 test("Nightwatch defaults by Discord ID, preserves slot choices and rejects other pilots", async t => {
   const { post, store, user, env } = fixture(t, nightwatchOwner);

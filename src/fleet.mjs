@@ -21,6 +21,8 @@ export const nightwatchOwner = '1071245860677099571';
 export const nightwatchHull = 'nightwatch';
 export const mochiOwner = '508582337156612096';
 export const mochiHull = 'mochi';
+export const patchHull = 'patch';
+export const isPandaHull = hull => hull === mochiHull || hull === patchHull;
 export const evolvingOwner = '854502644382695425';
 export const afterglowHull = 'afterglow';
 export const validCloudIntensity = (value) => Number.isInteger(value) && value >= 0 && value <= 10;
@@ -53,13 +55,14 @@ export const catalog = {
   [afterglowHull]: ['Afterglow', 'Signature AlgoShip', 'Liquid wings, rolling clouds and twin comet trails.'],
   [nightwatchHull]: ['Nightwatch', 'Signature AlgoShip', 'PhantomStiX’s swept wings, smoked canopy and triple red optics. Fixed black and red finish.'],
   [mochiHull]: ['Mochi', 'Signature AlgoShip', 'Pandacham’s pink panda with a bubble cockpit, neon ears and a fluffy tail. Fixed pink finish.'],
+  [patchHull]: ['Patch', 'Signature AlgoShip', 'Pandacham’s stitched plush panda with button eyes, a wind-up key and spinning turbines. Fixed finish.'],
   [infinityHull]: ['Frost Infinity', 'Signature AlgoShip', 'Twin rings orbit a crystal core. Boost aligns the rings for flight.'],
   [sovereignHull]: ['Glacial Sovereign', 'Signature AlgoShip', 'An ice carrier with a gold spiral deck. Launch six escorts from its AlgoShip viewer.'],
   [frostHull]: ['Frost Helix', 'Signature AlgoShip', 'ChilledAffect’s crystal spirals and gold trim. Choose a canopy and engine color.'],
 };
 const afterglowFleet = { ...hulls, [afterglowHull]: catalog[afterglowHull] };
 const nightwatchFleet = { ...hulls, [nightwatchHull]: catalog[nightwatchHull] };
-const mochiFleet = { ...hulls, [mochiHull]: catalog[mochiHull] };
+const mochiFleet = { ...hulls, [mochiHull]: catalog[mochiHull], [patchHull]: catalog[patchHull] };
 const frostFleet = { ...hulls, ...Object.fromEntries(iceHulls.map(k => [k, catalog[k]])) };
 const zandoFleet = { ...hulls, [zandoHull]: catalog[zandoHull] };
 export const hullsFor = (owner, url) =>
@@ -165,8 +168,8 @@ export function designOf(row) {
   if (row.owner === nightwatchOwner && row.ship?.hull === nightwatchHull) {
     Object.assign(design, { hull: nightwatchHull, primary: 'obsidian', accent: 'graphite', lights: 'rose', engine: 'rose', canopy: 'smoke', underbelly: 'gunmetal' });
   }
-  if (row.owner === mochiOwner && row.ship?.hull === mochiHull) {
-    Object.assign(design, { hull: mochiHull, primary: 'pearl', accent: 'rose', lights: 'rose', engine: 'rose', canopy: 'garnet', underbelly: 'plum' });
+  if (row.owner === mochiOwner && isPandaHull(row.ship?.hull)) {
+    Object.assign(design, { hull: row.ship.hull, primary: 'pearl', accent: 'rose', lights: 'rose', engine: 'rose', canopy: 'garnet', underbelly: 'plum' });
   }
   if (row.owner === frostOwner && isIceHull(row.ship?.hull)) {
     Object.assign(design, { hull: row.ship.hull, primary: 'ice', accent: 'pearl', lights: 'ice', underbelly: 'midnight-steel' });
