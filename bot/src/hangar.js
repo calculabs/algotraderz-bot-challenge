@@ -1,6 +1,6 @@
 // Discord authorizes identity only. Exchange the one-use code here, discard the
 // Discord credentials, and give the page an opaque, short-lived paint session.
-import { designOf, options, recordKey, frostOwner, frostHull, isIceHull, mochiOwner, mochiHull, patchHull, fixedFinish, tokoOwner, nightfallHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, evolvingDefault, validCloudIntensity, hullsFor, isZandobot, finishes, defaultFinish } from "../../src/fleet.mjs";
+import { designOf, options, recordKey, frostOwner, frostHull, isIceHull, mochiOwner, pandaDefault, fixedFinish, tokoOwner, nightfallHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, evolvingDefault, validCloudIntensity, hullsFor, isZandobot, finishes, defaultFinish } from "../../src/fleet.mjs";
 
 import participants from "../../participants.json" with { type: "json" };
 
@@ -48,7 +48,7 @@ export function equippedShip(account, owner) {
     return designOf({ ...account, owner, ship: { hull: nightwatchHull } });
   }
   if (owner === mochiOwner && !account.signatureChosen) {
-    return designOf({ ...account, owner, ship: { hull: account.slot === 2 ? patchHull : mochiHull } });
+    return designOf({ ...account, owner, ship: { hull: pandaDefault(account.slot) } });
   }
   if (owner === frostOwner && !account.signatureChosen && [1, 2].includes(account.slot)) {
     const colors = account.slot === 1 ? { canopy: "sapphire", engine: "ice" } : account.ship;

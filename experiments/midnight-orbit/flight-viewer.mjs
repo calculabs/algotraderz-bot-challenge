@@ -1,5 +1,5 @@
 // Public viewer extracted from hangar.mjs
-import { designOf, catalog, frostHull, infinityHull, sovereignHull, isIceHull, mochiHull, patchHull, fixedFinish, aevumHull, nightfallHull, nightwatchHull, afterglowHull, zandoHull, finishes, titleCase } from '../../src/fleet.mjs';
+import { designOf, catalog, frostHull, infinityHull, sovereignHull, isIceHull, mochiHull, patchHull, bobaHull, fixedFinish, aevumHull, nightfallHull, nightwatchHull, afterglowHull, zandoHull, finishes, titleCase } from '../../src/fleet.mjs';
 
 import { unpack } from './babylon.js';
 let viewer, loading, active;
@@ -129,6 +129,8 @@ export const icons = {
     'M15 1 17 1 17 7 23 7 23 1 25 1 33 15 34 25 30 28 27 26 27 31 13 31 13 26 10 28 6 25 7 15Z M17 18 17 22 23 22 23 18Z',
   [nightwatchHull]:
     'M20 0 26 8 30 9 31 12 40 17 31 21 30 26 24 26 23 24 17 24 16 26 10 26 9 21 0 17 9 12 10 9 14 8Z M20 5 17 11 17 14 23 14 23 11Z',
+  [bobaHull]:
+    'M1 17C1 8 11 6 16 7C17 2 25 3 26 10L29 13Q34 6 40 7Q39 13 36 16Q39 19 40 25Q34 25 29 19C21 28 1 30 1 17Z M7 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M14 21a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M20 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
   [patchHull]:
     'M20 3C16 -2 9 6 17 7H19V10Q16 10 14 11C9 4 2 12 8 16L0 19V23L9 22C12 32 28 32 31 22L40 23V19L32 16C38 12 31 4 26 11Q24 10 21 10V7H23C31 6 24 -2 20 3Z M12 16L14 18L16 16L17 17L15 19L17 21L16 22L14 20L12 22L11 21L13 19L11 17Z M23 19A3 3 0 1 0 29 19A3 3 0 1 0 23 19',
   [mochiHull]:

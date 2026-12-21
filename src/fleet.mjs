@@ -24,7 +24,10 @@ export const nightwatchHull = 'nightwatch';
 export const mochiOwner = '508582337156612096';
 export const mochiHull = 'mochi';
 export const patchHull = 'patch';
-export const isPandaHull = hull => hull === mochiHull || hull === patchHull;
+export const bobaHull = 'boba';
+const pandaHulls = [mochiHull, patchHull, bobaHull];
+export const pandaDefault = slot => pandaHulls[slot - 1] ?? mochiHull;
+export const isPandaHull = hull => pandaHulls.includes(hull);
 export const aevumHull = 'aevum';
 export const fixedFinish = hull => isPandaHull(hull) || hull === nightwatchHull || hull === nightfallHull || hull === aevumHull;
 export const evolvingOwner = '854502644382695425';
@@ -67,6 +70,7 @@ export const catalog = {
   [nightwatchHull]: ['Nightwatch', 'Signature AlgoShip', 'PhantomStiX’s swept wings, smoked canopy and triple red optics. Fixed black and red finish.'],
   [mochiHull]: ['Mochi', 'Signature AlgoShip', 'Pandacham’s pink panda with a bubble cockpit, neon ears and a fluffy tail. Fixed pink finish.'],
   [patchHull]: ['Patch', 'Signature AlgoShip', 'Pandacham’s stitched plush panda with button eyes, a wind-up key and spinning turbines. Fixed finish.'],
+  [bobaHull]: ['Boba', 'Signature AlgoShip', 'Pandacham’s bubble tea ship. Boost makes the pilot smile and sends pearls flying from the spinning straw. Fixed finish.'],
   [infinityHull]: ['Frost Infinity', 'Signature AlgoShip', 'Twin rings orbit a crystal core. Boost aligns the rings for flight.'],
   [sovereignHull]: ['Glacial Sovereign', 'Signature AlgoShip', 'An ice carrier with a gold spiral deck. Launch six escorts from its AlgoShip viewer.'],
   [frostHull]: ['Frost Helix', 'Signature AlgoShip', 'ChilledAffect’s crystal spirals and gold trim. Choose a canopy and engine color.'],
@@ -74,7 +78,7 @@ export const catalog = {
 const afterglowFleet = { ...hulls, [afterglowHull]: catalog[afterglowHull] };
 const tokoFleet = { ...hulls, [nightfallHull]: catalog[nightfallHull] };
 const nightwatchFleet = { ...hulls, [nightwatchHull]: catalog[nightwatchHull] };
-const mochiFleet = { ...hulls, [mochiHull]: catalog[mochiHull], [patchHull]: catalog[patchHull] };
+const mochiFleet = { ...hulls, ...Object.fromEntries(pandaHulls.map(k => [k, catalog[k]])) };
 const frostFleet = { ...hulls, ...Object.fromEntries(iceHulls.map(k => [k, catalog[k]])) };
 const evolvingFleet = { ...hulls, [aevumHull]: catalog[aevumHull], [zandoHull]: catalog[zandoHull] };
 export const hullsFor = (owner, url) =>

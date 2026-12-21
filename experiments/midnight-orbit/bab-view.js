@@ -206,7 +206,7 @@ export function createViewer() {
     s.scaling.setAll(1);
     s.rotationQuaternion = rotation;
     const mat = s.computeWorldMatrix(true).m,
-      pts = craft.model.data.positions;
+      pts = craft.model.fitPositions ?? craft.model.data.positions;
     let l = 99,
       r = -99,
       b = 99,

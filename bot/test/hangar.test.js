@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { seedDesigns } from "../src/hangar.js";
 import worker from "../src/index.js";
-import { aevumHull, tokoOwner, nightfallHull, designOf, recordKey, frostOwner, frostHull, infinityHull, sovereignHull, mochiOwner, mochiHull, patchHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, afterglowDefault, horizonDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
+import { aevumHull, tokoOwner, nightfallHull, designOf, recordKey, frostOwner, frostHull, infinityHull, sovereignHull, mochiOwner, mochiHull, patchHull, bobaHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, afterglowDefault, horizonDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
 
 const alice = "111111111111111111", bob = "222222222222222222";
 const origin = "https://board.example";
@@ -272,29 +272,34 @@ test("Only the fixed feed can equip Afterglow and only EverEvolving365 gets the 
   }
 });
 
-test("Pandacham gets Patch in slot 2 and Mochi in slots 1 and 3, with independent opt-outs", async t => {
+test("Pandacham gets Mochi, Patch and Boba in slot order, with independent opt-outs", async t => {
   const { post, store, user, env } = fixture(t, mochiOwner);
   store.delete("user:" + alice);
   const accounts = user.accounts.map(a => ({ ...a, accountId: a.slot === 3 ? 4 : a.accountId, ship }));
   store.set("user:" + mochiOwner, JSON.stringify({ ...user, accounts, name: "Renamed", discordId: mochiOwner }));
   const signIn = async () => (await post("login", login)).json();
   const first = await signIn();
-  assert.deepEqual(first.accounts.map(a => a.ship.hull), [mochiHull, patchHull, mochiHull]);
+  assert.deepEqual(first.accounts.map(a => a.ship.hull), [mochiHull, patchHull, bobaHull]);
   assert.deepEqual(env.ROSTER.get("user:" + mochiOwner).accounts, accounts);
   assert.equal((await post("save", save, first.token)).status, 200);
-  assert.deepEqual((await signIn()).accounts.map(a => a.ship.hull), [mochiHull, ship.hull, mochiHull]);
+  assert.deepEqual((await signIn()).accounts.map(a => a.ship.hull), [mochiHull, ship.hull, bobaHull]);
   const saved = await post("save", { ...save, ship: { ...ship, hull: mochiHull } }, first.token);
   assert.equal(saved.status, 200);
   assert.deepEqual((await saved.json()).ship, first.accounts[0].ship);
-  assert.deepEqual((await signIn()).accounts.map(a => a.ship.hull), [mochiHull, mochiHull, mochiHull]);
+  assert.deepEqual((await signIn()).accounts.map(a => a.ship.hull), [mochiHull, mochiHull, bobaHull]);
   const restored = await post("save", { ...save, ship: { ...ship, hull: patchHull } }, first.token);
   assert.equal(restored.status, 200);
   assert.deepEqual((await restored.json()).ship, first.accounts[1].ship);
   assert.deepEqual((await signIn()).accounts, first.accounts);
+  const third = { slot: 3, url: "inactive" };
+  for (const hull of [mochiHull, bobaHull]) {
+    assert.equal((await post("save", { ...third, ship: { ...ship, hull } }, first.token)).status, 200);
+    assert.deepEqual((await signIn()).accounts.map(a => a.ship.hull), [mochiHull, patchHull, hull]);
+  }
   assert(!Object.hasOwn(hullsFor(mochiOwner), frostHull));
 });
 
-for (const hull of [mochiHull, patchHull]) {
+for (const hull of [mochiHull, patchHull, bobaHull]) {
   test(`${hull} stays out of the public pool and cannot be equipped by name or on another pilot`, async t => {
     assert(!Object.hasOwn(options.hull, hull));
     const custom = { ...ship, hull };

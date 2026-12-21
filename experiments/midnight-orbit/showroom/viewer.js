@@ -31,7 +31,7 @@ export function showroom(
   const sky = skybox(scene, true, lens, skyGrade);
   const {
     ship,
-    model: { data },
+    model: { data, fitPositions },
     animate,
     framing: formationFrame,
     hover,
@@ -167,7 +167,7 @@ export function showroom(
       ? Quaternion.RotationAxis(Vector3.Forward(), bank).multiply(q)
       : q;
     const m = ship.computeWorldMatrix(true).m,
-      pts = data.positions;
+      pts = fitPositions ?? data.positions;
     let l = 10,
       r = -10,
       b = 10,
