@@ -1,7 +1,7 @@
 import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector.js';
 import { Camera } from '@babylonjs/core/Cameras/camera.js';
 import '@babylonjs/core/Culling/ray.js';
-import { makeWorld } from './babylon.js';
+import { hoverHeat, makeWorld } from './babylon.js';
 import { craftKey } from '../../src/fleet.mjs';
 
 // The public preview lands at Mochi’s three-quarter angle. Keep the
@@ -32,6 +32,9 @@ export function createViewer() {
     output,
     spinButton,
     spinning = false,
+    boostButton,
+    boosted = false,
+    heat = 0,
     dirty,
     opening,
     pose,
@@ -61,24 +64,25 @@ export function createViewer() {
   }
   // Only the public preview has interactive equipment. A cached craft
   // keeps its switch state through a quick back step or a telemetry refresh.
-  function equipment() {
+  function equipment(row) {
     const button = host.closest('.display-case')?.querySelector('.craft-action');
     if (!button) return;
-    const toggle = item.deploy ?? item.flight;
-    button.hidden = !toggle;
-    if (!toggle) {
+    boostButton.disabled = disabled || row.source === 'error';
+    if (boostButton.disabled) setBoost(false, true);
+    // Frost Infinity aligns its rings through the shared hover effect.
+    button.hidden = !item.deploy;
+    if (!item.deploy) {
       button.onclick = null;
       return;
     }
-    const labels = item.deploy ? ['Launch', 'Recall'] : ['Boost', 'Cruise'];
-    button.title = item.deploy ? 'Launch or recall six escorts' : 'Align or release the gyroscopic rings';
-    button.textContent = labels[+!!item.engaged];
+    button.title = 'Launch or recall six escorts';
+    button.textContent = item.engaged ? 'Recall' : 'Launch';
     button.setAttribute('aria-pressed', String(!!item.engaged));
     button.onclick = () => {
       if (!item || flight || departure) return;
       item.engaged = !item.engaged;
-      toggle(item.engaged);
-      equipment();
+      item.deploy(item.engaged);
+      equipment(row);
     };
   }
   function release(craft) {
@@ -92,8 +96,18 @@ export function createViewer() {
     spinning = on;
     spinButton?.setAttribute('aria-pressed', String(on));
   }
-  function reset() {
+  function setBoost(on, instant = false) {
+    boosted = on;
+    if (instant) heat = Number(on);
+    boostButton?.setAttribute('aria-pressed', String(on));
+  }
+  function stopEffects() {
     setSpin(false);
+    setBoost(false, true);
+    item?.inspectHover?.(false);
+  }
+  function reset() {
+    stopEffects();
     touches.clear();
     yaw = home.yaw;
     pitch = home.pitch;
@@ -119,6 +133,9 @@ export function createViewer() {
     if (!item || flight || departure) return;
     settle();
     switch (act) {
+      case 'boost':
+        if (boostButton && !boostButton.disabled) setBoost(!boosted);
+        return;
       case 'spin':
         return setSpin(!spinning);
       case 'reset':
@@ -239,7 +256,7 @@ export function createViewer() {
       -10 + z + scale * bob * Math.sin(tilt),
     );
     s.rotationQuaternion = rotation;
-    craft.update(t, 0.09, 0, 0.76, thrust);
+    craft.update(t, 0.09, 0, 0.76, heat, false, thrust);
   }
   function rested(rotation, off) {
     return off
@@ -252,8 +269,7 @@ export function createViewer() {
   };
   function fly(next, step, handoff, done) {
     if (!item || !frame || reduced.matches || flight) return false;
-    setSpin(false);
-    item.inspectHover?.(false);
+    stopEffects();
     touches.clear();
     settle();
     const incoming = acquire(next);
@@ -368,8 +384,7 @@ export function createViewer() {
   }
   function depart(slot, landed, done) {
     if (!item || !frame || !W || !H || (entry && !entry.started)) return false;
-    setSpin(false);
-    item.inspectHover?.(false);
+    stopEffects();
     touches.clear();
     cancelPass();
     const dialog = host.closest('dialog');
@@ -417,7 +432,7 @@ export function createViewer() {
     ship.rotationQuaternion = qz(-Math.sign(d.dx) * 0.32 * bank).multiply(
       Quaternion.Slerp(d.rotation, d.pose, smooth(0, 0.92, p)),
     );
-    item.update(t, 0.09, 0, 0.76, bank);
+    item.update(t, 0.09, 0, 0.76, 0, false, bank);
     const fade = 1 - smooth(0, 0.45, p);
     w.sky(
       W / H,
@@ -505,14 +520,17 @@ export function createViewer() {
     else if (entry) approach(dt, bob);
     else if (flight) pass(dt, bob);
     else {
-      place(item, frame, rested(pose, disabled), 0, 0, 0, 1, bob, pitch, 0);
+      heat = hoverHeat(heat, boosted, dt, reduced.matches);
+      const lift = reduced.matches ? 0 : heat;
+      const rotation = rested(pose, disabled);
+      const attitude = lift ? rotation.multiply(qx(-0.095 * lift)) : rotation;
+      place(item, frame, attitude, 0, 0.025 * lift, 0, 1, bob, pitch, 0);
       w.sky(W / H, t, 0, t, Math.sin(yaw - home.yaw), -Math.sin(pitch - home.pitch), 1);
     }
     w.scene.render();
   }
   function hide() {
-    setSpin(false);
-    item?.inspectHover?.(false);
+    stopEffects();
     settle();
     w.engine.stopRenderLoop(render);
     cancelPass();
@@ -538,7 +556,7 @@ export function createViewer() {
     disabled = !!next.drawdown?.breached;
     if (sameSide && item && key === nextKey && host === target) {
       item.setTelemetry(next);
-      equipment();
+      equipment(next);
       return;
     }
     hide();
@@ -546,10 +564,11 @@ export function createViewer() {
     host = target;
     output = host.closest('.display-case')?.querySelector('output');
     spinButton = host.closest('.display-case')?.querySelector('[data-view=spin]');
+    boostButton = host.closest('.display-case')?.querySelector('[data-view=boost]');
     home = output ? previewPose : editorPose;
     host.replaceChildren(canvas);
     item = acquire(next);
-    equipment();
+    equipment(next);
     reset();
     if (prev) {
       yaw = prev.yaw;

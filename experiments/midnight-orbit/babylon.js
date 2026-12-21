@@ -28,6 +28,13 @@ import fs from './hull.frag';
 import tv from './thrust.vert';
 import tf from './thrust.frag';
 const hex = Color3.FromHexString;
+// The showcase boost and pointer hover use the same ignition and cooldown.
+export function hoverHeat(heat, lit, dt, instant) {
+  const delta = Number(lit) - heat;
+  return instant || Math.abs(delta) < 0.001
+    ? Number(lit)
+    : heat + delta * (1 - Math.exp(-(lit ? 8 : 5) * dt));
+}
 let ready;
 export function unpack() {
   return (ready ??= Promise.all([prepareSky(), decodeFleet()]));
@@ -193,7 +200,7 @@ export function makeWorld(canvas, exhibit = false) {
   }
   function create(row) {
     const d = designOf(row);
-    const { ship, model, animate, setCloudIntensity, hover, flight, deploy } =
+    const { ship, model, animate, setCloudIntensity, hover, deploy } =
       d.hull === zandoHull ? createZandobot(scene, d) :
       d.hull === afterglowHull ? createAfterglow(scene, d) :
       d.hull === nightwatchHull ? createNightwatch(scene) :
@@ -300,9 +307,12 @@ export function makeWorld(canvas, exhibit = false) {
         .setFloat('speed', speed)
         .setVector3('lag', lag);
     }
-    function update(t, bank, speed, throttle, heat = 0, leader = false) {
+    let inspecting = false;
+    function update(t, bank, speed, throttle, heat = 0, leader = false, transit = 0) {
+      // Flying between previews adds thrust without activating hover equipment.
+      const thrust = heat + transit;
       const competing = active(row);
-      const burning = competing || (heat > 0.01 && !row.drawdown?.breached && row.source !== 'error');
+      const burning = competing || (thrust > 0.01 && !row.drawdown?.breached && row.source !== 'error');
       jet?.setEnabled(burning);
       const burst = Math.max(0, 1 - (Date.now() - (row.flight?.ignition || 0)) / 1800);
       const peak = Math.max(0, 1 - (Date.now() - (row.flight?.pulse || 0)) / 1100);
@@ -314,7 +324,7 @@ export function makeWorld(canvas, exhibit = false) {
         (competing
           ? throttle + 0.11 * Math.min(2, Math.max(0, row.return_pct || 0)) + 0.72 * burst
           : 0) +
-        heat * 0.98;
+        thrust * 0.98;
       const dt = t - prevTime;
       if (!trail) trail = ship.position.clone();
       else if (dt > 0.16 || dt < 0 || exhibit) trail.copyFrom(ship.position);
@@ -324,12 +334,11 @@ export function makeWorld(canvas, exhibit = false) {
       lag.z = 0;
       if (lag.length() > 0.55) lag.normalize().scaleInPlace(0.55);
       const flicker = row.return_pct < 0 ? 0.84 + 0.16 * Math.sin(t * 7) : 1;
-      // Crossfade the signature exhaust into full fleet thrust. Flight
-      // transitions in the viewer also pass heat, but keep their own jets.
-      const blend = !exhibit && burning && heat > 0.01 ? heat : 0;
+      // Crossfade the signature exhaust into full fleet thrust.
+      const blend = burning && heat > 0.01 ? heat : 0;
       if (animate) {
         const intensity = burning ? (0.61 + power * 0.46) * flicker * (1 - 0.75 * blend) : 0;
-        if (!exhibit) hover?.(blend > 0.1);
+        hover?.(inspecting || blend > 0.1);
         animate(t, intensity, !!row.drawdown?.breached);
       }
       if (jet && burning) fire(jet, t, power * flicker, speed);
@@ -348,8 +357,7 @@ export function makeWorld(canvas, exhibit = false) {
     return {
       ship,
       model,
-      inspectHover: exhibit && d.hull === patchHull ? hover : undefined,
-      flight,
+      inspectHover: exhibit && d.hull === patchHull ? (on) => { inspecting = on; } : undefined,
       deploy,
       update,
       setTelemetry,

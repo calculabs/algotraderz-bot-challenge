@@ -5,7 +5,7 @@ import { orbitSeats, passingArc, separateShips } from './formation.mjs';
 import { createHangar, berth } from './hangar.mjs';
 import { levels, arrivalView, deckLayout, deckCamera, projectRows, laneAngle } from './levels.mjs';
 import { installFlightViewer, prepareViewer } from './flight-viewer.mjs';
-import { makeWorld, unpack } from './babylon.js';
+import { hoverHeat, makeWorld, unpack } from './babylon.js';
 import { Vector2 } from '@babylonjs/core/Maths/math.vector.js';
 import { catalog as hulls } from '../../src/fleet.mjs';
 import {
@@ -99,11 +99,6 @@ export async function boot(snapshot, weekend) {
         : drag.id
       : (plateHover ?? (cursor && pick(cursor.x, cursor.y)?.i) ?? plateFocus);
   }
-  function hoverHeat(heat, lit, dt) {
-    return paused || reduced.matches || Math.abs(+lit - heat) < 0.001
-      ? +lit
-      : damp(heat, +lit, lit ? 8 : 5, dt);
-  }
   function highlightDeck(dt) {
     const hot = landed && !change ? hoveredPilot() : undefined;
     const readout = deck.eye ? (hot ?? hangar.focused) : undefined;
@@ -115,7 +110,7 @@ export async function boot(snapshot, weekend) {
       }
       slot.label.classList.toggle('readout', slot.id === readout);
       const prev = deck.heat[k];
-      deck.heat[k] = hoverHeat(prev, lit, dt);
+      deck.heat[k] = hoverHeat(prev, lit, dt, paused || reduced.matches);
       if (deck.heat[k] !== prev) deck.padsDirty = true;
     }
   }
@@ -1382,7 +1377,7 @@ export async function boot(snapshot, weekend) {
       const lit = hot === i;
       (i === selected ? readout : wingButtons.get(i))?.classList.toggle('ignited', lit);
       const item = model(i);
-      item.orbitHeat = hoverHeat(item.orbitHeat ?? 0, lit, dt);
+      item.orbitHeat = hoverHeat(item.orbitHeat ?? 0, lit, dt, paused || reduced.matches);
       const q = camera.project(p);
       if (q.d < 2.7) continue;
       screen.set(i, q);
