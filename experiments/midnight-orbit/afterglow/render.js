@@ -1,3 +1,5 @@
+import { cachedHull } from '../hull-cache.mjs';
+import { afterglowHull as hullKey } from '../../../src/fleet.mjs';
 import { Engine } from '@babylonjs/core/Engines/engine.js';
 import '@babylonjs/core/Engines/Extensions/engine.rawTexture.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
@@ -54,9 +56,9 @@ function build() {
 // These swatches use the original shader gradients without an extra tint.
 // They stay independent of the pilot's starting palette.
 const nativeColors = { primary: 'rose', accent: 'solar', lights: 'iris', canopy: 'violet', engine: 'solar' };
-let geometry;
+const getModel = cachedHull(hullKey, build);
 export function createAfterglow(scene, design = afterglowDefault) {
-  const shared = (geometry ??= build());
+  const shared = getModel();
   // Only geometry is shared. A different account or preview can use another palette.
   const color = (key) => {
     if (design[key] === nativeColors[key]) return Color3.Black();

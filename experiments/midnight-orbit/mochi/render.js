@@ -1,3 +1,5 @@
+import { cachedHull } from '../hull-cache.mjs';
+import { mochiHull as hullKey } from '../../../src/fleet.mjs';
 import { Engine } from '@babylonjs/core/Engines/engine.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
@@ -31,9 +33,9 @@ function build() {
   Object.assign(flares, { positions, indices, colors, uvs });
   return { data, window, flares, boosters, fit: { scale: 0.57 }, pivot: [0, 0], shield: [5.6, 2.7, 3.6] };
 }
-let geometry;
+const getModel = cachedHull(hullKey, build);
 export function createMochi(scene) {
-  const model = (geometry ??= build());
+  const model = getModel();
   const ship = new Mesh('Mochi', scene);
   applyGeometry(ship, model.data);
   const window = new Mesh('Bubble canopy', scene);

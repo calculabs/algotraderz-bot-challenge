@@ -118,7 +118,7 @@ function stars(pixels = nebula(width, rows, height, bytes)) {
     c.fillStyle = i % 4 ? '#c7dcff' : '#ffdbec';
     c.fillRect(x, y, sz, sz);
   }
-  return canvas.toDataURL('image/jpeg', 0.97);
+  return canvas;
 }
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import { Constants } from '@babylonjs/core/Engines/constants.js';
@@ -129,9 +129,29 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
 import { Matrix, Vector2, Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector.js';
 let cosmos, preparing;
+// The seeded star field is identical on every visit. Cache just the encoded
+// image, never roster or leaderboard data. File previews and private windows
+// can still generate it without persistent storage.
+async function loadSky() {
+  const key = './midnight-orbit-stars-v1.jpg';
+  let cache;
+  if (location.protocol.startsWith('http') && globalThis.caches) {
+    try {
+      cache = await caches.open('midnight-orbit-sky');
+      const hit = await cache.match(key);
+      if (hit) return URL.createObjectURL(await hit.blob());
+    } catch { /* Storage may be disabled. */ }
+  }
+  const canvas = stars(await background());
+  const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.97));
+  if (!image) return canvas.toDataURL('image/jpeg', 0.97);
+  cache?.put(key, new Response(image)).catch(() => {});
+  return URL.createObjectURL(image);
+}
+
 export function prepareSky() {
-  return (preparing ??= background().then((pixels) => {
-    cosmos ??= stars(pixels);
+  return (preparing ??= loadSky().then(url => {
+    cosmos = url;
   }));
 }
 export function skybox(scene, exhibit, lensShader, skyGrade) {
@@ -148,7 +168,7 @@ export function skybox(scene, exhibit, lensShader, skyGrade) {
   );
   n.wrapU = n.wrapV = Texture.WRAP_ADDRESSMODE;
   const earth = new Texture(src, scene, false, true),
-    galaxy = new Texture((cosmos ??= stars()), scene, false, true);
+    galaxy = new Texture((cosmos ??= stars().toDataURL('image/jpeg', 0.97)), scene, false, true);
   galaxy.wrapU = galaxy.wrapV = Texture.CLAMP_ADDRESSMODE;
   const data = new VertexData(),
     m = new Mesh('orbit', scene);

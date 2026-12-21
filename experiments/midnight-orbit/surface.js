@@ -1,3 +1,4 @@
+import { flightGrid } from './flight-grid.mjs';
 import { Vector3 as V } from '@babylonjs/core/Maths/math.vector.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 
@@ -23,14 +24,16 @@ export function curve(knots, t) {
   );
 }
 
-export function surface() {
+export function surface({ flight = false } = {}) {
   const positions = [],
     normals = [],
     indices = [],
+    coarse = [],
     uvs = [];
   // Rectangular patches share smooth vertex normals, including the radial seam.
   function grid(id, n, m, fn, wrap = false) {
     const start = positions.length / 3;
+    if (flight) flightGrid(coarse, start, n, m);
     const pts = Array.from({ length: n + 1 }, (_, i) =>
       Array.from({ length: m + 1 }, (_, j) => fn(i / n, j / m)),
     );
@@ -83,6 +86,7 @@ export function surface() {
         normals: new Float32Array(normals),
         indices: positions.length / 3 < 65536 ? new Uint16Array(indices) : new Uint32Array(indices),
         uvs: new Float32Array(uvs),
+        flightIndices: flight ? new Uint32Array(coarse) : undefined,
       }),
   };
 }

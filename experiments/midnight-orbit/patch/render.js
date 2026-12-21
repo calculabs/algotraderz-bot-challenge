@@ -1,3 +1,5 @@
+import { cachedHull } from '../hull-cache.mjs';
+import { patchHull as hullKey } from '../../../src/fleet.mjs';
 import { Vector2, Vector4 } from '@babylonjs/core/Maths/math.vector.js';
 import { Engine } from '@babylonjs/core/Engines/engine.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
@@ -29,9 +31,9 @@ function puffs(lights) {
   }
   return Object.assign(new VertexData(), { positions, indices, colors, uvs });
 }
-let geometry;
+const getModel = cachedHull(hullKey, patchHull);
 export function createPatch(scene) {
-  const model = (geometry ??= patchHull());
+  const model = getModel();
   function painted(name, data, transparent = false) {
     const mesh = new Mesh(name, scene);
     applyGeometry(mesh, data);

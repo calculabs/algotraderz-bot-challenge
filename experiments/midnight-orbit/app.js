@@ -4,7 +4,8 @@ import { soundtrack } from './soundtrack.mjs';
 import { orbitSeats, passingArc, separateShips } from './formation.mjs';
 import { createHangar, berth } from './hangar.mjs';
 import { levels, arrivalView, deckLayout, deckCamera, projectRows, laneAngle } from './levels.mjs';
-import { installFlightViewer, prepareViewer } from './flight-viewer.mjs';
+import { prepareHulls } from './hull-cache.mjs';
+import { installFlightViewer } from './flight-viewer.mjs';
 import { hoverHeat, makeWorld, unpack } from './babylon.js';
 import { Vector2 } from '@babylonjs/core/Maths/math.vector.js';
 import { catalog as hulls } from '../../src/fleet.mjs';
@@ -19,7 +20,24 @@ import {
   rankingFor,
 } from './telemetry.mjs';
 export async function boot(snapshot, weekend) {
-  await unpack();
+  let board = snapshot,
+    sim = !PRODUCTION,
+    data = PRODUCTION ? snapshot : simulation(snapshot),
+    ranking = scored(data),
+    rows = [],
+    pollController = null;
+  function indexRows() {
+    rows = ranking.slice().sort((a, b) => a.id - b.id);
+  }
+  indexRows();
+  let sortMetric = PRODUCTION ? null : 'week_pnl';
+  const opening = levels(ranking, sortMetric, data.challenge?.podiumMaxPerPerson);
+  const startOnDeck =
+    !opening.orbit.length ||
+    (opening.hangar.length > 0 && ['#hangar', '#launch'].includes(location.hash));
+  const visible = startOnDeck ? opening.hangar : opening.orbit;
+  // Build just the visible formation while the sky and standard hulls unpack.
+  await Promise.all([unpack(), prepareHulls(visible.map(id => rows[id])).done]);
   const lerp = (a, b, t) => a + (b - a) * t,
     damp = (a, b, k, t) => lerp(a, b, 1 - Math.exp(-k * t)),
     clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -36,7 +54,6 @@ export async function boot(snapshot, weekend) {
     lastLeader,
     lastDocked;
   let scoring = official,
-    sortMetric = PRODUCTION ? null : 'week_pnl',
     preset = 0,
     angle = 0,
     change = null,
@@ -187,16 +204,6 @@ export async function boot(snapshot, weekend) {
     }
     return craft.get(i);
   }
-  let board = snapshot,
-    sim = !PRODUCTION,
-    data = PRODUCTION ? snapshot : simulation(snapshot),
-    ranking = scored(data),
-    rows = [],
-    pollController = null;
-  function indexRows() {
-    rows = ranking.slice().sort((a, b) => a.id - b.id);
-  }
-  indexRows();
   const signed = (n, unit = '') =>
     !Number.isFinite(n)
       ? '—'
@@ -949,6 +956,22 @@ export async function boot(snapshot, weekend) {
     updateLevels();
     drawMenu();
   };
+  // Build the destination on demand, off the render thread. Upload one
+  // completed hull per frame, including shaders used only by child meshes.
+  let destinationHulls;
+  function warmDestination(ids) {
+    if (ids.every(i => craft.has(i))) return true;
+    destinationHulls ??= prepareHulls(ids.map(id => rows[id]));
+    const covered = descent >= 0.54 && descent <= 0.56;
+    const id = ids.find(i => !craft.has(i) && destinationHulls.ready(rows[i], covered));
+    if (id !== undefined) {
+      const item = model(id);
+      item.hide();
+      item.ship.isReady(true);
+      for (const mesh of item.ship.getChildMeshes()) mesh.isReady(true);
+    }
+    return ids.every(i => craft.has(i));
+  }
   $('#transfer').onclick = () => {
     const ids = landed ? groups.orbit : groups.hangar;
     const prior = landed ? lastLeader : lastDocked;
@@ -1604,9 +1627,7 @@ export async function boot(snapshot, weekend) {
     angle = 1;
     setCamera(1);
   }
-  selected = ['#hangar', '#launch'].includes(location.hash)
-    ? (levels(ranking, sortMetric, data.challenge?.podiumMaxPerPerson).hangar[0] ?? ranking[0].id)
-    : ranking[0].id;
+  selected = visible[0];
   layout();
   descent = landed ? 1 : 0;
   document.body.classList.remove('travelling');
@@ -1643,7 +1664,17 @@ export async function boot(snapshot, weekend) {
     const target = landed ? 1 : 0;
     const previous = descent;
     if (paused || reduced.matches) descent = target;
-    else descent += clamp(target - descent, -dt / 2.6, dt / 2.6);
+    else if (travelling()) {
+      const crossed = landed ? descent > 0.55 : descent <= 0.55;
+      const ready = crossed || warmDestination(landed ? groups.hangar : groups.orbit);
+      const next = descent + clamp(target - descent, -dt / 2.6, dt / 2.6);
+      // On slower machines wait under full cloud cover for the final upload.
+      descent = ready ? next : landed ? min(next, 0.54) : max(next, 0.56);
+    }
+    if (destinationHulls && !travelling()) {
+      destinationHulls.stop();
+      destinationHulls = null;
+    }
     // Switch to the overhead camera under cloud cover. Direct links and
     // stats navigation skip the flight and keep their chosen perspective.
     if (previous <= 0.55 && descent > 0.55) {
@@ -1673,20 +1704,6 @@ export async function boot(snapshot, weekend) {
     }
     if (!prepareReturn) world.scene.render();
   }
-  // A single procedural hull can take several frames to build. Prepare the
-  // deck behind the loading screen, including each child mesh's shaders.
-  let batchStart = performance.now();
-  for (const id of groups.hangar) {
-    const item = model(id);
-    item.hide();
-    item.ship.isReady(true);
-    for (const mesh of item.ship.getChildMeshes()) mesh.isReady(true);
-    if (performance.now() - batchStart >= 8) {
-      await (globalThis.scheduler?.yield?.() ?? new Promise((resolve) => setTimeout(resolve, 0)));
-      batchStart = performance.now();
-    }
-  }
-  world.scene.onAfterRenderObservable.addOnce(prepareViewer);
   world.engine.runRenderLoop(() => render(performance.now()));
   // Let a local preview link open directly to the showcase.
   if (location.hash === '#ship') requestAnimationFrame(() => details(false));

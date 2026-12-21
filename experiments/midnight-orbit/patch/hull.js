@@ -43,8 +43,8 @@ const ivory = 0,
   lining = 32;
 
 export function patchHull() {
-  const base = surface(),
-    canopy = surface();
+  const base = surface({ flight: true }),
+    canopy = surface({ flight: true });
   const { grid, tube } = base;
   const line = (id, r, fn, n = 24) => tube(id, n, r, fn, 7);
   const boosters = [],

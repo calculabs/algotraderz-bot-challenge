@@ -1,3 +1,4 @@
+import { flightGrid } from '../flight-grid.mjs';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 
@@ -44,6 +45,7 @@ export function dockyard() {
     normals = [],
     uvs = [],
     indices = [],
+    coarse = [],
     glows = [];
   let warp = (p) => p;
   function deform(fn) {
@@ -61,6 +63,7 @@ export function dockyard() {
   }
   function sheet(m, n, w, fn, value = 0) {
     const start = positions.length / 3;
+    flightGrid(coarse, start, n, w);
     const points = Array.from({ length: n + 1 }, (_, i) =>
       Array.from({ length: w + 1 }, (_, j) => warp(fn(i / n, j / w))),
     );
@@ -80,6 +83,7 @@ export function dockyard() {
       }
   }
   function pipe(m, n, path, r, sides = 6, f = 0) {
+    flightGrid(coarse, positions.length / 3, n, sides, true);
     let prev;
     for (let i = 0; i <= n; i++) {
       const t = i / n,
@@ -113,6 +117,7 @@ export function dockyard() {
       normals: new Float32Array(normals),
       uvs: new Float32Array(uvs),
       indices: new Uint32Array(indices),
+      flightIndices: new Uint32Array(coarse),
     });
     return { data, glows };
   }

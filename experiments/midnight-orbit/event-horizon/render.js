@@ -1,3 +1,5 @@
+import { cachedHull } from '../hull-cache.mjs';
+import { horizonFinish as hullKey } from '../../../src/fleet.mjs';
 import { Engine } from '@babylonjs/core/Engines/engine.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
@@ -82,13 +84,13 @@ function effects({ lights }) {
   return [particles, sheets].map((d) => Object.assign(new VertexData(), d));
 }
 
-let geometry;
+const getModel = cachedHull(hullKey, () => {
+  const hull = zandobotHull();
+  const [particles, sheets] = effects(hull);
+  return { ...hull, particles, sheets };
+});
 export function createHorizon(scene) {
-  if (!geometry) {
-    const hull = zandobotHull();
-    const [particles, sheets] = effects(hull);
-    geometry = { ...hull, particles, sheets };
-  }
+  const geometry = getModel();
   const mesh = (name, data, material, parent = null) => {
     const m = new Mesh(name, scene);
     applyGeometry(m, data);

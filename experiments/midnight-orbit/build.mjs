@@ -16,7 +16,7 @@ const packed = JSON.stringify(fleet);
 for (const live of [true, false]) {
   const result = await build({
     define: { PRODUCTION: String(live) },
-    entryPoints: [live ? 'live.js' : 'preview.js'],
+    entryPoints: ['entry.js'],
     plugins: [
       {
         name: 'packed-fleet',

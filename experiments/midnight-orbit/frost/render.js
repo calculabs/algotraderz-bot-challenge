@@ -1,3 +1,5 @@
+import { cachedHull } from '../hull-cache.mjs';
+import { frostHull as hullKey } from '../../../src/fleet.mjs';
 import { Engine } from '@babylonjs/core/Engines/engine.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
@@ -9,7 +11,8 @@ import { frostHelix } from './hull.js';
 import crystal from './crystal.frag';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import { options } from '../../../src/fleet.mjs';
-let cached, grainBytes;
+let grainBytes;
+const getModel = cachedHull(hullKey, () => iceGeometry(frostHelix()));
 export function iceGeometry({ data, lights, boosters }) {
   // The shared floor-reflection shader uses UVs for the paint and wing hinges.
   data.uvs = new Float32Array((data.positions.length / 3) * 2);
@@ -35,7 +38,7 @@ export function iceGeometry({ data, lights, boosters }) {
   for (const { p, size, kind, alpha, t } of lights) quad(p, size, kind, alpha, t);
   Object.assign(flares, { positions, indices, colors, uvs });
 
-  if (!grainBytes) {
+  if (!grainBytes?.length) {
     grainBytes = new Uint8Array(256 * 256 * 4);
     let seed = 191;
     for (let i = 0; i < grainBytes.length; i++)
@@ -52,8 +55,7 @@ export function iceGeometry({ data, lights, boosters }) {
   };
 }
 export function createFrost(scene, design = { canopy: 'sapphire', engine: 'ice' }) {
-  cached ??= iceGeometry(frostHelix());
-  return createIce(scene, cached, design, 'Frost Helix');
+  return createIce(scene, getModel(), design, 'Frost Helix');
 }
 
 export function createIce(scene, model, design, name, fragmentSource = crystal) {

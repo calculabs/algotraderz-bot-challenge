@@ -355,11 +355,12 @@ function frame(b, glazing) {
   });
   const nose = v(0, section(tanks[0], 0)[0] - 0.412, tanks[0].z - 0.118);
   // Rake the cap down into the rounded lower bow.
-  b.deform((p) => {
+  const rake = (p) => {
     const { x, y, z } = p.subtract(nose),
       a = 0.443;
     return nose.add(v(x, y * cos(a) - z * sin(a), z * cos(a) + y * sin(a)));
-  });
+  };
+  b.deform(rake);
   ball(b, ivory, nose, 0.399, 0.393, 0.151);
   b.pipe(gold, 72, (t) => circle(nose, 0.391, t * tau), 0.028, 12);
   b.pipe(gold, 72, (t) => circle(nose.add(v(0, 0, 0.082)), 0.336, t * tau), 0.011, 10);
@@ -374,6 +375,7 @@ function frame(b, glazing) {
     );
   b.sheet(ivory, 80, 12, socket);
   for (const u of [0, 1]) b.pipe(gold, 80, (t) => socket(t, u), 0.012);
+  return noseStraw(b, nose, rake);
 }
 // The same transverse axis carries the enamel arm, glass reservoir and
 // outward-facing nozzle. Both engines are mirrored across the centreline.
@@ -444,62 +446,28 @@ function motor(b, tank) {
     b.glow(p, .64 - .35 * t, t, 1);
   }
 }
-function bellyStraw(frame) {
-  // Seat the socket normal to the belly and sweep the open end aft.
-  const seat = (f) => tankPoint(tanks[0], f, PI, 0.011);
-  const f = 0.603,
-    base = seat(f);
-  const slope = seat(f + 0.001).subtract(seat(f - 0.001)).normalize();
-  const mount = ({ x, y, z }) => base.add(v(x, y * slope.z + z * slope.y, z * slope.z - y * slope.y));
-  // Fit a flared socket to the skin without protruding into the clear tank.
-  const r = 0.197;
-  frame.sheet(mint, 80, 12, (t, u) => {
-    const a = t * tau;
-    const station = f - (0.395 * sin(a) * slope.z) / tanks[0].length;
-    const radius = section(tanks[0], station)[1] + 0.011;
-    const foot = tankPoint(tanks[0], station, PI - Math.asin((0.392 * cos(a)) / radius), 0.01);
-    const lip = mount(along(v(0, 0.154, 0), 0.267, a));
-    return lerp(foot, lip, u).add(v(0, slope.z, -slope.y).scale(0.042 * sin(PI * u)));
+function noseStraw(frame, nose, rake) {
+  // Blend the sloped medallion into a level ferrule. Only the striped tube spins.
+  const axis = v(0, 0, 1);
+  const pivot = nose.add(v(0, 0, 0.285));
+  const radius = 0.19, bore = 0.167, length = 1.6;
+  frame.sheet(mint, 72, 10, (t, u) => {
+    const foot = rake(circle(nose.add(v(0, 0, 0.087)), 0.305, tau * t));
+    return lerp(foot, circle(pivot, 0.221, tau * t), u);
   });
-  frame.deform(mount);
-  collar(frame, v(0, 0.126, 0), 0.276, gold, 0.165);
-  collar(frame, v(0, 0.245, 0), 0.216, gold, 0.181);
-  frame.deform((p) => p);
+  frame.pipe(gold, 72, (t) => circle(pivot, 0.223, tau * t), 0.019, 10);
+  frame.sheet(gold, 72, 6, (t, u) =>
+    circle(pivot.add(v(0, 0, 0.065 * u)), mix(0.221, 0.187, u * u), tau * t),
+  );
 
-  // Only the tube turns. The two collars stay seated against the hull.
   const b = dockyard();
-  b.deform(mount);
-  // Compensate for the slope so the mouth points straight back along -Z.
-  const stem = 1.12,
-    bend = 0.345,
-    angle = Math.atan2(-slope.z, slope.y),
-    arc = bend * angle,
-    tip = 1.22;
-  const path = (t, u, k = 1) => {
-    const a = t * tau,
-      length = u * (stem + arc + tip),
-      d = Math.max(0, length - stem),
-      theta = Math.min(angle, d / bend),
-      run = Math.max(0, d - arc),
-      radius = bend - k * r * sin(a);
-    return v(
-      k * r * cos(a),
-      Math.min(stem, length) + radius * sin(theta) + run * cos(angle),
-      bend - radius * cos(theta) + run * sin(angle),
-    );
-  };
-  b.sheet(straw, 54, 96, path, (t, u) => t + 4.75 * u);
-  b.sheet(tongue, 54, 10, (t, u) => path(t, 1 - 0.28 * u, 0.869));
-  b.sheet(ivory, 54, 4, (t, u) => path(t, 1, 0.87 + 0.13 * u));
-  b.pipe(pink, 54, (t) => path(t, 1), 0.009);
-  b.deform((p) => p);
-  ball(b, mouth, mount(path(0, 0.72, 0)), 0.175, 0.175, 0.05);
-  return {
-    data: b.finish().data,
-    pivot: base,
-    axis: v(0, slope.z, -slope.y),
-    outlet: mount(path(0, 1, 0)),
-  };
+  const ring = (t, z, r) => circle(pivot.add(v(0, 0, z)), r, tau * t);
+  b.sheet(straw, 56, 8, (t, u) => ring(t, length * u, radius), (t, u) => t + 2.25 * u);
+  b.sheet(tongue, 56, 4, (t, u) => ring(t, length * (1 - u), bore));
+  b.sheet(ivory, 56, 4, (t, u) => ring(t, length, mix(radius, bore, u)));
+  b.pipe(pink, 56, (t) => ring(t, length, radius), 0.009);
+  ball(b, mouth, pivot, radius, radius, 0.035);
+  return { data: b.finish().data, pivot, axis, outlet: pivot.add(axis.scale(length)), bore };
 }
 function cabin(b, dome) {
   const p = v(0, 1.255, 1.22);
@@ -760,11 +728,10 @@ export function build() {
   const b = dockyard(),
     pilot = dockyard(),
     dome = dockyard();
-  frame(b, dome);
+  const strawTube = frame(b, dome);
   for (const tank of tanks.slice(1)) motor(b, tank);
   flightSuit(b);
   cabin(b, dome);
-  const strawTube = bellyStraw(b);
   panda(pilot);
   const silk = fins(dockyard(), b);
   const { data, glows } = b.finish();

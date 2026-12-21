@@ -22,7 +22,9 @@ const underwing = 20;
 
 let geometry;
 export function zandobotHull() {
-  return (geometry ??= buildHull());
+  // The two finishes share this source. Worker transfer detaches its buffers.
+  if (!geometry?.data.positions.length) geometry = buildHull();
+  return geometry;
 }
 
 function buildHull() {

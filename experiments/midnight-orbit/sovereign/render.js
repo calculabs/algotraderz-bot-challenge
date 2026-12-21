@@ -1,3 +1,5 @@
+import { cachedHull } from '../hull-cache.mjs';
+import { sovereignHull as hullKey } from '../../../src/fleet.mjs';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { applyGeometry } from '../geometry.mjs';
@@ -6,7 +8,7 @@ import { flagship } from './hull.js';
 import { escortHull, escortPose } from './escort.js';
 import glacier from './glacier.frag';
 
-let cached, escort, exhaust;
+let escort, exhaust;
 function squadron(scene, { ship, halo }) {
   if (!escort) {
     escort = escortHull();
@@ -49,12 +51,14 @@ function squadron(scene, { ship, halo }) {
   };
 }
 
+const getModel = cachedHull(hullKey, () => {
+  const cached = iceGeometry(flagship());
+  cached.fit.scale = 0.5;
+  cached.shield = [2.51, 2.08, 5.53];
+  return cached;
+});
 export function createSovereign(scene, design = { canopy: 'sapphire', engine: 'ice' }) {
-  if (!cached) {
-    cached = iceGeometry(flagship());
-    cached.fit.scale = 0.5;
-    cached.shield = [2.51, 2.08, 5.53];
-  }
+  const cached = getModel();
   const base = createIce(scene, cached, design, 'Glacial Sovereign', glacier);
   const position = squadron(scene, base);
   let boost = 0,

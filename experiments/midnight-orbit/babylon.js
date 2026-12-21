@@ -7,7 +7,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
-import { applyGeometry } from './geometry.mjs';
+import { applyGeometry, useFlightGeometry } from './geometry.mjs';
 import { eye } from './hangar.mjs';
 import { prepareSky, skybox } from './bab-sky.js';
 import { createAfterglow } from './afterglow/render.js';
@@ -129,6 +129,7 @@ export function makeWorld(canvas, exhibit = false) {
     false,
   );
   const scene = new Scene(engine);
+  if (!exhibit) useFlightGeometry(scene);
   scene.useRightHandedSystem = true;
   scene.clearColor = new Color4(0.009, 0.012, 0.04, exhibit ? 0 : 1);
   const cam = new FreeCamera('pilot', Vector3.Zero(), scene);

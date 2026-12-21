@@ -1,3 +1,5 @@
+import { cachedHull } from '../hull-cache.mjs';
+import { aevumHull as hullKey } from '../../../src/fleet.mjs';
 import { Engine } from '@babylonjs/core/Engines/engine.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
@@ -77,9 +79,9 @@ function build() {
     sweepRadius: 2.5,
   };
 }
-let geometry;
+const getModel = cachedHull(hullKey, build);
 export function createAevum(scene) {
-  const model = (geometry ??= build());
+  const model = getModel();
   function material(name, fragmentSource, alphaMode) {
     const transparent = alphaMode !== undefined;
     const m = new ShaderMaterial(

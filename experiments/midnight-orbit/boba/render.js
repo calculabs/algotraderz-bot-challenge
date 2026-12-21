@@ -1,3 +1,5 @@
+import { cachedHull } from '../hull-cache.mjs';
+import { bobaHull as hullKey } from '../../../src/fleet.mjs';
 import { Engine } from '@babylonjs/core/Engines/engine.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
@@ -27,19 +29,20 @@ function pearls(one, count) {
   }
   return Object.assign(new VertexData(), result);
 }
-let model;
-export function createBoba(scene) {
-  if (!model) {
-    model = build();
-    // Include the fins, cockpit and straw in both viewers' silhouette measurements.
-    const parts = [model.data, model.silk, model.glass, model.strawTube.data];
-    model.fitPositions = new Float32Array(parts.reduce((n, part) => n + part.positions.length, 0));
-    let offset = 0;
-    for (const part of parts) {
-      model.fitPositions.set(part.positions, offset);
-      offset += part.positions.length;
-    }
+const getModel = cachedHull(hullKey, () => {
+  const model = build();
+  // Include the fins, cockpit and straw in both viewers' silhouette measurements.
+  const parts = [model.data, model.silk, model.glass, model.strawTube.data];
+  model.fitPositions = new Float32Array(parts.reduce((n, part) => n + part.positions.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    model.fitPositions.set(part.positions, offset);
+    offset += part.positions.length;
   }
+  return model;
+});
+export function createBoba(scene) {
+  const model = getModel();
   const physics = motion(model.strawTube);
   const pearlsToDraw = physics.beads.concat(physics.shots);
   model.beads ??= pearls(model.pearl, pearlsToDraw.length);

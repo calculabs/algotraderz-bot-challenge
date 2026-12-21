@@ -49,5 +49,6 @@ export function combFur(data, rand, materials) {
   data.normals = append(data.normals, normals);
   data.uvs = append(data.uvs, uvs);
   data.indices = append(data.indices, indices);
+  data.flightIndices = append(data.flightIndices, indices);
   return data;
 }

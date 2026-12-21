@@ -1,3 +1,5 @@
+import { cachedHull } from '../hull-cache.mjs';
+import { nightfallHull as hullKey } from '../../../src/fleet.mjs';
 import { Engine } from '@babylonjs/core/Engines/engine.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
@@ -49,9 +51,9 @@ function build() {
   };
 }
 
-let geometry;
+const getModel = cachedHull(hullKey, build);
 export function createNightfall(scene) {
-  const model = (geometry ??= build());
+  const model = getModel();
   const paint = new ShaderMaterial(
     'Nightfall obsidian',
     scene,

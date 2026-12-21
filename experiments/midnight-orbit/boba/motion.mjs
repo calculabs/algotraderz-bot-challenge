@@ -1,4 +1,4 @@
-import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { Quaternion } from '@babylonjs/core/Maths/math.vector.js';
 import { tanks, section, outlet, nozzleCant } from './shape.mjs';
 const { sin, cos, abs, min, max, hypot } = Math;
 const clamp = (x, a, b) => max(a, min(b, x));
@@ -120,14 +120,11 @@ function simulate(tank, balls, dt, t, lat, surge, power) {
 }
 // A three-pearl volley per pod. Once launched, a pearl completes its
 // arc even if Boost is released. Never drain or reset the tank contents.
-function jets({ outlet: strawOutlet, pivot }) {
-  const local = Vector3.Zero();
-  const position = Vector3.Zero();
+function jets({ outlet: strawOutlet }) {
   const lifetime = 0.91;
   const volley = (port, sizes, interval) =>
     sizes.map((size, i) => ({
       port,
-      rotation: port === strawOutlet ? Quaternion.Identity() : null,
       size,
       age: 1,
       delay: interval * i,
@@ -143,7 +140,7 @@ function jets({ outlet: strawOutlet, pivot }) {
   ];
   let elapsed = 0,
     sequence = 0;
-  function step(dt, boost, rotation) {
+  function step(dt, boost) {
     for (const shot of shots) {
       const untilLaunch = shot.delay - elapsed;
       if (boost && untilLaunch >= 0 && untilLaunch < dt && shot.age >= 1) {
@@ -158,13 +155,9 @@ function jets({ outlet: strawOutlet, pivot }) {
         // Start inside the tube. Drift only after the whole pearl clears the lip.
         const distance = 4.25 * h - 0.19;
         const drift = max(0, distance - shot.size) / 4;
-        // Follow the mouth through the bore, then hold the release direction.
-        if (distance <= shot.size) shot.rotation.copyFrom(rotation);
-        local.set(x, y, z - distance);
-        local.rotateByQuaternionAroundPointToRef(shot.rotation, pivot, position);
-        shot.x = position.x + 0.28 * sin(shot.lift * 6) * drift * drift;
-        shot.y = position.y + (shot.lift - 0.38) * drift * drift;
-        shot.z = position.z;
+        shot.x = x + 0.28 * sin(shot.lift * 6) * drift * drift;
+        shot.y = y + (shot.lift - 0.38) * drift * drift;
+        shot.z = z + distance;
         shot.r = shot.size * min(1, (1 - h) * 3.3);
         continue;
       }
@@ -204,14 +197,14 @@ export function motion(strawTube) {
       const steps = Math.ceil(dt * 120),
         h = dt / steps;
       for (let i = 0; i < steps; i++) {
-        // Ease into a full spin, then park aft by the shorter arc.
+        // Ease into a full spin, then return the stripes to their idle angle.
         const home = Math.round(angle / tau) * tau - angle;
         const target = boost ? tau / turnPeriod : clamp(home * 4, -2, 2);
         speed += (target - speed) * (1 - Math.exp(-14 * h));
         angle = (angle + speed * h) % tau;
         if (!boost && abs(home) < 0.0001 && abs(speed) < 0.001) angle = speed = 0;
         Quaternion.RotationAxisToRef(strawTube.axis, angle, strawRotation);
-        spray.step(h * 0.72, boost, strawRotation);
+        spray.step(h * 0.72, boost);
         power += (+boost - power) * (1 - Math.exp(-3.4 * h));
         const lateral = clamp(0.24 * turn, -0.42, 0.42);
         const fore = clamp(0.26 * power + 0.145 * nod, -0.27, 0.36);

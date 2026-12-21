@@ -14,14 +14,6 @@ function loadViewer() {
       throw error;
     }));
 }
-// Prepare the detached canvas only when the browser has idle time. The
-// engine's render loop stays stopped until someone opens a preview.
-export function prepareViewer() {
-  if (navigator.deviceMemory < 4) return;
-  window.requestIdleCallback?.(() => {
-    if (!loading && !document.hidden) loadViewer().catch(() => {});
-  });
-}
 export function turnModel(delta) {
   viewer?.turn(delta);
 }

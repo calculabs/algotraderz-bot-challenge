@@ -94,11 +94,12 @@ test('Boost eases the animation clock up to 1.35x and returns to idle speed', ()
   assert.ok(Math.abs(second(false) - 1) < 0.005);
 });
 
-test('the belly straw fires through the bore only on Boost, then lets pearls coast', () => {
+test('the nose straw fires forward through the bore only on Boost, then lets pearls coast', () => {
   const state = motion(strawTube);
   const pearls = state.shots.filter((p) => p.port === strawOutlet);
   assert.equal(pearls.length, 4);
-  assert.ok(Math.abs(strawOutlet.x) < 1e-6 && strawOutlet.y < -2 && strawOutlet.z < -2);
+  assert.equal(strawOutlet.x, 0);
+  assert.ok(strawOutlet.z > tanks[0].z);
   const step = (boost) => state.step(1 / 60, 0, 0, boost);
   step(false);
   assert.ok(pearls.every((p) => p.r === 0));
@@ -107,10 +108,8 @@ test('the belly straw fires through the bore only on Boost, then lets pearls coa
     step(true);
     for (const p of pearls) {
       if (p.r === 0 || cleared.has(p)) continue;
-      const local = new Vector3(p.x, p.y, p.z);
-      local.rotateByQuaternionAroundPointToRef(state.strawRotation.conjugate(), strawTube.pivot, local);
-      if (local.z + p.r >= strawOutlet.z) {
-        assert.ok(Math.hypot(local.x - strawOutlet.x, local.y - strawOutlet.y) + p.r < 0.197 * 0.869);
+      if (p.z - p.r <= strawOutlet.z) {
+        assert.ok(Math.hypot(p.x - strawOutlet.x, p.y - strawOutlet.y) + p.r < strawTube.bore);
       } else {
         cleared.add(p);
       }
@@ -118,35 +117,26 @@ test('the belly straw fires through the bore only on Boost, then lets pearls coa
   }
   assert.equal(cleared.size, 4);
   const last = pearls.at(-1);
-  const release = last.rotation.clone();
   const z = last.z;
   step(false);
-  assert.ok(last.z < z && last.r > 0);
-  assert.ok(last.rotation.equals(release));
+  assert.ok(last.z > z && last.r > 0);
   for (let i = 0; i < 80; i++) step(false);
   assert.ok(pearls.every((p) => p.r === 0));
 });
 
-test('the straw sweeps both sides on Boost and eases back to the parked position', () => {
+test('Boost spins the stripes without moving the straight straw off the nose axis', () => {
   const state = motion(strawTube);
-  const tip = () =>
-    strawOutlet.rotateByQuaternionAroundPointToRef(
-      state.strawRotation, strawTube.pivot, Vector3.Zero(),
-    );
+  const { pivot, data } = strawTube;
+  const stripe = Vector3.FromArray(data.positions);
+  const rotated = (p) =>
+    p.rotateByQuaternionAroundPointToRef(state.strawRotation, pivot, Vector3.Zero());
   state.step(1, 0, 0, false);
-  assert.ok(Vector3.Distance(tip(), strawOutlet) < 1e-6);
-  const extent = [];
-  for (let i = 0; i < 450; i++) {
-    const prev = tip();
+  assert.ok(Vector3.Distance(rotated(stripe), stripe) < 1e-6);
+  for (let i = 0; i < 150; i++) {
     state.step(1 / 60, 0, 0, true);
-    const next = tip();
-    assert.ok(Vector3.Distance(prev, next) < 0.04);
-    assert.ok(next.y < -2);
-    extent.push(next.x);
+    assert.ok(Vector3.Distance(rotated(strawOutlet), strawOutlet) < 1e-6);
   }
-  assert.ok(Math.min(...extent) < -1 && Math.max(...extent) > 1);
-  state.step(1 / 60, 0, 0, false);
-  assert.ok(Math.abs(tip().x) > 1);
+  assert.ok(Vector3.Distance(rotated(stripe), stripe) > 0.3);
   state.step(3, 0, 0, false);
-  assert.ok(Vector3.Distance(tip(), strawOutlet) < 1e-6);
+  assert.ok(Vector3.Distance(rotated(stripe), stripe) < 1e-6);
 });

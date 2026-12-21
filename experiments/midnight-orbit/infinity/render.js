@@ -1,3 +1,5 @@
+import { cachedHull } from '../hull-cache.mjs';
+import { infinityHull as hullKey } from '../../../src/fleet.mjs';
 import { Engine } from '@babylonjs/core/Engines/engine.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
@@ -119,9 +121,9 @@ function atmosphere(scene, ship) {
   return material;
 }
 
-let cache;
+const getModel = cachedHull(hullKey, build);
 export function createInfinity(scene, design = { canopy: 'sapphire', engine: 'ice' }) {
-  const { model, parts, faces } = (cache ??= build());
+  const { model, parts, faces } = getModel();
   const base = createIce(scene, model, design, 'Frost Infinity');
   const { ship, halo, grain } = base;
   const child = (name, parent, geometry, material) => {

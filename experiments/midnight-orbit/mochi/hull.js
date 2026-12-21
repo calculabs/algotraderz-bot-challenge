@@ -33,8 +33,8 @@ const pearl = 0,
   underplate = 24;
 
 export function mochiHull() {
-  const base = surface(),
-    canopy = surface(),
+  const base = surface({ flight: true }),
+    canopy = surface({ flight: true }),
     boosters = [],
     lights = [];
   const { grid, tube } = base;

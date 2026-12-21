@@ -1,3 +1,5 @@
+import { cachedHull } from '../hull-cache.mjs';
+import { zandoHull as hullKey } from '../../../src/fleet.mjs';
 import { Engine } from '@babylonjs/core/Engines/engine.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
@@ -9,7 +11,7 @@ import { zandobotHull } from './hull.js';
 import enamel from './enamel.frag';
 import vertexSource from '../hull.vert';
 
-let geometry;
+const getModel = cachedHull(hullKey, build);
 function build() {
   const { lights, ...model } = zandobotHull();
   const flares = new VertexData(),
@@ -36,7 +38,7 @@ function build() {
 }
 export function createZandobot(scene, { finish = defaultFinish } = {}) {
   if (finish === horizonFinish) return createHorizon(scene);
-  const model = (geometry ??= build());
+  const model = getModel();
   const shader = new ShaderMaterial(
     'Midnight clearcoat',
     scene,

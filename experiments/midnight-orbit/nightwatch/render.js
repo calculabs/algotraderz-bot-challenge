@@ -1,3 +1,5 @@
+import { cachedHull } from '../hull-cache.mjs';
+import { nightwatchHull as hullKey } from '../../../src/fleet.mjs';
 import { Engine } from '@babylonjs/core/Engines/engine.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
@@ -24,9 +26,9 @@ function build() {
     lights: lightGeometry(glows),
   };
 }
-let geometry;
+const getModel = cachedHull(hullKey, build);
 export function createNightwatch(scene) {
-  const model = (geometry ??= build());
+  const model = getModel();
   const ship = new Mesh('Nightwatch', scene);
   applyGeometry(ship, model.data);
   const paint = (ship.material = new ShaderMaterial(
