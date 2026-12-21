@@ -3,7 +3,7 @@ attribute vec3 position;
 attribute vec4 color;
 uniform mat4 world,viewProjection;
 uniform vec3 lag;
-uniform float power,time,speed,exhibit;
+uniform float power,time,speed,exhibit,reachScale;
 varying vec2 st; varying float mode,fade;
 void main(){
  vec3 center=(world*vec4(position,1.)).xyz;
@@ -18,7 +18,7 @@ void main(){
  if(mode<.5){
   // Keep the hot core aligned with its nozzle through rapid reversals.
   float reach=mix(2.8+2.5*speed+.5*max(0.,power-.9),1.22,exhibit);
-  center+=axis*reach*t;
+  center+=axis*reach*reachScale*t;
   center+=side*uv.y*(.39+.22*power)*size;
  }else if(mode<1.5){
   center.xy+=uv*size*(.69+power*.48);

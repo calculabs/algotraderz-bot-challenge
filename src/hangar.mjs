@@ -1,5 +1,5 @@
 import { finishLogin, hangarRequest, signIn } from './hangar-auth.mjs';
-import { designOf, catalog, hullsFor, isIceHull, icePaint, isPandaHull, nightwatchHull, afterglowHull, afterglowDefault, zandoHull, finishes, options, titleCase, recordKey } from './fleet.mjs';
+import { designOf, catalog, hullsFor, isIceHull, icePaint, fixedFinish, afterglowHull, afterglowDefault, zandoHull, finishes, options, titleCase, recordKey } from './fleet.mjs';
 
 const local =
   ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) || location.protocol === 'file:';
@@ -74,7 +74,7 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
     connect = q('.sign-in');
   function controls() {
     submit.textContent = local ? 'Keep demo design' : 'Save design';
-    q('.copy').hidden = !!session.fleet || isIceHull(design.hull) || isPandaHull(design.hull) || [nightwatchHull, afterglowHull, zandoHull].includes(design.hull);
+    q('.copy').hidden = !!session.fleet || isIceHull(design.hull) || fixedFinish(design.hull) || [afterglowHull, zandoHull].includes(design.hull);
     note.textContent = local
       ? 'Local demo only. No leaderboard account is connected.'
       : 'Saving to ' + row.name + (row.slot ? ' · Slot ' + row.slot : '') + '. Only the design changes.';
@@ -88,7 +88,7 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
   function render() {
     const [name, style, description] = catalog[design.hull];
     const custom = design.hull === zandoHull;
-    const fixed = isPandaHull(design.hull) || design.hull === nightwatchHull;
+    const fixed = fixedFinish(design.hull);
     const sunset = design.hull === afterglowHull;
     q('.sunset').hidden = !sunset;
     q('.cloud-control').hidden = !sunset;

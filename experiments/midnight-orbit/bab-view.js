@@ -75,8 +75,9 @@ export function createViewer() {
       button.onclick = null;
       return;
     }
-    button.title = 'Launch or recall six escorts';
-    button.textContent = item.engaged ? 'Recall' : 'Launch';
+    const action = item.model.deployment;
+    button.title = action?.title ?? 'Launch or recall six escorts';
+    button.textContent = item.engaged ? 'Recall' : (action?.label ?? 'Launch');
     button.setAttribute('aria-pressed', String(!!item.engaged));
     button.onclick = () => {
       if (!item || flight || departure) return;
@@ -247,7 +248,7 @@ export function createViewer() {
     dirty = false;
   }
   function place(craft, f, rotation, x, y, z, size, bob, tilt, thrust) {
-    const scale = 6 / f.h;
+    const scale = 6 / (f.h * (craft.framing?.() ?? 1));
     const s = craft.ship;
     s.scaling.setAll(scale * size);
     s.position.set(

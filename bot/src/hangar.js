@@ -1,6 +1,6 @@
 // Discord authorizes identity only. Exchange the one-use code here, discard the
 // Discord credentials, and give the page an opaque, short-lived paint session.
-import { designOf, options, recordKey, frostOwner, frostHull, isIceHull, mochiOwner, mochiHull, patchHull, isPandaHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, horizonDefault, validCloudIntensity, hullsFor, isZandobot, finishes, defaultFinish } from "../../src/fleet.mjs";
+import { designOf, options, recordKey, frostOwner, frostHull, isIceHull, mochiOwner, mochiHull, patchHull, fixedFinish, tokoOwner, nightfallHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, horizonDefault, validCloudIntensity, hullsFor, isZandobot, finishes, defaultFinish } from "../../src/fleet.mjs";
 
 import participants from "../../participants.json" with { type: "json" };
 
@@ -40,6 +40,9 @@ async function editableAccounts(env, owner, { getState, getFleet, accountName })
 export function equippedShip(account, owner) {
   if (owner === evolvingOwner && (!account.signatureChosen || account.ship?.hull === afterglowHull)) {
     return { ...horizonDefault };
+  }
+  if (owner === tokoOwner && account.slot === 1 && !account.ship) {
+    return designOf({ ...account, owner, ship: { hull: nightfallHull } });
   }
   if (owner === nightwatchOwner && !account.signatureChosen) {
     return designOf({ ...account, owner, ship: { hull: nightwatchHull } });
@@ -167,7 +170,7 @@ export async function handleHangar(request, env, services) {
       if (!account || found.discordId !== target) return reply(409);
       ship.underbelly ??= currentDesign(account, target).underbelly;
       if (target === evolvingOwner) ship.finish ??= currentDesign(account, target).finish ?? defaultFinish;
-      if (isIceHull(ship.hull) || isPandaHull(ship.hull) || ship.hull === nightwatchHull) Object.assign(ship, designOf({ owner: target, ship }));
+      if (isIceHull(ship.hull) || fixedFinish(ship.hull)) Object.assign(ship, designOf({ owner: target, ship }));
       await services.saveShip(env, found, account, ship);
     }
     return reply(200, { ship });

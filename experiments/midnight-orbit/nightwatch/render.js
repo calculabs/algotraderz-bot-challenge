@@ -1,34 +1,16 @@
 import { Engine } from '@babylonjs/core/Engines/engine.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
-import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
 import { applyGeometry } from '../geometry.mjs';
-import { v } from './armor.js';
+import { v, lightGeometry } from './armor.js';
 import { nightwatchHull } from './hull.js';
+import vertex from './metal.vert';
 import metal from './metal.frag';
 import lights from './lights.vert';
 import flares from './lights.frag';
 
 function build() {
   const { data, window, glows } = nightwatchHull();
-  const positions = [],
-    colors = [],
-    uvs = [],
-    indices = [];
-  for (const { p, r, e, kind, age } of glows) {
-    const start = positions.length / 3;
-    for (const [x, y] of [
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, 1],
-    ]) {
-      positions.push(p.x, p.y, p.z);
-      colors.push(r, e, kind, age);
-      uvs.push(x, y);
-    }
-    indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
-  }
   return {
     data,
     window,
@@ -39,7 +21,7 @@ function build() {
       position: v(side * 1.74, -0.073, -2.114),
       tint: [1, 0.012, 0.023],
     })),
-    lights: Object.assign(new VertexData(), { positions, colors, uvs, indices }),
+    lights: lightGeometry(glows),
   };
 }
 let geometry;
@@ -51,16 +33,7 @@ export function createNightwatch(scene) {
     'Carbon ceramic',
     scene,
     {
-      vertexSource: `precision highp float;
- attribute vec3 position,normal;
- attribute vec2 uv;
- uniform mat4 world,worldViewProjection;
- varying vec3 obj,N,P;
- varying vec2 material;
- void main(){
- obj=position; N=mat3(world)*normal; P=(world*vec4(position,1.)).xyz;material=uv;
- gl_Position=worldViewProjection*vec4(position,1.);
- }`,
+      vertexSource: vertex,
       fragmentSource: metal,
     },
     {

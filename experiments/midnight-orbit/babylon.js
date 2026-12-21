@@ -11,6 +11,7 @@ import { applyGeometry } from './geometry.mjs';
 import { eye } from './hangar.mjs';
 import { prepareSky, skybox } from './bab-sky.js';
 import { createAfterglow } from './afterglow/render.js';
+import { createNightfall } from './nightfall/render.js';
 import { createNightwatch } from './nightwatch/render.js';
 import { createPatch } from './patch/render.js';
 import { createMochi } from './mochi/render.js';
@@ -19,7 +20,7 @@ import { createSovereign } from './sovereign/render.js';
 import { createFrost } from './frost/render.js';
 import lens from './event-horizon/lens.glsl';
 import { createZandobot } from './zandobot/render.js';
-import { options, designOf, frostHull, infinityHull, sovereignHull, mochiHull, patchHull, nightwatchHull, afterglowHull, zandoHull } from '../../src/fleet.mjs';
+import { options, designOf, frostHull, infinityHull, sovereignHull, mochiHull, patchHull, nightfallHull, nightwatchHull, afterglowHull, zandoHull } from '../../src/fleet.mjs';
 import { active } from './telemetry.mjs';
 import fleet from './fleet.json';
 import { unpackMesh } from './fleet-codec.mjs';
@@ -183,26 +184,27 @@ export function makeWorld(canvas, exhibit = false) {
     mat.setVector2('pivot', new Vector2(...model.pivot));
     return { ship, model };
   }
-  function plume(ship, data, fuel) {
+  function plume(ship, data, fuel, reach = 1) {
     const jet = mesh(
       'plumes',
       data,
       tv,
       tf,
       ['position', 'color'],
-      ['world', 'viewProjection', 'lag', 'time', 'speed', 'power', 'fuel', 'exhibit'],
+      ['world', 'viewProjection', 'lag', 'time', 'speed', 'power', 'fuel', 'exhibit', 'reachScale'],
       true,
     );
     jet.parent = ship;
     jet.material.alphaMode = Engine.ALPHA_PREMULTIPLIED_PORTERDUFF;
-    jet.material.setFloat('exhibit', +exhibit).setColor3('fuel', fuel);
+    jet.material.setFloat('exhibit', +exhibit).setFloat('reachScale', reach).setColor3('fuel', fuel);
     return jet;
   }
   function create(row) {
     const d = designOf(row);
-    const { ship, model, animate, setCloudIntensity, hover, deploy } =
+    const { ship, model, animate, setCloudIntensity, hover, deploy, framing } =
       d.hull === zandoHull ? createZandobot(scene, d) :
       d.hull === afterglowHull ? createAfterglow(scene, d) :
+      d.hull === nightfallHull ? createNightfall(scene) :
       d.hull === nightwatchHull ? createNightwatch(scene) :
       d.hull === patchHull ? createPatch(scene) :
       d.hull === mochiHull ? createMochi(scene) :
@@ -215,9 +217,9 @@ export function makeWorld(canvas, exhibit = false) {
     // their idle effects and add the shared plume only while hovered.
     const jet = model.ports && plume(ship, (model.exhaust ??= exhaust(model.ports)), fuel);
     let boosters;
-    function attachBooster({ position, axis, tint, scale = 1 }) {
+    function attachBooster({ position, axis, tint, scale = 1, reach }) {
       singlePlume ??= exhaust([[0, 0, 0]]);
-      const nozzle = plume(ship, singlePlume, tint ? new Color3(...tint) : fuel);
+      const nozzle = plume(ship, singlePlume, tint ? new Color3(...tint) : fuel, reach);
       nozzle.position.copyFrom(position);
       if (axis) {
         nozzle.rotationQuaternion = Quaternion.FromUnitVectorsToRef(
@@ -359,6 +361,7 @@ export function makeWorld(canvas, exhibit = false) {
       model,
       inspectHover: exhibit && d.hull === patchHull ? (on) => { inspecting = on; } : undefined,
       deploy,
+      framing,
       update,
       setTelemetry,
       mirror,

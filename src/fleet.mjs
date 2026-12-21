@@ -17,12 +17,15 @@ export const sovereignHull = 'glacial-sovereign';
 const iceHulls = [frostHull, infinityHull, sovereignHull];
 export const isIceHull = hull => iceHulls.includes(hull);
 export const icePaint = (hull, key) => key === 'engine' || (key === 'canopy' && hull !== sovereignHull);
+export const tokoOwner = '277537751325343752';
+export const nightfallHull = 'nightfall';
 export const nightwatchOwner = '1071245860677099571';
 export const nightwatchHull = 'nightwatch';
 export const mochiOwner = '508582337156612096';
 export const mochiHull = 'mochi';
 export const patchHull = 'patch';
 export const isPandaHull = hull => hull === mochiHull || hull === patchHull;
+export const fixedFinish = hull => isPandaHull(hull) || hull === nightwatchHull || hull === nightfallHull;
 export const evolvingOwner = '854502644382695425';
 export const afterglowHull = 'afterglow';
 export const validCloudIntensity = (value) => Number.isInteger(value) && value >= 0 && value <= 10;
@@ -53,6 +56,7 @@ export const catalog = {
   ...hulls,
   [zandoHull]: ['Event Horizon', 'Signature AlgoShip', 'Swept wings, twin ion wakes and a rounded aft deck.'],
   [afterglowHull]: ['Afterglow', 'Signature AlgoShip', 'Liquid wings, rolling clouds and twin comet trails.'],
+  [nightfallHull]: ['Nightfall', 'Signature AlgoShip', 'Toko’s obsidian carrier with violet ion drives. Deploy three interceptors from its forward hangar. Fixed finish.'],
   [nightwatchHull]: ['Nightwatch', 'Signature AlgoShip', 'PhantomStiX’s swept wings, smoked canopy and triple red optics. Fixed black and red finish.'],
   [mochiHull]: ['Mochi', 'Signature AlgoShip', 'Pandacham’s pink panda with a bubble cockpit, neon ears and a fluffy tail. Fixed pink finish.'],
   [patchHull]: ['Patch', 'Signature AlgoShip', 'Pandacham’s stitched plush panda with button eyes, a wind-up key and spinning turbines. Fixed finish.'],
@@ -61,13 +65,14 @@ export const catalog = {
   [frostHull]: ['Frost Helix', 'Signature AlgoShip', 'ChilledAffect’s crystal spirals and gold trim. Choose a canopy and engine color.'],
 };
 const afterglowFleet = { ...hulls, [afterglowHull]: catalog[afterglowHull] };
+const tokoFleet = { ...hulls, [nightfallHull]: catalog[nightfallHull] };
 const nightwatchFleet = { ...hulls, [nightwatchHull]: catalog[nightwatchHull] };
 const mochiFleet = { ...hulls, [mochiHull]: catalog[mochiHull], [patchHull]: catalog[patchHull] };
 const frostFleet = { ...hulls, ...Object.fromEntries(iceHulls.map(k => [k, catalog[k]])) };
 const zandoFleet = { ...hulls, [zandoHull]: catalog[zandoHull] };
 export const hullsFor = (owner, url) =>
   isZandobot(owner, url) ? afterglowFleet : owner === frostOwner ? frostFleet : owner === mochiOwner ? mochiFleet :
-  owner === evolvingOwner ? zandoFleet : owner === nightwatchOwner ? nightwatchFleet : hulls;
+  owner === evolvingOwner ? zandoFleet : owner === nightwatchOwner ? nightwatchFleet : owner === tokoOwner ? tokoFleet : hulls;
 export const paints = {
   pearl: '#d4d6d5',
   graphite: '#39414e',
@@ -164,6 +169,9 @@ export function designOf(row) {
     if (row.ship?.hull === zandoHull) design.hull = zandoHull;
     const finish = row.ship?.finish;
     design.finish = typeof finish === 'string' && Object.hasOwn(finishes, finish) ? finish : defaultFinish;
+  }
+  if (row.owner === tokoOwner && row.ship?.hull === nightfallHull) {
+    Object.assign(design, { hull: nightfallHull, primary: 'obsidian', accent: 'graphite', lights: 'iris', engine: 'iris', canopy: 'violet', underbelly: 'gunmetal' });
   }
   if (row.owner === nightwatchOwner && row.ship?.hull === nightwatchHull) {
     Object.assign(design, { hull: nightwatchHull, primary: 'obsidian', accent: 'graphite', lights: 'rose', engine: 'rose', canopy: 'smoke', underbelly: 'gunmetal' });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { seedDesigns } from "../src/hangar.js";
 import worker from "../src/index.js";
-import { designOf, recordKey, frostOwner, frostHull, infinityHull, sovereignHull, mochiOwner, mochiHull, patchHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, afterglowDefault, horizonDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
+import { tokoOwner, nightfallHull, designOf, recordKey, frostOwner, frostHull, infinityHull, sovereignHull, mochiOwner, mochiHull, patchHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, afterglowDefault, horizonDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
 
 const alice = "111111111111111111", bob = "222222222222222222";
 const origin = "https://board.example";
@@ -307,6 +307,26 @@ for (const hull of [mochiHull, patchHull]) {
     assert.equal((await post("save", { ...save, target: alice, ship: custom }, token)).status, 400);
   });
 }
+
+test("Nightfall defaults only on Toko's unpainted primary slot and honors saved hulls", async t => {
+  const { post, store, user } = fixture(t, tokoOwner);
+  store.delete("user:" + alice);
+  store.set("user:" + tokoOwner, JSON.stringify({ ...user, name: "Renamed", discordId: tokoOwner }));
+  const signIn = async () => (await post("login", login)).json();
+  const { token, accounts } = await signIn();
+  const custom = accounts[0].ship;
+  assert.equal(custom.hull, nightfallHull);
+  assert.equal(custom.engine, "iris");
+  assert.notEqual(accounts[1].ship.hull, nightfallHull);
+  assert(Object.hasOwn(hullsFor(tokoOwner), nightfallHull));
+  assert(!Object.hasOwn(options.hull, nightfallHull));
+  assert(!Object.hasOwn(hullsFor(alice), nightfallHull));
+  assert.notEqual(designOf({ owner: alice, name: "Toko", ship: custom }).hull, nightfallHull);
+  assert.equal((await post("save", { slot: 1, url: "first", ship }, token)).status, 200);
+  const saved = await post("save", { ...save, ship: { ...custom, engine: "rose" } }, token);
+  assert.equal(saved.status, 200);
+  assert.deepEqual((await signIn()).accounts.map(a => a.ship), [ship, custom]);
+});
 
 test("Nightwatch defaults by Discord ID, preserves slot choices and rejects other pilots", async t => {
   const { post, store, user, env } = fixture(t, nightwatchOwner);

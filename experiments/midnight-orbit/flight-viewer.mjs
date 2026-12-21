@@ -1,5 +1,5 @@
 // Public viewer extracted from hangar.mjs
-import { designOf, catalog, frostHull, infinityHull, sovereignHull, isIceHull, mochiHull, patchHull, isPandaHull, nightwatchHull, afterglowHull, zandoHull, finishes, titleCase } from '../../src/fleet.mjs';
+import { designOf, catalog, frostHull, infinityHull, sovereignHull, isIceHull, mochiHull, patchHull, fixedFinish, nightfallHull, nightwatchHull, afterglowHull, zandoHull, finishes, titleCase } from '../../src/fleet.mjs';
 
 import { unpack } from './babylon.js';
 let viewer, loading, active;
@@ -106,7 +106,7 @@ export function installFlightViewer(dialog) {
           .join(' · ')
       : design.hull === zandoHull
         ? finishes[design.finish][0]
-        : isIceHull(design.hull) || isPandaHull(design.hull) || design.hull === nightwatchHull || design.hull === afterglowHull
+        : isIceHull(design.hull) || fixedFinish(design.hull) || design.hull === afterglowHull
           ? 'Signature AlgoShip'
           : titleCase(design.primary) + ' / ' + titleCase(design.accent);
     showModel(host, row, origin);
@@ -123,6 +123,8 @@ export function installFlightViewer(dialog) {
 export const icons = {
   [afterglowHull]:
     'M20 1C24 14 32 15 40 22L25 19L30 30L20 22L10 30L15 19L0 22C8 15 16 14 20 1Z',
+  [nightfallHull]:
+    'M15 1 17 1 17 7 23 7 23 1 25 1 33 15 34 25 30 28 27 26 27 31 13 31 13 26 10 28 6 25 7 15Z M17 18 17 22 23 22 23 18Z',
   [nightwatchHull]:
     'M20 0 26 8 30 9 31 12 40 17 31 21 30 26 24 26 23 24 17 24 16 26 10 26 9 21 0 17 9 12 10 9 14 8Z M20 5 17 11 17 14 23 14 23 11Z',
   [patchHull]:

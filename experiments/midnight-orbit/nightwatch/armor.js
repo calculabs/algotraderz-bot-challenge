@@ -167,3 +167,25 @@ export function armor() {
   }
   return { face, bridge, inset, panel, box, circle, rod, ring, glow, strip, bolts, mount, finish };
 }
+
+export function lightGeometry(glows) {
+  const positions = [],
+    colors = [],
+    uvs = [],
+    indices = [];
+  for (const { p, r, e, kind, age } of glows) {
+    const start = positions.length / 3;
+    for (const [x, y] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ]) {
+      positions.push(p.x, p.y, p.z);
+      colors.push(r, e, kind, age);
+      uvs.push(x, y);
+    }
+    indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
+  }
+  return Object.assign(new VertexData(), { positions, colors, uvs, indices });
+}

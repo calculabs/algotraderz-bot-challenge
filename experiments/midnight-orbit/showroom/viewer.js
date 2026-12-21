@@ -33,6 +33,7 @@ export function showroom(
     ship,
     model: { data },
     animate,
+    framing: formationFrame,
     hover,
   } = create(scene);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -199,7 +200,7 @@ export function showroom(
     else
       span +=
         (Math.max(wanted, 5.65 / aspect, (3.53 * height) / safeH) - span) * (1 - Math.exp(-dt * 4));
-    const size = (span * framing) / zoom;
+    const size = (span * framing * (formationFrame?.(perspective) ?? 1)) / zoom;
     if (perspective) camera.fov = 2 * Math.atan(size / (2 * distance));
     else {
       camera.orthoTop = size / 2;
