@@ -48,6 +48,8 @@ export function showroom(
     angle = 'hero';
   let width, height, aspect, span;
   let bank = bankAngle;
+  let focus = 0;
+  const focalPoint = Vector3.Zero();
   function resize() {
     span = null;
     width = innerWidth;
@@ -208,9 +210,14 @@ export function showroom(
       camera.orthoLeft = (-size * aspect) / 2;
       camera.orthoRight = (size * aspect) / 2;
     }
+    // Detail presets may specify a local point to centre as the camera zooms.
+    const anchor = views[angle]?.[3];
+    focus += ((anchor ? 1 : 0) - focus) * ease;
+    if (anchor) focalPoint.copyFromFloats(...anchor);
+    const { x, y, z } = focalPoint;
     ship.position.set(
-      -(r + l) / 2,
-      -(h + b) / 2 +
+      -(r + l) / 2 * (1 - focus) - (x * m[0] + y * m[4] + z * m[8]) * focus,
+      -(h + b) / 2 * (1 - focus) - (x * m[1] + y * m[5] + z * m[9]) * focus +
         size * (mobile ? 0.076 : 0.036) +
         (angle === 'hero' ? 0.023 * Math.sin(time * 1.45) : 0),
       -distance,

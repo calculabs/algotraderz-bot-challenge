@@ -1,6 +1,6 @@
 // Discord authorizes identity only. Exchange the one-use code here, discard the
 // Discord credentials, and give the page an opaque, short-lived paint session.
-import { designOf, options, recordKey, frostOwner, frostHull, isIceHull, mochiOwner, mochiHull, patchHull, fixedFinish, tokoOwner, nightfallHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, horizonDefault, validCloudIntensity, hullsFor, isZandobot, finishes, defaultFinish } from "../../src/fleet.mjs";
+import { designOf, options, recordKey, frostOwner, frostHull, isIceHull, mochiOwner, mochiHull, patchHull, fixedFinish, tokoOwner, nightfallHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, evolvingDefault, validCloudIntensity, hullsFor, isZandobot, finishes, defaultFinish } from "../../src/fleet.mjs";
 
 import participants from "../../participants.json" with { type: "json" };
 
@@ -39,7 +39,7 @@ async function editableAccounts(env, owner, { getState, getFleet, accountName })
 // Apply signature defaults on read, preserving saved choices independently per slot.
 export function equippedShip(account, owner) {
   if (owner === evolvingOwner && (!account.signatureChosen || account.ship?.hull === afterglowHull)) {
-    return { ...horizonDefault };
+    return evolvingDefault(account.slot);
   }
   if (owner === tokoOwner && account.slot === 1 && !account.ship) {
     return designOf({ ...account, owner, ship: { hull: nightfallHull } });

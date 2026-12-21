@@ -11,6 +11,7 @@ import { applyGeometry } from './geometry.mjs';
 import { eye } from './hangar.mjs';
 import { prepareSky, skybox } from './bab-sky.js';
 import { createAfterglow } from './afterglow/render.js';
+import { createAevum } from './aevum/render.js';
 import { createNightfall } from './nightfall/render.js';
 import { createNightwatch } from './nightwatch/render.js';
 import { createPatch } from './patch/render.js';
@@ -20,7 +21,7 @@ import { createSovereign } from './sovereign/render.js';
 import { createFrost } from './frost/render.js';
 import lens from './event-horizon/lens.glsl';
 import { createZandobot } from './zandobot/render.js';
-import { options, designOf, frostHull, infinityHull, sovereignHull, mochiHull, patchHull, nightfallHull, nightwatchHull, afterglowHull, zandoHull } from '../../src/fleet.mjs';
+import { options, designOf, frostHull, infinityHull, sovereignHull, mochiHull, patchHull, aevumHull, nightfallHull, nightwatchHull, afterglowHull, zandoHull } from '../../src/fleet.mjs';
 import { active } from './telemetry.mjs';
 import fleet from './fleet.json';
 import { unpackMesh } from './fleet-codec.mjs';
@@ -204,6 +205,7 @@ export function makeWorld(canvas, exhibit = false) {
     const { ship, model, animate, setCloudIntensity, hover, deploy, framing } =
       d.hull === zandoHull ? createZandobot(scene, d) :
       d.hull === afterglowHull ? createAfterglow(scene, d) :
+      d.hull === aevumHull ? createAevum(scene) :
       d.hull === nightfallHull ? createNightfall(scene) :
       d.hull === nightwatchHull ? createNightwatch(scene) :
       d.hull === patchHull ? createPatch(scene) :

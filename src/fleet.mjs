@@ -25,7 +25,8 @@ export const mochiOwner = '508582337156612096';
 export const mochiHull = 'mochi';
 export const patchHull = 'patch';
 export const isPandaHull = hull => hull === mochiHull || hull === patchHull;
-export const fixedFinish = hull => isPandaHull(hull) || hull === nightwatchHull || hull === nightfallHull;
+export const aevumHull = 'aevum';
+export const fixedFinish = hull => isPandaHull(hull) || hull === nightwatchHull || hull === nightfallHull || hull === aevumHull;
 export const evolvingOwner = '854502644382695425';
 export const afterglowHull = 'afterglow';
 export const validCloudIntensity = (value) => Number.isInteger(value) && value >= 0 && value <= 10;
@@ -43,6 +44,11 @@ export const horizonDefault = {
   hull: zandoHull, finish: defaultFinish, primary: 'midnight', accent: 'cobalt',
   underbelly: 'midnight-steel', canopy: 'smoke', engine: 'iris', lights: 'ice',
 };
+const aevumDefault = {
+  hull: aevumHull, finish: defaultFinish, primary: 'pearl', accent: 'solar',
+  underbelly: 'midnight-steel', canopy: 'violet', engine: 'solar', lights: 'lagoon',
+};
+export const evolvingDefault = slot => ({ ...(slot === 1 ? aevumDefault : horizonDefault) });
 export const finishes = {
   [horizonFinish]: ['Event Horizon'],
   mercury: ['Liquid Mercury', 5],
@@ -54,6 +60,7 @@ export const finishes = {
 };
 export const catalog = {
   ...hulls,
+  [aevumHull]: ['Aevum', 'Signature AlgoShip', 'A city of pearl and gold built around a black hole. Boost sends a wave of light through the city. Fixed finish.'],
   [zandoHull]: ['Event Horizon', 'Signature AlgoShip', 'Swept wings, twin ion wakes and a rounded aft deck.'],
   [afterglowHull]: ['Afterglow', 'Signature AlgoShip', 'Liquid wings, rolling clouds and twin comet trails.'],
   [nightfallHull]: ['Nightfall', 'Signature AlgoShip', 'Toko’s obsidian carrier with violet ion drives. Deploy three interceptors from its forward hangar. Fixed finish.'],
@@ -69,10 +76,10 @@ const tokoFleet = { ...hulls, [nightfallHull]: catalog[nightfallHull] };
 const nightwatchFleet = { ...hulls, [nightwatchHull]: catalog[nightwatchHull] };
 const mochiFleet = { ...hulls, [mochiHull]: catalog[mochiHull], [patchHull]: catalog[patchHull] };
 const frostFleet = { ...hulls, ...Object.fromEntries(iceHulls.map(k => [k, catalog[k]])) };
-const zandoFleet = { ...hulls, [zandoHull]: catalog[zandoHull] };
+const evolvingFleet = { ...hulls, [aevumHull]: catalog[aevumHull], [zandoHull]: catalog[zandoHull] };
 export const hullsFor = (owner, url) =>
   isZandobot(owner, url) ? afterglowFleet : owner === frostOwner ? frostFleet : owner === mochiOwner ? mochiFleet :
-  owner === evolvingOwner ? zandoFleet : owner === nightwatchOwner ? nightwatchFleet : owner === tokoOwner ? tokoFleet : hulls;
+  owner === evolvingOwner ? evolvingFleet : owner === nightwatchOwner ? nightwatchFleet : owner === tokoOwner ? tokoFleet : hulls;
 export const paints = {
   pearl: '#d4d6d5',
   graphite: '#39414e',
@@ -138,7 +145,7 @@ export function designOf(row) {
   if (seed && (!row.ship?.hull || row.ship.hull === zandoHull)) {
     return { ...afterglowDefault, cloudIntensity: 2 };
   }
-  if (row.owner === evolvingOwner && row.ship?.hull === afterglowHull) return { ...horizonDefault };
+  if (row.owner === evolvingOwner && row.ship?.hull === afterglowHull) return evolvingDefault(row.slot);
   if (seed && row.ship.hull === afterglowHull) {
     const design = { ...afterglowDefault };
     if (validCloudIntensity(row.ship.cloudIntensity)) design.cloudIntensity = row.ship.cloudIntensity;
@@ -167,6 +174,7 @@ export function designOf(row) {
   }
   if (row.owner === evolvingOwner) {
     if (row.ship?.hull === zandoHull) design.hull = zandoHull;
+    if (row.ship?.hull === aevumHull) Object.assign(design, aevumDefault);
     const finish = row.ship?.finish;
     design.finish = typeof finish === 'string' && Object.hasOwn(finishes, finish) ? finish : defaultFinish;
   }

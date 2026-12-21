@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { seedDesigns } from "../src/hangar.js";
 import worker from "../src/index.js";
-import { tokoOwner, nightfallHull, designOf, recordKey, frostOwner, frostHull, infinityHull, sovereignHull, mochiOwner, mochiHull, patchHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, afterglowDefault, horizonDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
+import { aevumHull, tokoOwner, nightfallHull, designOf, recordKey, frostOwner, frostHull, infinityHull, sovereignHull, mochiOwner, mochiHull, patchHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, afterglowDefault, horizonDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
 
 const alice = "111111111111111111", bob = "222222222222222222";
 const origin = "https://board.example";
@@ -267,7 +267,7 @@ test("Only the fixed feed can equip Afterglow and only EverEvolving365 gets the 
     assert(!Object.hasOwn(copy, "finish"));
   }
   assert.notEqual(designOf({ ...seed, url: "other" }).hull, afterglowHull);
-  for (const design of [seed.ship, { ...ship, finish: "oil" }, { ...ship, hull: zandoHull }]) {
+  for (const design of [seed.ship, { ...ship, hull: aevumHull }, { ...ship, finish: "oil" }, { ...ship, hull: zandoHull }]) {
     assert.equal((await post("save", { ...save, target: alice, ship: design }, token)).status, 400);
   }
 });
@@ -359,7 +359,31 @@ test("Nightwatch cannot be assigned to another account by the fleet editor", asy
   assert.equal((await post("save", { ...save, target: alice, ship: custom }, token)).status, 400);
 });
 
-test("EverEvolving365 gets Event Horizon for default and saved Afterglow slots, with independent finishes", async t => {
+test("EverEvolving365's legacy primary becomes Aevum, with Event Horizon still selectable", async t => {
+  const { post, store, user, env } = fixture(t, evolvingOwner);
+  store.delete("user:" + alice);
+  const accounts = user.accounts.map(a => a.slot === 1
+    ? { ...a, signatureChosen: true, ship: afterglowDefault } : a);
+  store.set("user:" + evolvingOwner, JSON.stringify({ ...user, accounts, discordId: evolvingOwner }));
+  const signIn = async () => (await post("login", login)).json();
+  const { token, accounts: first } = await signIn();
+  const custom = first[0].ship;
+  assert.equal(custom.hull, aevumHull);
+  assert.deepEqual(designOf({ ...accounts[0], owner: evolvingOwner }), custom);
+  assert.deepEqual(first[1].ship, horizonDefault);
+  assert.deepEqual(env.ROSTER.get("user:" + evolvingOwner).accounts, accounts);
+  assert(Object.hasOwn(hullsFor(evolvingOwner), aevumHull));
+  assert(!Object.hasOwn(options.hull, aevumHull));
+  assert(!Object.hasOwn(hullsFor(alice), aevumHull));
+  assert.notEqual(designOf({ owner: alice, name: "EverEvolving365", ship: custom }).hull, aevumHull);
+  const change = ship => post("save", { slot: 1, url: "first", ship }, token);
+  assert.equal((await change(horizonDefault)).status, 200);
+  assert.deepEqual((await signIn()).accounts[0].ship, horizonDefault);
+  assert.equal((await change({ ...custom, primary: "rose" })).status, 200);
+  assert.deepEqual((await signIn()).accounts, first);
+});
+
+test("EverEvolving365 defaults to Aevum in slot 1 and keeps independent Event Horizon finishes", async t => {
   const { post, store, user, env } = fixture(t, evolvingOwner);
   store.delete("user:" + alice);
   const accounts = user.accounts.map(a => a.slot === 2
@@ -367,7 +391,8 @@ test("EverEvolving365 gets Event Horizon for default and saved Afterglow slots, 
   store.set("user:" + evolvingOwner, JSON.stringify({ ...user, accounts, name: "Renamed", discordId: evolvingOwner }));
   const signIn = async () => (await (await post("login", login)).json()).accounts;
   const { token, accounts: first } = await (await post("login", login)).json();
-  assert.deepEqual(first.map(a => a.ship), [horizonDefault, horizonDefault]);
+  assert.equal(first[0].ship.hull, aevumHull);
+  assert.deepEqual(first[1].ship, horizonDefault);
   assert.equal(horizonDefault.finish, "event-horizon");
   assert.deepEqual(env.ROSTER.get("user:" + evolvingOwner).accounts, accounts);
   assert.deepEqual(designOf({ owner: evolvingOwner, ship: afterglowDefault }), horizonDefault);
@@ -377,7 +402,7 @@ test("EverEvolving365 gets Event Horizon for default and saved Afterglow slots, 
   for (const finish of Object.keys(finishes)) {
     const next = { ...horizonDefault, finish };
     assert.equal((await change(next)).status, 200);
-    assert.deepEqual((await signIn()).map(a => a.ship), [horizonDefault, next]);
+    assert.deepEqual((await signIn()).map(a => a.ship), [first[0].ship, next]);
   }
   const standard = { ...ship, finish: "oil" };
   assert.equal((await change(standard)).status, 200);
