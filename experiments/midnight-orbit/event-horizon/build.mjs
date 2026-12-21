@@ -1,7 +1,7 @@
 import { buildPreview } from '../showroom/build.mjs';
 await buildPreview(import.meta.url, 'EventHorizon', {
   name: 'Event Horizon',
-  pilot: 'Zandobot',
+  pilot: 'EverEvolving365',
   icon: '<svg viewBox="0 0 24 24"><path d="M2 7Q6 3 13 5Q19 6 22 4L9 16Q18 19 22 15Q18 21 10 19Q4 18 2 20L15 8Q6 5 2 7Z" fill="currentColor"/></svg>',
   extra: '<button data-camera="aft">Rear</button><button data-camera="deck">Z</button>',
   style: `

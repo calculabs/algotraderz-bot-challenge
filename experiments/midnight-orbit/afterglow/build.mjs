@@ -1,7 +1,7 @@
 import { buildPreview } from '../showroom/build.mjs';
 await buildPreview(import.meta.url, 'Afterglow', {
   name: 'Afterglow',
-  pilot: 'EverEvolving365',
+  pilot: 'Zandobot',
   icon: '<svg viewBox="0 0 24 24"><path d="M2 16h20M6 20h12M6 16a6 6 0 0 1 12 0M12 2v4M3 6l3 3m15-3-3 3"/></svg>',
   extra: '<button data-camera="aft">Rear</button><button data-camera="belly">Belly</button>',
   style: `

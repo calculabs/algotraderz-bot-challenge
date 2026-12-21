@@ -74,7 +74,7 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
     connect = q('.sign-in');
   function controls() {
     submit.textContent = local ? 'Keep demo design' : 'Save design';
-    q('.copy').hidden = !!session.fleet || isIceHull(design.hull) || [mochiHull, nightwatchHull, afterglowHull].includes(design.hull);
+    q('.copy').hidden = !!session.fleet || isIceHull(design.hull) || [mochiHull, nightwatchHull, afterglowHull, zandoHull].includes(design.hull);
     note.textContent = local
       ? 'Local demo only. No leaderboard account is connected.'
       : 'Saving to ' + row.name + (row.slot ? ' · Slot ' + row.slot : '') + '. Only the design changes.';
@@ -236,7 +236,7 @@ export function installHangar(getRows, apply, { icons, showModel, hideModel, tur
           return preview(draft?.sunset ?? (row.ship?.hull === value ? designOf(row) : { ...afterglowDefault }));
         }
         if (design.hull === afterglowHull) {
-          const standard = draft?.standard ?? designOf(row.ship?.hull === afterglowHull ? { ...row, ship: null } : row);
+          const standard = draft?.standard ?? designOf(row.ship?.hull === afterglowHull ? { ...row, ship: { hull: value } } : row);
           return preview({ ...standard, hull: value });
         }
       }

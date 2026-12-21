@@ -22,7 +22,7 @@ import { MAX_ACCOUNTS_PER_PERSON } from "../../src/roster.mjs";
 import { computeMetrics, podiumOf } from "../../src/leaderboard.mjs";
 import { fetchTradeRows, fetchWeekActivity } from "../../src/topstep-api.mjs";
 
-import { options, catalog, isIceHull, icePaint, sovereignHull, frostOwner, mochiHull, mochiOwner, nightwatchOwner, nightwatchHull, afterglowOwner, afterglowHull, hullsFor, recordKey, awardWeek, titleCase } from "../../src/fleet.mjs";
+import { options, catalog, isIceHull, icePaint, sovereignHull, frostOwner, mochiHull, mochiOwner, nightwatchOwner, nightwatchHull, evolvingOwner, zandoHull, finishes, hullsFor, recordKey, awardWeek, titleCase } from "../../src/fleet.mjs";
 
 const JSON_HEADERS = { "content-type": "application/json" };
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type" };
@@ -365,9 +365,8 @@ async function personState(env, u, sched) {
 async function saveShip(env, found, account, ship) {
   if (!Object.hasOwn(hullsFor(found.discordId), ship.hull)) throw Error("Unavailable hull");
   const current = currentDesign(account, found.discordId);
-  if (ship.hull !== afterglowHull) delete ship.cloudIntensity;
-  if (current.cloudIntensity === ship.cloudIntensity && Object.keys(options).every(key => current[key] === ship[key])) return false;
-  if (found.discordId === frostOwner || found.discordId === mochiOwner || found.discordId === nightwatchOwner || found.discordId === afterglowOwner) account.signatureChosen = true;
+  if (current.finish === ship.finish && Object.keys(options).every(key => current[key] === ship[key])) return false;
+  if (found.discordId === frostOwner || found.discordId === mochiOwner || found.discordId === nightwatchOwner || found.discordId === evolvingOwner) account.signatureChosen = true;
   account.ship = ship;
   await env.ROSTER.put(rosterKey(found.discordId), JSON.stringify(found));
   await rebuildRoster(env);
@@ -483,8 +482,8 @@ const COMMANDS = {
       if (typeof value !== "string" || !Object.hasOwn(choices, value)) return reply("Choose a listed " + key + ".");
       ship[key] = value;
     }
-    if (ship.hull === afterglowHull) {
-      return reply("Use Edit AlgoShip on the board to customize Afterglow’s liquid hull, clouds, canopy and comet tail.");
+    if (ship.hull === zandoHull) {
+      return reply(`**${accountName(entry.name, slot)}** · ${finishes[ship.finish][0]}. Use Edit AlgoShip on the board to change finishes.`);
     }
     if (ship.hull === nightwatchHull) {
       return reply(`**${accountName(entry.name, slot)}** · Nightwatch has a fixed black and red finish. Use Edit AlgoShip on the board to switch designs.`);

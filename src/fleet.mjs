@@ -21,7 +21,7 @@ export const nightwatchOwner = '1071245860677099571';
 export const nightwatchHull = 'nightwatch';
 export const mochiOwner = '508582337156612096';
 export const mochiHull = 'mochi';
-export const afterglowOwner = '854502644382695425';
+export const evolvingOwner = '854502644382695425';
 export const afterglowHull = 'afterglow';
 export const validCloudIntensity = (value) => Number.isInteger(value) && value >= 0 && value <= 10;
 // Reuse the saved paint channels. Afterglow's accent and lights color the two cloud layers.
@@ -34,6 +34,10 @@ export const isZandobot = (owner, url) =>
   owner == null && url === 'https://calculabs.github.io/algotraderz-bot-challenge/share.html?feed=zandobot';
 export const horizonFinish = 'event-horizon';
 export const defaultFinish = horizonFinish;
+export const horizonDefault = {
+  hull: zandoHull, finish: defaultFinish, primary: 'midnight', accent: 'cobalt',
+  underbelly: 'midnight-steel', canopy: 'smoke', engine: 'iris', lights: 'ice',
+};
 export const finishes = {
   [horizonFinish]: ['Event Horizon'],
   mercury: ['Liquid Mercury', 5],
@@ -45,7 +49,7 @@ export const finishes = {
 };
 export const catalog = {
   ...hulls,
-  [zandoHull]: ['Zandobot', 'Signature AlgoShip', 'Swept wings, twin ion wakes and a sculpted Z on the aft deck.'],
+  [zandoHull]: ['Event Horizon', 'Signature AlgoShip', 'Swept wings, twin ion wakes and a sculpted Z on the aft deck.'],
   [afterglowHull]: ['Afterglow', 'Signature AlgoShip', 'Liquid wings, rolling clouds and twin comet trails.'],
   [nightwatchHull]: ['Nightwatch', 'Signature AlgoShip', 'PhantomStiX’s swept wings, smoked canopy and triple red optics. Fixed black and red finish.'],
   [mochiHull]: ['Mochi', 'Signature AlgoShip', 'Pandacham’s pink panda with a bubble cockpit, neon ears and a fluffy tail. Fixed pink finish.'],
@@ -59,8 +63,8 @@ const mochiFleet = { ...hulls, [mochiHull]: catalog[mochiHull] };
 const frostFleet = { ...hulls, ...Object.fromEntries(iceHulls.map(k => [k, catalog[k]])) };
 const zandoFleet = { ...hulls, [zandoHull]: catalog[zandoHull] };
 export const hullsFor = (owner, url) =>
-  isZandobot(owner, url) ? zandoFleet : owner === frostOwner ? frostFleet : owner === mochiOwner ? mochiFleet :
-  owner === afterglowOwner ? afterglowFleet : owner === nightwatchOwner ? nightwatchFleet : hulls;
+  isZandobot(owner, url) ? afterglowFleet : owner === frostOwner ? frostFleet : owner === mochiOwner ? mochiFleet :
+  owner === evolvingOwner ? zandoFleet : owner === nightwatchOwner ? nightwatchFleet : hulls;
 export const paints = {
   pearl: '#d4d6d5',
   graphite: '#39414e',
@@ -120,7 +124,14 @@ export const options = {
 export const titleCase = (s) => s.split('-').map(word => word[0].toUpperCase() + word.slice(1)).join(' ');
 
 export function designOf(row) {
-  if (row.owner === afterglowOwner && row.ship?.hull === afterglowHull) {
+  // Resolve pre-swap saves and cached fleet snapshots without rewriting either
+  // pilot's roster entry. Preserve explicit standard hull choices.
+  const seed = isZandobot(row.owner, row.url);
+  if (seed && (!row.ship?.hull || row.ship.hull === zandoHull)) {
+    return { ...afterglowDefault, cloudIntensity: 2 };
+  }
+  if (row.owner === evolvingOwner && row.ship?.hull === afterglowHull) return { ...horizonDefault };
+  if (seed && row.ship.hull === afterglowHull) {
     const design = { ...afterglowDefault };
     if (validCloudIntensity(row.ship.cloudIntensity)) design.cloudIntensity = row.ship.cloudIntensity;
     for (const key of ['primary', 'accent', 'lights', 'canopy', 'engine']) {
@@ -146,11 +157,9 @@ export function designOf(row) {
     const value = row.ship?.[key];
     if (typeof value === 'string' && Object.hasOwn(options[key], value)) design[key] = value;
   }
-  if (isZandobot(row.owner, row.url)) {
-    // Pre-launch saves have no finish. Preserve their palette and remember the
-    // finish on subsequent standard hull saves so an explicit switch sticks.
+  if (row.owner === evolvingOwner) {
+    if (row.ship?.hull === zandoHull) design.hull = zandoHull;
     const finish = row.ship?.finish;
-    if (row.ship?.hull === zandoHull || finish == null) design.hull = zandoHull;
     design.finish = typeof finish === 'string' && Object.hasOwn(finishes, finish) ? finish : defaultFinish;
   }
   if (row.owner === nightwatchOwner && row.ship?.hull === nightwatchHull) {

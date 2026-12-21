@@ -1,6 +1,6 @@
 // Discord authorizes identity only. Exchange the one-use code here, discard the
 // Discord credentials, and give the page an opaque, short-lived paint session.
-import { designOf, options, recordKey, frostOwner, frostHull, isIceHull, mochiOwner, mochiHull, nightwatchOwner, nightwatchHull, afterglowOwner, afterglowHull, afterglowDefault, validCloudIntensity, hullsFor, isZandobot, finishes, defaultFinish } from "../../src/fleet.mjs";
+import { designOf, options, recordKey, frostOwner, frostHull, isIceHull, mochiOwner, mochiHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, horizonDefault, validCloudIntensity, hullsFor, isZandobot, finishes, defaultFinish } from "../../src/fleet.mjs";
 
 import participants from "../../participants.json" with { type: "json" };
 
@@ -11,7 +11,11 @@ export async function seedDesigns(env) {
   return Object.fromEntries(seeds.map(seed => {
     const key = recordKey(seed);
     const ship = stored?.[key] ?? seed.ship;
-    return [key, isZandobot(seed.owner, seed.url) ? designOf({ ...seed, ship }) : ship];
+    if (!isZandobot(seed.owner, seed.url)) return [key, ship];
+    // The original pre-Hangar paint record predates both fields and was
+    // displayed as Event Horizon. New standard saves always include underbelly.
+    const legacy = ship?.underbelly == null && ship?.finish == null && ship?.hull !== afterglowHull;
+    return [key, designOf({ ...seed, ship: legacy ? undefined : ship })];
   }).filter(([, ship]) => ship));
 }
 
@@ -34,7 +38,9 @@ async function editableAccounts(env, owner, { getState, getFleet, accountName })
 
 // Apply signature defaults on read, preserving saved choices independently per slot.
 export function equippedShip(account, owner) {
-  if (owner === afterglowOwner && !account.signatureChosen) return { ...afterglowDefault };
+  if (owner === evolvingOwner && (!account.signatureChosen || account.ship?.hull === afterglowHull)) {
+    return { ...horizonDefault };
+  }
   if (owner === nightwatchOwner && !account.signatureChosen) {
     return designOf({ ...account, owner, ship: { hull: nightwatchHull } });
   }
@@ -82,7 +88,7 @@ async function identify(env, { code, verifier }) {
 
 function validShip(ship, owner, url) {
   if (!ship || typeof ship !== "object" || Array.isArray(ship)) return false;
-  if (Object.hasOwn(ship, "finish") && (!isZandobot(owner, url) ||
+  if (Object.hasOwn(ship, "finish") && (owner !== evolvingOwner ||
       typeof ship.finish !== "string" || !Object.hasOwn(finishes, ship.finish))) return false;
   // Tabs opened before the underbelly picker send just the previous six fields.
   return Object.keys(ship).every(k => k === "finish" || Object.hasOwn(options, k) ||
@@ -148,7 +154,10 @@ export async function handleHangar(request, env, services) {
       if (slot !== 0 || !seed) return reply(409);
       const designs = await seedDesigns(env);
       ship.underbelly ??= designOf({ ...seed, ship: designs[recordKey(seed)] ?? seed.ship }).underbelly;
-      if (isZandobot(target, url)) ship.finish ??= designs[recordKey(seed)]?.finish ?? defaultFinish;
+      if (ship.hull === afterglowHull) {
+        ship.cloudIntensity ??= designs[recordKey(seed)]?.cloudIntensity;
+        Object.assign(ship, designOf({ ...seed, ship }));
+      }
       designs[recordKey(seed)] = ship;
       await env.ROSTER.put(seedKey, JSON.stringify(designs));
     } else {
@@ -157,8 +166,8 @@ export async function handleHangar(request, env, services) {
       const account = entry?.accounts.find(a => a.slot === slot && a.url === url);
       if (!account || found.discordId !== target) return reply(409);
       ship.underbelly ??= currentDesign(account, target).underbelly;
-      if (ship.hull === afterglowHull) ship.cloudIntensity ??= currentDesign(account, target).cloudIntensity;
-      if (isIceHull(ship.hull) || ship.hull === mochiHull || ship.hull === nightwatchHull || ship.hull === afterglowHull) Object.assign(ship, designOf({ owner: target, ship }));
+      if (target === evolvingOwner) ship.finish ??= currentDesign(account, target).finish ?? defaultFinish;
+      if (isIceHull(ship.hull) || ship.hull === mochiHull || ship.hull === nightwatchHull) Object.assign(ship, designOf({ owner: target, ship }));
       await services.saveShip(env, found, account, ship);
     }
     return reply(200, { ship });

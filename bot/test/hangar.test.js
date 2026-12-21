@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { seedDesigns } from "../src/hangar.js";
 import worker from "../src/index.js";
-import { designOf, recordKey, frostOwner, frostHull, infinityHull, sovereignHull, mochiOwner, mochiHull, nightwatchOwner, nightwatchHull, afterglowOwner, afterglowHull, afterglowDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
+import { designOf, recordKey, frostOwner, frostHull, infinityHull, sovereignHull, mochiOwner, mochiHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, afterglowDefault, horizonDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
 
 const alice = "111111111111111111", bob = "222222222222222222";
 const origin = "https://board.example";
@@ -135,9 +135,9 @@ test("sole fleet owner can edit current ships across players and save the seeded
   const fixed = { target: null, slot: 0, url: seed.url, ship };
   assert.equal((await post("save", { ...fixed, url: "fake" }, token)).status, 409);
   assert.equal((await post("save", fixed, token)).status, 200);
-  assert.deepEqual(env.ROSTER.get("fleet:seed-designs")[recordKey(seed)], { ...ship, finish: "event-horizon" });
+  assert.deepEqual(env.ROSTER.get("fleet:seed-designs")[recordKey(seed)], ship);
   assert.equal(store.has("user:null"), false);
-  assert.deepEqual((await (await post("login", login)).json()).accounts[0].ship, { ...ship, finish: "event-horizon" });
+  assert.deepEqual((await (await post("login", login)).json()).accounts[0].ship, ship);
   env.HANGAR_OWNER_ID = "";
   assert.equal((await post("save", fixed, token)).status, 403);
 });
@@ -215,46 +215,58 @@ test("standard player cannot save a signature hull on their own slot", async t =
   assert.equal((await post("save", { ...save, ship: { ...ship, hull: frostHull } }, token)).status, 400);
 });
 
-test("Zandobot upgrades the old seed, saves every finish and can switch back to a standard hull", async t => {
+test("Afterglow replaces Zandobot's legacy paint and Event Horizon, with editable clouds", async t => {
   const { post, env } = fixture(t, manager);
   const signIn = async () => (await (await post("login", login)).json()).accounts[0].ship;
   const { token, accounts: [seed] } = await (await post("login", login)).json();
-  assert.equal(seed.ship.hull, zandoHull);
-  assert.equal(seed.ship.finish, "event-horizon");
-  const legacy = { ...ship, hull: "vanguard", accent: "cobalt" };
+  const incoming = { ...afterglowDefault, cloudIntensity: 2 };
+  assert.deepEqual(seed.ship, incoming);
+  assert.equal(afterglowDefault.cloudIntensity, 4);
   const key = recordKey(seed);
-  env.ROSTER.put("fleet:seed-designs", JSON.stringify({ [key]: legacy }));
-  const current = await signIn();
-  assert.deepEqual(current, { ...legacy, hull: zandoHull, finish: "event-horizon" });
-  const saveSeed = design => post("save", { target: null, slot: 0, url: seed.url, ship: design }, token);
-  assert(Object.hasOwn(finishes, "mercury"));
-  for (const finish of Object.keys(finishes)) {
-    const design = { ...current, finish };
-    assert.equal((await saveSeed(design)).status, 200);
-    assert.deepEqual(await signIn(), design);
-    assert.deepEqual((await seedDesigns(env))[key], design);
+  for (const old of [{ hull: "vanguard", primary: "midnight" }, horizonDefault]) {
+    env.ROSTER.put("fleet:seed-designs", JSON.stringify({ [key]: old }));
+    assert.deepEqual(await signIn(), incoming);
+    assert.deepEqual(env.ROSTER.get("fleet:seed-designs")[key], old);
   }
-  const standard = { ...legacy, finish: "oil" };
-  assert.equal((await saveSeed(standard)).status, 200);
-  assert.deepEqual(await signIn(), standard);
-  for (const finish of ["constructor", "unknown", null, ["carbon"]]) {
-    assert.equal((await saveSeed({ ...current, finish })).status, 400);
+  const change = ship => post("save", { target: null, slot: 0, url: seed.url, ship }, token);
+  const custom = { ...afterglowDefault, primary: "lagoon", accent: "ice", lights: "rose", canopy: "silver", engine: "iris" };
+  for (const cloudIntensity of [-1, 11, 2.5, "4", null, false]) {
+    assert.equal((await change({ ...custom, cloudIntensity })).status, 400);
   }
-  assert.deepEqual(await signIn(), standard);
+  for (const field of ["primary", "accent", "lights", "canopy", "engine"]) {
+    assert.equal((await change({ ...custom, [field]: "invalid" })).status, 400);
+  }
+  for (const invalid of [horizonDefault, { ...ship, finish: "oil" }, { ...ship, hull: zandoHull }, { ...ship, cloudIntensity: 3 }]) {
+    assert.equal((await change(invalid)).status, 400);
+  }
+  for (const cloudIntensity of [0, 10, 5, 4]) {
+    const next = { ...custom, cloudIntensity };
+    assert.equal((await change(next)).status, 200);
+    assert.deepEqual(await signIn(), next);
+    assert.deepEqual((await seedDesigns(env))[key], next);
+    const legacy = { ...next };
+    delete legacy.cloudIntensity;
+    assert.deepEqual((await (await change(legacy)).json()).ship, next);
+  }
+  assert.equal((await change(ship)).status, 200);
+  assert.deepEqual(await signIn(), ship);
+  assert.equal((await change(afterglowDefault)).status, 200);
+  assert.deepEqual(await signIn(), afterglowDefault);
 });
 
-test("Zandobot hull and finishes are exclusive to the fixed feed", async t => {
+test("Only the fixed feed can equip Afterglow and only EverEvolving365 gets the finish picker", async t => {
   const { post } = fixture(t, manager);
   const { token, accounts: [seed] } = await (await post("login", login)).json();
-  assert(Object.hasOwn(hullsFor(null, seed.url), zandoHull));
-  assert(!Object.hasOwn(hullsFor(null, seed.url), frostHull));
+  assert(Object.hasOwn(hullsFor(null, seed.url), afterglowHull));
+  assert(!Object.hasOwn(hullsFor(null, seed.url), zandoHull));
+  assert(Object.hasOwn(hullsFor(evolvingOwner), zandoHull));
   for (const owner of [frostOwner, alice, manager]) {
     assert(!Object.hasOwn(hullsFor(owner, seed.url), zandoHull));
-    const copy = designOf({ ...seed, owner });
+    const copy = designOf({ ...seed, owner, ship: horizonDefault });
     assert.notEqual(copy.hull, zandoHull);
     assert(!Object.hasOwn(copy, "finish"));
   }
-  assert.notEqual(designOf({ ...seed, url: "other" }).hull, zandoHull);
+  assert.notEqual(designOf({ ...seed, url: "other" }).hull, afterglowHull);
   for (const design of [seed.ship, { ...ship, finish: "oil" }, { ...ship, hull: zandoHull }]) {
     assert.equal((await post("save", { ...save, target: alice, ship: design }, token)).status, 400);
   }
@@ -302,7 +314,7 @@ test("Nightwatch defaults by Discord ID, preserves slot choices and rejects othe
   assert.deepEqual(env.ROSTER.get("user:" + nightwatchOwner).accounts, user.accounts);
   assert(Object.hasOwn(hullsFor(nightwatchOwner), nightwatchHull));
   assert(!Object.hasOwn(options.hull, nightwatchHull));
-  for (const owner of [alice, mochiOwner, frostOwner, afterglowOwner, null]) {
+  for (const owner of [alice, mochiOwner, frostOwner, evolvingOwner, null]) {
     assert(!Object.hasOwn(hullsFor(owner), nightwatchHull));
     assert.notEqual(designOf({ owner, name: "PhantomStiX", ship: custom }).hull, nightwatchHull);
   }
@@ -321,50 +333,43 @@ test("Nightwatch cannot be assigned to another account by the fleet editor", asy
   assert.equal((await post("save", { ...save, target: alice, ship: custom }, token)).status, 400);
 });
 
-test("Afterglow defaults by Discord ID and saves five independent colors per slot", async t => {
-  const { post, store, user, env } = fixture(t, afterglowOwner);
+test("EverEvolving365 gets Event Horizon for default and saved Afterglow slots, with independent finishes", async t => {
+  const { post, store, user, env } = fixture(t, evolvingOwner);
   store.delete("user:" + alice);
-  const accounts = user.accounts.map(a => ({ ...a, ship }));
-  store.set("user:" + afterglowOwner, JSON.stringify({ ...user, accounts, name: "Renamed", discordId: afterglowOwner }));
-  const signIn = async () => (await post("login", login)).json();
-  const { token, accounts: first } = await signIn();
-  assert.deepEqual(first.map(a => a.ship), [afterglowDefault, afterglowDefault]);
-  assert.deepEqual(first[0].ship, {
-    hull: "afterglow", primary: "midnight", accent: "solar", lights: "graphite",
-    canopy: "violet", engine: "rose", underbelly: "plum", cloudIntensity: 4
-  });
-  assert.deepEqual(env.ROSTER.get("user:" + afterglowOwner).accounts, accounts);
-  const custom = { ...afterglowDefault, primary: "lagoon", accent: "ice", lights: "rose", canopy: "silver", engine: "iris" };
+  const accounts = user.accounts.map(a => a.slot === 2
+    ? { ...a, signatureChosen: true, ship: { ...afterglowDefault, cloudIntensity: 2 } } : { ...a, ship });
+  store.set("user:" + evolvingOwner, JSON.stringify({ ...user, accounts, name: "Renamed", discordId: evolvingOwner }));
+  const signIn = async () => (await (await post("login", login)).json()).accounts;
+  const { token, accounts: first } = await (await post("login", login)).json();
+  assert.deepEqual(first.map(a => a.ship), [horizonDefault, horizonDefault]);
+  assert.equal(horizonDefault.finish, "event-horizon");
+  assert.deepEqual(env.ROSTER.get("user:" + evolvingOwner).accounts, accounts);
+  assert.deepEqual(designOf({ owner: evolvingOwner, ship: afterglowDefault }), horizonDefault);
   const change = ship => post("save", { ...save, ship }, token);
-  for (const cloudIntensity of [-1, 11, 2.5, "4", null, false]) {
-    assert.equal((await change({ ...custom, cloudIntensity })).status, 400);
-  }
-  assert.equal((await change({ ...ship, cloudIntensity: 3 })).status, 400);
-  for (const cloudIntensity of [0, 10, 5, 4]) {
-    const next = { ...afterglowDefault, cloudIntensity };
+  assert.equal((await change(afterglowDefault)).status, 400);
+  assert(Object.hasOwn(finishes, "mercury"));
+  for (const finish of Object.keys(finishes)) {
+    const next = { ...horizonDefault, finish };
     assert.equal((await change(next)).status, 200);
-    assert.deepEqual((await signIn()).accounts.map(a => a.ship), [afterglowDefault, next]);
-    const legacy = { ...next };
-    delete legacy.cloudIntensity;
-    assert.deepEqual((await (await change(legacy)).json()).ship, next);
+    assert.deepEqual((await signIn()).map(a => a.ship), [horizonDefault, next]);
   }
-  for (const key of ["primary", "accent", "lights", "canopy", "engine"]) {
-    assert.equal((await change({ ...custom, [key]: "invalid" })).status, 400);
+  const standard = { ...ship, finish: "oil" };
+  assert.equal((await change(standard)).status, 200);
+  assert.deepEqual((await signIn())[1].ship, standard);
+  assert.deepEqual(env.ROSTER.get("roster:all").find(e => e.discordId === evolvingOwner).accounts[1].ship, standard);
+  for (const finish of ["constructor", "unknown", null, ["carbon"]]) {
+    assert.equal((await change({ ...horizonDefault, finish })).status, 400);
   }
-  assert.equal((await change(custom)).status, 200);
-  assert.deepEqual((await signIn()).accounts.map(a => a.ship), [afterglowDefault, custom]);
-  assert.deepEqual(env.ROSTER.get("roster:all").find(e => e.discordId === afterglowOwner).accounts[1].ship, custom);
-  assert.equal((await change(ship)).status, 200);
-  assert.deepEqual((await signIn()).accounts.map(a => a.ship), [afterglowDefault, ship]);
-  assert.equal((await change(afterglowDefault)).status, 200);
-  assert.deepEqual((await signIn()).accounts, first);
+  assert.deepEqual((await signIn())[1].ship, standard);
+  assert.equal((await change(horizonDefault)).status, 200);
+  assert.deepEqual(await signIn(), first);
 });
 
 test("Afterglow is unavailable on other accounts even with a matching display name", async t => {
   assert(!Object.hasOwn(options.hull, afterglowHull));
-  for (const owner of [alice, frostOwner, mochiOwner, null]) {
+  for (const owner of [alice, frostOwner, mochiOwner, evolvingOwner, null]) {
     assert(!Object.hasOwn(hullsFor(owner), afterglowHull));
-    assert.notEqual(designOf({ owner, name: "EverEvolving365", ship: afterglowDefault }).hull, afterglowHull);
+    assert.notEqual(designOf({ owner, name: "zandobot", ship: afterglowDefault }).hull, afterglowHull);
   }
   const { post } = fixture(t, manager);
   const { token } = await (await post("login", login)).json();
