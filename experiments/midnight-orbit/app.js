@@ -3,7 +3,7 @@ import { orbitTransfer, flyTransfer } from './orbit-transfer.mjs';
 import { soundtrack } from './soundtrack.mjs';
 import { orbitSeats, passingArc, separateShips } from './formation.mjs';
 import { createHangar, berth } from './hangar.mjs';
-import { levels, arrivalView, deckLayout, deckCamera, projectRows, laneAngle } from './levels.mjs';
+import { levels, arrivalView, deckPose, deckLayout, deckCamera, projectRows, laneAngle } from './levels.mjs';
 import { prepareHulls } from './hull-cache.mjs';
 import { installFlightViewer } from './flight-viewer.mjs';
 import { hoverHeat, makeWorld, unpack } from './babylon.js';
@@ -1491,7 +1491,7 @@ export async function boot(snapshot, weekend) {
       change = { from: angle, elapsed: 0, duration: 0.24 };
     }
     if (arrival !== null) {
-      if (descent === 1) arrival += dt;
+      if (descent >= 0.7) arrival += dt; // Tip forward as the veil clears at 0.69.
       const view = arrivalView(paused || reduced.matches ? 2 : arrival);
       angle = view.angle;
       if (preset !== view.preset) showPreset(view.preset);
@@ -1541,10 +1541,7 @@ export async function boot(snapshot, weekend) {
   function drawDeck(t) {
     const brake = 1 - ease(clamp((descent - 0.57) / 0.43, 0, 1));
     const factor = 1 + 0.72 * brake;
-    const step = deck.angle,
-      launch = min(1, step),
-      above = max(0, step - 1);
-    const pitch = lerp(0.445, small ? 0.94 : 0.81, launch) + above * (PI / 2 - (small ? 0.94 : 0.81));
+    const { launch, above, pitch } = deckPose(deck.angle, small);
     for (const [k, slot] of deck.deck.entries()) {
       const { id, cx, row, horizontal } = slot,
         line = deck.lines[row];

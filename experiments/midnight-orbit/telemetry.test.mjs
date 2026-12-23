@@ -3,7 +3,7 @@ import { packMesh, unpackMesh } from './fleet-codec.mjs';
 import { gunzipSync } from 'node:zlib';
 import { clearance, orbitSeats, passingArc, separateShips } from './formation.mjs';
 import { createHangar, berth, eye } from './hangar.mjs';
-import { levels, arrivalView, deckLayout, deckCamera, projectRows, laneAngle } from './levels.mjs';
+import { levels, arrivalView, deckPose, deckLayout, deckCamera, projectRows, laneAngle } from './levels.mjs';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { scored, simulate, simulation, clean, official, rankingFor, fuelReserve } from './telemetry.mjs';
@@ -235,7 +235,19 @@ assert.deepEqual(arrivalView(2), { angle: 0, preset: 0, done: true });
 assert.deepEqual(arrivalView(2.06), arrivalView(2));
 for (let i = 1; i <= 200; i++) {
   const delta = arrivalView((i - 1) / 100).angle - arrivalView(i / 100).angle;
-  assert(delta >= 0 && delta < 0.02);
+  assert(delta > 0 && delta < 0.02);
+  if (i >= 90 && i <= 110) assert(delta > 0.014);
+}
+for (const small of [true, false]) {
+  assert.equal(deckPose(0, small).pitch, 0.445);
+  assert.equal(deckPose(1, small).pitch, small ? 0.94 : 0.81);
+  assert(Math.abs(deckPose(2, small).pitch - Math.PI / 2) < 1e-12);
+  const h = 0.001;
+  for (const key of ['pitch', 'launch', 'above']) {
+    const left = deckPose(1, small)[key] - deckPose(1 - h, small)[key];
+    const right = deckPose(1 + h, small)[key] - deckPose(1, small)[key];
+    assert(Math.abs(left - right) < 2 * h * h);
+  }
 }
 
 // A tap rotates all three slots. Reversing direction undoes the turn.

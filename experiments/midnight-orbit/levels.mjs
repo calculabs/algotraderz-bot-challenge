@@ -52,13 +52,24 @@ export function deckLayout(ids, width, height, scored = ids.length) {
   };
 }
 
-// The overhead approach starts in the clouds. After touchdown, let each
-// angle settle briefly before easing into the next one on a one-second beat.
+// One continuous sweep through Launch. Start tipping forward while the
+// overhead zoom is still braking and come to rest only at Deck.
 export function arrivalView(seconds) {
-  const beat = Math.min(2, Math.floor(seconds));
-  const t = Math.max(0, Math.min(1, (seconds - beat - 0.22) / 0.78));
-  const angle = Math.max(0, 2 - beat - t * t * (3 - 2 * t));
-  return { angle, preset: Math.round(angle), done: seconds >= 2 };
+  const t = Math.max(0, Math.min(1, seconds / 2));
+  const angle = 2 * (1 - t * t * (3 - 2 * t));
+  return { angle, preset: Math.round(angle), done: t === 1 };
+}
+
+// Interpolate through all three calibrated pitches with no rate change
+// at Launch. The yaw and idle blends also meet with matching slopes.
+export function deckPose(step, small) {
+  const launchPitch = small ? 0.94 : 0.81;
+  const bend = (Math.PI / 2 + 0.445) / 2 - launchPitch;
+  return {
+    pitch: 0.445 + step * (launchPitch - 0.445 + bend * (step - 1)),
+    launch: 1 - Math.max(0, 1 - step) ** 2,
+    above: Math.max(0, step - 1) ** 2,
+  };
 }
 
 // The floor shader, nameplates, picking and 3D hulls share these normalized
