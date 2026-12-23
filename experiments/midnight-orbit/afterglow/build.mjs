@@ -1,6 +1,8 @@
 import { buildPreview } from '../showroom/build.mjs';
-await buildPreview(import.meta.url, 'Afterglow', {
-  name: 'Afterglow',
+import { afterglowHull, catalog } from '../../../src/fleet.mjs';
+const [name] = catalog[afterglowHull];
+await buildPreview(import.meta.url, name, {
+  name,
   pilot: 'Zandobot',
   icon: '<svg viewBox="0 0 24 24"><path d="M2 16h20M6 20h12M6 16a6 6 0 0 1 12 0M12 2v4M3 6l3 3m15-3-3 3"/></svg>',
   extra: '<button data-camera="aft">Rear</button><button data-camera="belly">Belly</button>',

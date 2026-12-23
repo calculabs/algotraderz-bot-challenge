@@ -33,7 +33,7 @@ export const fixedFinish = hull => isPandaHull(hull) || hull === nightwatchHull 
 export const evolvingOwner = '854502644382695425';
 export const afterglowHull = 'afterglow';
 export const validCloudIntensity = (value) => Number.isInteger(value) && value >= 0 && value <= 10;
-// Reuse the saved paint channels. Afterglow's accent and lights color the two cloud layers.
+// Reuse the saved paint channels. Stealthscape's accent and lights color the two cloud layers.
 export const afterglowDefault = {
   hull: afterglowHull, primary: 'midnight', accent: 'solar', lights: 'graphite',
   canopy: 'violet', engine: 'rose', underbelly: 'plum', cloudIntensity: 4,
@@ -65,7 +65,7 @@ export const catalog = {
   ...hulls,
   [aevumHull]: ['Aevum', 'Signature AlgoShip', 'A city of pearl and gold built around a black hole. Boost sends a wave of light through the city. Fixed finish.'],
   [zandoHull]: ['Event Horizon', 'Signature AlgoShip', 'Swept wings, twin ion wakes and a rounded aft deck.'],
-  [afterglowHull]: ['Afterglow', 'Signature AlgoShip', 'Liquid wings, rolling clouds and twin comet trails.'],
+  [afterglowHull]: ['Stealthscape', 'Signature AlgoShip', 'Liquid wings, rolling clouds and twin comet trails.'],
   [nightfallHull]: ['Nightfall', 'Signature AlgoShip', 'Toko’s obsidian carrier with violet ion drives. Deploy three interceptors from its forward hangar. Fixed finish.'],
   [nightwatchHull]: ['Nightwatch', 'Signature AlgoShip', 'PhantomStiX’s swept wings, smoked canopy and triple red optics. Fixed black and red finish.'],
   [mochiHull]: ['Mochi', 'Signature AlgoShip', 'Pandacham’s pink panda with a bubble cockpit, neon ears and a fluffy tail. Fixed pink finish.'],

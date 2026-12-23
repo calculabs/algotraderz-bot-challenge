@@ -71,7 +71,7 @@ export function createAfterglow(scene, design = afterglowDefault) {
     ...shared,
     boosters: shared.boosters.map((b) => ({ ...b, tint: exhaustTint.asArray() })),
   };
-  const ship = new Mesh('Afterglow', scene);
+  const ship = new Mesh('Stealthscape', scene);
   applyGeometry(ship, model.data);
   const hull = (ship.material = new ShaderMaterial(
     'Liquid sunset',

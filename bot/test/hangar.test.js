@@ -215,7 +215,7 @@ test("standard player cannot save a signature hull on their own slot", async t =
   assert.equal((await post("save", { ...save, ship: { ...ship, hull: frostHull } }, token)).status, 400);
 });
 
-test("Afterglow replaces Zandobot's legacy paint and Event Horizon, with editable clouds", async t => {
+test("Stealthscape replaces Zandobot's legacy paint and Event Horizon, with editable clouds", async t => {
   const { post, env } = fixture(t, manager);
   const signIn = async () => (await (await post("login", login)).json()).accounts[0].ship;
   const { token, accounts: [seed] } = await (await post("login", login)).json();
@@ -254,7 +254,7 @@ test("Afterglow replaces Zandobot's legacy paint and Event Horizon, with editabl
   assert.deepEqual(await signIn(), afterglowDefault);
 });
 
-test("Only the fixed feed can equip Afterglow and only EverEvolving365 gets the finish picker", async t => {
+test("Only the fixed feed can equip Stealthscape and only EverEvolving365 gets the finish picker", async t => {
   const { post } = fixture(t, manager);
   const { token, accounts: [seed] } = await (await post("login", login)).json();
   assert(Object.hasOwn(hullsFor(null, seed.url), afterglowHull));
@@ -421,7 +421,7 @@ test("EverEvolving365 defaults to Aevum in slot 1 and keeps independent Event Ho
   assert.deepEqual(await signIn(), first);
 });
 
-test("Afterglow is unavailable on other accounts even with a matching display name", async t => {
+test("Stealthscape is unavailable on other accounts even with a matching display name", async t => {
   assert(!Object.hasOwn(options.hull, afterglowHull));
   for (const owner of [alice, frostOwner, mochiOwner, evolvingOwner, null]) {
     assert(!Object.hasOwn(hullsFor(owner), afterglowHull));
