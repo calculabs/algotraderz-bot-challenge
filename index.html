@@ -210,6 +210,14 @@ FLIGHT_STYLE
     <div class="flight-readouts">
       <div class="flight-heading"><h3>Performance</h3><small></small></div>
       <dl class="flight-stats" id="metrics"></dl>
+      <div id="fuel" hidden role="meter" aria-label="Room to loss limit" aria-valuemin="0" aria-valuemax="100">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 21h13M4 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16M4 10h9m0 3h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V9l-4-4m1 1v3l3 2"/>
+        </svg>
+        <span class="fuel-state"></span>
+        <span class="fuel-track"></span>
+        <span class="fuel-level"></span>
+      </div>
       <div id="footnote"></div>
       <a class="venture" id="venture" target="_blank" rel="noreferrer">
         <strong>Venture out</strong><small id="flightDestination"></small><i aria-hidden="true">↗</i>

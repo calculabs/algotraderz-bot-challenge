@@ -90,6 +90,15 @@ function resetIdle(r, day) {
   r.days_traded = 0;
 }
 export const active = (r) => r.rank > 0 && r.traded && !r.drawdown?.breached && r.source !== 'error';
+// The tank represents one loss limit. Gains can add more room than that,
+// and a recovered balance cannot undo a breach earlier in the week.
+export function fuelReserve({ drawdown: dd, source }) {
+  if (source === 'error' || !Number.isFinite(dd?.mll) || dd.mll <= 0) return null;
+  if (dd.breached) return { level: 0, state: 'depleted' };
+  if (!Number.isFinite(dd.cushion)) return null;
+  const level = Math.min(1, Math.max(0, dd.cushion / dd.mll));
+  return { level, state: level < 0.1 ? 'critical' : level < 0.25 ? 'low' : 'nominal' };
+}
 export const official = { scope: 'overall', metric: 'pct', label: 'Week' };
 export function scored(data, previous, now = Date.now(), view = official) {
   trackFlights(data, previous, now);

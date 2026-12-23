@@ -6,7 +6,21 @@ import { createHangar, berth, eye } from './hangar.mjs';
 import { levels, arrivalView, deckLayout, deckCamera, projectRows, laneAngle } from './levels.mjs';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { scored, simulate, simulation, clean, official, rankingFor } from './telemetry.mjs';
+import { scored, simulate, simulation, clean, official, rankingFor, fuelReserve } from './telemetry.mjs';
+import test from 'node:test';
+
+test('fuel gauge and halo share the weekly loss-limit thresholds', () => {
+  const fuel = (cushion, breached = false) => fuelReserve({ drawdown: { mll: 4500, cushion, breached } });
+  assert.equal(fuel(1125).state, 'nominal');
+  assert.deepEqual(fuel(1010.4), { level: 1010.4 / 4500, state: 'low' });
+  assert.equal(fuel(450).state, 'low');
+  assert.equal(fuel(449.99).state, 'critical');
+  assert.deepEqual(fuel(7000), { level: 1, state: 'nominal' });
+  assert.deepEqual(fuel(7000, true), { level: 0, state: 'depleted' });
+  assert.equal(fuel(null), null);
+  assert.equal(fuelReserve({ drawdown: { mll: 0, cushion: 0 } }), null);
+  assert.equal(fuelReserve({ source: 'error', drawdown: { mll: 4500, cushion: 10 } }), null);
+});
 const d = JSON.parse(readFileSync(new URL('snapshot.json', import.meta.url)));
 const copy = JSON.stringify(d);
 const initial = simulation(d),

@@ -23,7 +23,7 @@ import { createFrost } from './frost/render.js';
 import lens from './event-horizon/lens.glsl';
 import { createZandobot } from './zandobot/render.js';
 import { options, designOf, frostHull, infinityHull, sovereignHull, mochiHull, patchHull, bobaHull, aevumHull, nightfallHull, nightwatchHull, afterglowHull, zandoHull } from '../../src/fleet.mjs';
-import { active } from './telemetry.mjs';
+import { active, fuelReserve } from './telemetry.mjs';
 import fleet from './fleet.json';
 import { unpackMesh } from './fleet-codec.mjs';
 import vs from './hull.vert';
@@ -105,10 +105,12 @@ const shieldVert = `precision highp float;
  attribute vec3 position,normal; uniform mat4 world,worldViewProjection; varying vec3 n,v;
  void main(){ n=normalize(mat3(world)*normal);v=-(world*vec4(position,1.)).xyz;gl_Position=worldViewProjection*vec4(position,1.);}`;
 const shieldFrag = `precision highp float;
- varying vec3 n,v;uniform float time;
+ varying vec3 n,v;uniform float time,critical;
  void main(){float k=abs(dot(normalize(n),normalize(v)));
  float b=smoothstep(-.43,.43,n.y+.42*n.x);
- gl_FragColor=vec4(vec3(1.,.43,.15)*(.1+.9*b)*(.74+.22*sin(time*4.))*(exp(-k*6.)+.035),1.);}`;
+ vec3 tint=mix(vec3(1.,.43,.15),vec3(1.,.065,.12),critical);
+ float pulse=mix(.74+.22*sin(time*4.),.87+.31*sin(time*2.6),critical);
+ gl_FragColor=vec4(tint*(.1+.9*b)*pulse*(exp(-k*6.)+.035),1.);}`;
 const mirrorFrag = `precision highp float;
  varying vec3 N,P,obj;
  varying float paintId;
@@ -285,8 +287,8 @@ export function makeWorld(canvas, exhibit = false) {
     function setTelemetry(next) {
       row = next;
       setCloudIntensity?.(row.ship?.cloudIntensity);
-      const dd = row.drawdown,
-        low = dd?.mll > 0 && dd.cushion != null && !dd.breached && dd.cushion / dd.mll < 0.25;
+      const state = fuelReserve(row)?.state;
+      const low = state === 'low' || state === 'critical';
       if (low && !shield) {
         shield = CreateSphere('reserve', { diameter: 2, segments: 32 }, scene);
         shield.parent = ship;
@@ -296,15 +298,16 @@ export function makeWorld(canvas, exhibit = false) {
           { vertexSource: shieldVert, fragmentSource: shieldFrag },
           {
             attributes: ['position', 'normal'],
-            uniforms: ['world', 'worldViewProjection', 'time'],
+            uniforms: ['world', 'worldViewProjection', 'time', 'critical'],
             needAlphaBlending: true,
           },
         ));
         s.alphaMode = Engine.ALPHA_ADD;
         s.disableDepthWrite = true;
       }
-      shield?.setEnabled(!!low);
-      mat.setFloat('off', +!!dd?.breached);
+      if (low) shield.material.setFloat('critical', Number(state === 'critical'));
+      shield?.setEnabled(low);
+      mat.setFloat('off', +!!row.drawdown?.breached);
     }
     setTelemetry(row);
     function fire(nozzle, time, power, speed) {
@@ -316,7 +319,7 @@ export function makeWorld(canvas, exhibit = false) {
     }
     let inspecting = false;
     function update(t, bank, speed, throttle, heat = 0, leader = false, transit = 0) {
-      // Flying between previews adds thrust without activating hover equipment.
+      // Departures use transit thrust alone. Arrivals also run the ship's boost effects.
       const thrust = heat + transit;
       const competing = active(row);
       const burning = competing || (thrust > 0.01 && !row.drawdown?.breached && row.source !== 'error');

@@ -14,6 +14,7 @@ import {
   simulate,
   scored,
   active,
+  fuelReserve,
   feed,
   clean,
   official,
@@ -213,7 +214,9 @@ export async function boot(snapshot, weekend) {
   const cash = (n) => signed(n, '$'),
     percent = (n) => (Number.isFinite(n) ? signed(n) + '%' : '—');
   const dollars = (n) =>
-    Number.isFinite(n) ? '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—';
+    Number.isFinite(n)
+      ? '$' + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })
+      : '—';
   const tone = (n) => (n > 0 ? 'pos' : n < 0 ? 'neg' : '');
   const rankText = (r) => (r.rank ? String(r.rank).padStart(2, '0') : '—');
   const status = (r) =>
@@ -272,11 +275,9 @@ export async function boot(snapshot, weekend) {
     $('#hull').textContent = landed ? 'Hangar' : inMainOrbit() ? 'Main orbit' : 'Top three';
     $('#place').textContent = rankText(r);
     $('#readname').textContent = r.name;
-    const low =
-      r.drawdown?.mll > 0 && r.drawdown.cushion != null && r.drawdown.cushion < r.drawdown.mll * 0.25;
     $('#result').textContent = active(r) ? percent(r.return_pct) + '   ·   ' + cash(r.pnl) : status(r);
     $('#result').className = active(r) ? tone(r.pnl) : 'warn';
-    $('#place').className = low ? 'warn' : '';
+    $('#place').className = reserveTone(fuelReserve(r));
     readout.classList.toggle('leader', !landed && r.rank === 1);
     readout.title = scoring.label + ' return and P&L · Click for full stats';
     readout.setAttribute('aria-label', r.name + ', ' + $('#result').textContent + '. View stats');
@@ -285,6 +286,29 @@ export async function boot(snapshot, weekend) {
   const viewer = installFlightViewer(account);
   // The viewer can cross between Orbit and Hangar without moving the scene.
   let preview;
+  function reserveTone(reserve) {
+    if (reserve?.state === 'critical' || reserve?.state === 'depleted') return 'neg';
+    return reserve?.state === 'low' ? 'warn' : '';
+  }
+  function showFuel(reserve) {
+    const meter = $('#fuel');
+    meter.hidden = !reserve;
+    if (!reserve) return;
+    const { state, level } = reserve;
+    const label = { nominal: 'Nominal', low: 'Low fuel', critical: 'Critical', depleted: 'Depleted' }[state];
+    const percent = level * 100;
+    const value = Number(percent.toFixed(1));
+    // Don't round a warning up to the next band at the boundary.
+    const roundedUp = (state === 'low' && value === 25) || (state === 'critical' && value === 10);
+    const text = value === 0 && level > 0 ? '<0.1%' : (roundedUp ? '<' : '') + value + '%';
+    meter.dataset.state = state;
+    meter.style.setProperty('--fuel', percent + '%');
+    meter.querySelector('.fuel-state').textContent = label;
+    meter.querySelector('.fuel-level').textContent = text;
+    meter.setAttribute('aria-valuenow', percent);
+    meter.setAttribute('aria-valuetext', label + ', ' + text + ' remaining');
+    meter.title = 'Room to limit as a share of the weekly loss limit. Low below 25%, critical below 10%.';
+  }
   function fillDetails(r, origin) {
     preview = r;
     const dd = r.drawdown,
@@ -328,12 +352,10 @@ export async function boot(snapshot, weekend) {
     stat(day + 'MAE', cash(week ? r.today_mae : r.mae), tone(week ? r.today_mae : r.mae));
     stat('Weekly trades', data.rows[r.id].overall?.trades ?? 0);
     stat(day + 'trades', week ? r.today_trades : r.trades);
-    stat(
-      'Room to limit',
-      dd?.breached ? 'Breached' : dollars(dd?.cushion),
-      dd?.breached ? 'neg' : dd?.cushion != null && dd.cushion < dd.mll * 0.25 ? 'warn' : '',
-    );
+    const reserve = fuelReserve(r);
+    stat('Room to limit', dd?.breached ? 'Breached' : dollars(dd?.cushion), reserveTone(reserve));
     stat('Loss limit', dollars(dd?.mll));
+    showFuel(reserve);
     const link = $('#venture');
     link.hidden = !r.url.startsWith('https://');
     if (link.hidden) link.removeAttribute('href');
@@ -359,7 +381,9 @@ export async function boot(snapshot, weekend) {
       account.scrollTop = 0;
       account.querySelector('.flight-readouts').scrollTop = 0;
     }
-    const origin = fromScene && !paused && !reduced.matches && !travelling() && sceneSlot(selected);
+    const origin = !paused && !reduced.matches && !travelling() && {
+      slot: fromScene ? sceneSlot(selected) : null,
+    };
     if (origin) account.classList.add('boarding');
     fillDetails(rows[selected], origin);
   }

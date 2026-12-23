@@ -35,6 +35,8 @@ export function createViewer() {
     boostButton,
     boosted = false,
     heat = 0,
+    manualLift = 0,
+    arrivalUntil = 0,
     dirty,
     opening,
     pose,
@@ -99,7 +101,8 @@ export function createViewer() {
   }
   function setBoost(on, instant = false) {
     boosted = on;
-    if (instant) heat = Number(on);
+    arrivalUntil = 0;
+    if (instant) heat = manualLift = Number(on);
     boostButton?.setAttribute('aria-pressed', String(on));
   }
   function stopEffects() {
@@ -247,7 +250,7 @@ export function createViewer() {
     opening = frame.opening;
     dirty = false;
   }
-  function place(craft, f, rotation, x, y, z, size, bob, tilt, thrust) {
+  function place(craft, f, rotation, x, y, z, size, bob, tilt, boost, transit = 0) {
     const scale = 6 / (f.h * (craft.framing?.() ?? 1));
     const s = craft.ship;
     s.scaling.setAll(scale * size);
@@ -257,7 +260,7 @@ export function createViewer() {
       -10 + z + scale * bob * Math.sin(tilt),
     );
     s.rotationQuaternion = rotation;
-    craft.update(t, 0.09, 0, 0.76, heat, false, thrust);
+    craft.update(t, 0.09, 0, 0.76, boost, false, transit);
   }
   function rested(rotation, off) {
     return off
@@ -268,6 +271,12 @@ export function createViewer() {
     const u = clamp((p - a) / (b - a), 0, 1);
     return u * u * (3 - 2 * u);
   };
+  // Start the hold on touchdown. Only manual boost should lift the settled hull.
+  function holdArrivalBoost() {
+    if (reduced.matches || boostButton.disabled) return;
+    heat = 1;
+    arrivalUntil = t + 0.6;
+  }
   function fly(next, step, handoff, done) {
     if (!item || !frame || reduced.matches || flight) return false;
     stopEffects();
@@ -317,6 +326,7 @@ export function createViewer() {
         1 - 0.62 * depart,
         bob,
         f.fromPitch,
+        0,
         thrust,
       );
     } else f.from.hide();
@@ -333,8 +343,7 @@ export function createViewer() {
       rested(f.arrival, !!f.next.drawdown?.breached),
       smooth(0.3, 0.82, p),
     );
-    const arrivalScale = 0.38 + 0.48 * enter + 0.14 * smooth(0.78, 1, p);
-    const thrust = Math.sin(Math.PI * smooth(0.09, 0.86, p));
+    const arrivalScale = 0.38 + 0.48 * enter + 0.14 * smooth(0.43, 1, p);
     place(
       f.to,
       f.toFrame,
@@ -345,7 +354,7 @@ export function createViewer() {
       arrivalScale,
       bob,
       home.pitch,
-      thrust,
+      reduced.matches ? 0 : 1,
     );
     const drift = 1 - smooth(0, 0.84, p);
     w.sky(
@@ -364,6 +373,7 @@ export function createViewer() {
       opening = frame.opening;
       dirty = false;
       flight = null;
+      holdArrivalBoost();
       f.done();
     }
   }
@@ -460,7 +470,7 @@ export function createViewer() {
   function approach(dt, bob) {
     const e = entry;
     if (!e.started) {
-      e.release();
+      e.release?.();
       e.started = true;
     } else e.elapsed += dt;
     const p = reduced.matches ? 1 : Math.min(1, e.elapsed / 1.04);
@@ -472,7 +482,7 @@ export function createViewer() {
     );
     // Translate the transparent canvas as the hull crosses the stats rail.
     // Its final pixels per model unit are H / frame.h.
-    const size = ((e.scale * frame.h) / H) * (1 - move) + 0.9 * move + 0.1 * smooth(0.66, 1, p);
+    const size = ((e.scale * frame.h) / H) * (1 - move) + 0.9 * move + 0.1 * smooth(0.48, 1, p);
     const x = e.dx * (1 - move);
     const y = e.dy * (1 - move) - H * 0.092 * lift;
     host.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
@@ -487,10 +497,13 @@ export function createViewer() {
       size,
       bob * move,
       pitch,
-      lift,
+      reduced.matches ? 0 : 1,
     );
     w.sky(W / H, t, 0, t, e.side * 0.29 * lift, 0, 1, 0, null, smooth(0.53, 0.93, p));
-    if (p === 1) settle();
+    if (p === 1) {
+      settle();
+      holdArrivalBoost();
+    }
   }
   const reduced = matchMedia('(prefers-reduced-motion:reduce)');
   function render() {
@@ -521,11 +534,12 @@ export function createViewer() {
     else if (entry) approach(dt, bob);
     else if (flight) pass(dt, bob);
     else {
-      heat = hoverHeat(heat, boosted, dt, reduced.matches);
-      const lift = reduced.matches ? 0 : heat;
+      if (reduced.matches) arrivalUntil = 0;
+      heat = hoverHeat(heat, boosted || t < arrivalUntil, dt, reduced.matches);
+      manualLift = reduced.matches ? 0 : hoverHeat(manualLift, boosted, dt, false);
       const rotation = rested(pose, disabled);
-      const attitude = lift ? rotation.multiply(qx(-0.095 * lift)) : rotation;
-      place(item, frame, attitude, 0, 0.025 * lift, 0, 1, bob, pitch, 0);
+      const attitude = manualLift ? rotation.multiply(qx(-0.095 * manualLift)) : rotation;
+      place(item, frame, attitude, 0, 0.025 * manualLift, 0, 1, bob, pitch, heat);
       w.sky(W / H, t, 0, t, Math.sin(yaw - home.yaw), -Math.sin(pitch - home.pitch), 1);
     }
     w.scene.render();
@@ -577,16 +591,19 @@ export function createViewer() {
       setZoom(prev.zoom);
     } else if (flip) pitch = -1.17;
     if (origin) {
+      // Standings and direct links have no visible ship to lift out of the scene.
+      const { slot } = origin;
       const box = host.getBoundingClientRect();
-      const dx = origin.x - box.left - box.width / 2;
-      const dy = origin.y - box.top - box.height / 2;
+      const dx = slot ? slot.x - box.left - box.width / 2 : box.width * 0.8;
+      const dy = slot ? slot.y - box.top - box.height / 2 : box.height * 0.18;
       entry = {
-        ...origin,
+        release: slot?.release,
+        scale: slot?.scale ?? box.height * 0.055,
         dx,
         dy,
         side: Math.sign(dx) || 1,
         elapsed: 0,
-        pose: slotPose(origin),
+        pose: slot ? slotPose(slot) : qz(-0.22).multiply(qy(1.45)),
         dialog: host.closest('dialog'),
       };
     }
