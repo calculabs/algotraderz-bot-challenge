@@ -108,7 +108,7 @@ export function createViewer() {
   function stopEffects() {
     setSpin(false);
     setBoost(false, true);
-    item?.inspectHover?.(false);
+    clearHover();
   }
   function reset() {
     stopEffects();
@@ -162,7 +162,29 @@ export function createViewer() {
     const [a, b] = touches.values();
     return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
   }
+  // Test the painted geometry, including openings between wings. Sample
+  // even a stationary pointer while the hull turns, outside the input handler.
+  let pointer, hovering = false, pickAt = 0;
+  function clearHover() {
+    pointer = null;
+    hovering = false;
+    pickAt = 0;
+  }
+  function hullHover(now) {
+    if (!pointer || !boostButton || boostButton.disabled || touches.size) return false;
+    if (now >= pickAt) {
+      const box = canvas.getBoundingClientRect();
+      const x = ((pointer.x - box.left) * canvas.width) / box.width;
+      const y = ((pointer.y - box.top) * canvas.height) / box.height;
+      hovering = w.scene.pick(x, y, (mesh) =>
+        mesh === item.ship || (mesh.isPickable && mesh.isEnabled() && mesh.isDescendantOf(item.ship)), true).hit;
+      pickAt = now + 120;
+    }
+    return hovering;
+  }
+  window.addEventListener('blur', clearHover);
   canvas.onpointerdown = (e) => {
+    clearHover();
     if (flight || departure || e.button !== 0 || touches.size > 1) return;
     setSpin(false);
     settle();
@@ -170,15 +192,13 @@ export function createViewer() {
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   };
   canvas.onpointercancel = canvas.onlostpointercapture = (e) => touches.delete(e.pointerId);
-  canvas.onpointerleave = () => item?.inspectHover?.(false);
+  canvas.onpointerleave = clearHover;
   canvas.onpointermove = (e) => {
     const p = touches.get(e.pointerId);
-    if (!p && item?.inspectHover && !entry && !flight && !departure) {
-      const box = canvas.getBoundingClientRect();
-      const x = ((e.clientX - box.left) * canvas.width) / box.width;
-      const y = ((e.clientY - box.top) * canvas.height) / box.height;
-      item.inspectHover(w.scene.pick(x, y, (mesh) =>
-        mesh === item.ship || (mesh.parent === item.ship && mesh.isPickable), true).hit);
+    if (!p && !touches.size && !e.buttons && e.pointerType !== 'touch' &&
+        boostButton && !entry && !flight && !departure) {
+      pointer = { x: e.clientX, y: e.clientY };
+      pickAt = Math.min(pickAt, performance.now() + 24);
     }
     if (!p) return;
     const old = touches.size === 2 ? gap() : 0;
@@ -535,7 +555,7 @@ export function createViewer() {
     else if (flight) pass(dt, bob);
     else {
       if (reduced.matches) arrivalUntil = 0;
-      heat = hoverHeat(heat, boosted || t < arrivalUntil, dt, reduced.matches);
+      heat = hoverHeat(heat, boosted || t < arrivalUntil || hullHover(now), dt, reduced.matches);
       manualLift = reduced.matches ? 0 : hoverHeat(manualLift, boosted, dt, false);
       const rotation = rested(pose, disabled);
       const attitude = manualLift ? rotation.multiply(qx(-0.095 * manualLift)) : rotation;

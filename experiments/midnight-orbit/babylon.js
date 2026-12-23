@@ -292,6 +292,7 @@ export function makeWorld(canvas, exhibit = false) {
       if (low && !shield) {
         shield = CreateSphere('reserve', { diameter: 2, segments: 32 }, scene);
         shield.parent = ship;
+        shield.isPickable = false;
         const s = (shield.material = new ShaderMaterial(
           'arc',
           scene,
@@ -317,7 +318,6 @@ export function makeWorld(canvas, exhibit = false) {
         .setFloat('speed', speed)
         .setVector3('lag', lag);
     }
-    let inspecting = false;
     function update(t, bank, speed, throttle, heat = 0, leader = false, transit = 0) {
       // Departures use transit thrust alone. Arrivals also run the ship's boost effects.
       const thrust = heat + transit;
@@ -348,7 +348,7 @@ export function makeWorld(canvas, exhibit = false) {
       const blend = burning && heat > 0.01 ? heat : 0;
       if (animate) {
         const intensity = burning ? (0.61 + power * 0.46) * flicker * (1 - 0.75 * blend) : 0;
-        hover?.(inspecting || blend > 0.1);
+        hover?.(blend > 0.1);
         animate(t, intensity, !!row.drawdown?.breached);
       }
       if (jet && burning) fire(jet, t, power * flicker, speed);
@@ -367,7 +367,6 @@ export function makeWorld(canvas, exhibit = false) {
     return {
       ship,
       model,
-      inspectHover: exhibit && d.hull === patchHull ? (on) => { inspecting = on; } : undefined,
       deploy,
       framing,
       update,
