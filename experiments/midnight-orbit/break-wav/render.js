@@ -1,9 +1,7 @@
 import { Engine } from '@babylonjs/core/Engines/engine.js';
-import { Color3 } from '@babylonjs/core/Maths/math.color.js';
+import { arms, palms, surfPose } from './surf.mjs';
 import { cachedHull } from '../hull-cache.mjs';
-import { options, waveHull } from '../../../src/fleet.mjs';
-import paint from '../afterglow/paint.glsl';
-import liquid from '../afterglow/sunset.frag';
+import { waveHull } from '../../../src/fleet.mjs';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
@@ -36,17 +34,23 @@ function spray(foam) {
 // Build billboard buffers before worker transfer so the hangar never needs
 // to clone thousands of individual foam particles on the main thread.
 const geometry = cachedHull(waveHull, () => {
-  const { foam, glows, ...model } = build();
+  const { foam, glows, ripples, ...model } = build();
   const thrust = glows.map(({ p, r, e, kind }) => [p, r, 2, e, kind]);
   for (const s of [-1, 1]) {
     for (let i = 0; i < 170; i++)
       thrust.push([{ x: 0.465 * s, y: -0.115, z: -3.91 }, i / 170, 0, s, 0]);
     thrust.push([{ x: 0.465 * s, y: -0.115, z: -3.96 }, 0, 1, s, 0]);
   }
-  return { ...model, spray: spray(foam), wake: spray(thrust) };
+  // Negative wave coordinates attach these droplets to the wrists instead of the crest.
+  for (const { index, hand } of arms) {
+    const palm = palms[index];
+    for (let i = 0; i < 240; i++)
+      foam.push([palm, i / 240, -hand, (i * 0.618034) % 1, (i * 0.414214) % 1]);
+  }
+  return { ...model, spray: spray(foam), wake: spray(thrust.concat(ripples)) };
 });
 
-export function createBreakWav(scene) {
+export function createBreakWav(scene, showcase = false) {
   const model = geometry();
 
   const mats = [];
@@ -56,7 +60,7 @@ export function createBreakWav(scene) {
     const mat = (mesh.material = new ShaderMaterial(
       name,
       scene,
-      { vertexSource, fragmentSource: mode === 'CLOAK' ? paint + liquid : fragmentSource },
+      { vertexSource, fragmentSource },
       {
         attributes: ['position', 'uv', order > 1 ? 'color' : 'normal'],
         uniforms: [
@@ -64,7 +68,8 @@ export function createBreakWav(scene) {
           'viewProjection',
           'motion',
           'trick',
-          ...(mode === 'CLOAK' ? ['liquidTint', 'time'] : []),
+          'follow',
+          ...(mode === 'CLOAK' || mode === 'RIDER' || mode === 'SPRAY' ? ['joints'] : []),
         ],
         defines: ['#define ' + mode],
         needAlphaBlending: order > 0,
@@ -83,17 +88,21 @@ export function createBreakWav(scene) {
     return mesh;
   }
   const ship = part('BREAK.WAV', model.data, 'HULL');
-  // Match Stealthscape's obsidian color normalization and liquid surface.
-  const tint = Color3.FromHexString(options.primary.obsidian).toLinearSpace();
   const cloak = part('Obsidian', model.cloak, 'CLOAK');
-  cloak.parent = ship;
-  cloak.material.setColor3('liquidTint', tint.scale(1 / Math.max(0.24, tint.r, tint.g, tint.b)));
-  part('Rider', model.rider, 'RIDER').parent = ship;
+  const rider = part('Rider', model.rider, 'RIDER');
+  cloak.parent = rider.parent = ship;
+  const joints = new Float32Array(15 * 8);
+  let stance = 0,
+    rise = 0;
   part('Barrel', model.water, 'OCEAN', 1).parent = ship;
-  part('Sea spray', model.spray, 'SPRAY', 2).parent = ship;
+  const mist = part('Sea spray', model.spray, 'SPRAY', 2);
+  mist.parent = ship;
+  surfPose(joints, 0, 0);
+  for (const mesh of [cloak, rider, mist]) mesh.material.setArray4('joints', joints);
   const wake = part('Wake', model.wake, 'WAKE', 3);
   wake.parent = ship;
   let on = false,
+    manual = false,
     boost = 0,
     age = 9,
     last = 0,
@@ -102,11 +111,27 @@ export function createBreakWav(scene) {
   return {
     ship,
     model,
-    framing() {
-      return reduced.matches ? 1 : 1 + 0.42 * Math.sin(Math.PI * Math.min(age / 2.23, 1)) ** 2;
+    framing(standalone = false) {
+      const spin = reduced.matches ? 0 : 0.42 * Math.sin(Math.PI * Math.min(age / 2.23, 1)) ** 2;
+      // The showcase already reserves space for the controls around the hull.
+      if (!standalone) return 0.95 + spin + 0.26 * rise;
+      // Tall screens have extra headroom for the levitating rider.
+      const engine = scene.getEngine();
+      const portrait = engine.getRenderHeight() > engine.getRenderWidth() * 1.25;
+      return spin + (portrait ? 1.03 + 0.05 * rise : 0.98 + 0.46 * rise);
     },
-    roll() {
-      if (age >= 2.23) age = 0;
+    get rise() {
+      return rise;
+    },
+    // Arrival thrust and pointer hover light the suit. Only a deliberate
+    // Boost lifts the rider. Reset cached craft before carousel reuse.
+    setTrick(active, instant = false) {
+      if (instant) {
+        age = 9;
+        stance = rise = 0;
+        surfPose(joints, 0, 0);
+      } else if (active && !manual && !stance && age >= 2.23) age = 0;
+      manual = active;
     },
     hover(value) {
       on = value;
@@ -121,7 +146,13 @@ export function createBreakWav(scene) {
       const f = reduced.matches ? 1 : Math.min(1, Math.max(0, (age - 0.3) / 1.62));
       const lift = Math.sin(Math.PI * f) ** 2;
       const roll = 2 * Math.PI * (f * f * (3 - 2 * f));
-      cloak.material.setFloat('time', flow * 0.69);
+      // Tuck through the spin, then come up onto the beat as the board levels.
+      const levitate = manual && !breached && age > 1.58;
+      const previous = stance;
+      stance = reduced.matches
+        ? +levitate
+        : Math.min(1, Math.max(0, stance + dt * (levitate ? 0.65 : -0.87)));
+      if (previous || stance) rise = surfPose(joints, stance, reduced.matches ? 0 : time);
       for (const mat of mats) {
         mat.setArray4('motion', [
           time,
@@ -129,7 +160,8 @@ export function createBreakWav(scene) {
           boost,
           Math.pow(Math.max(0, Math.cos(4 * Math.PI * time)), 5),
         ]);
-        mat.setArray4('trick', [roll, lift, Math.sin(2 * Math.PI * f), 0]);
+        mat.setArray4('trick', [roll, lift, Math.sin(2 * Math.PI * f), rise]);
+        mat.setFloat('follow', showcase ? rise : 0);
       }
     },
   };

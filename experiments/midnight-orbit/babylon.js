@@ -207,13 +207,13 @@ export function makeWorld(canvas, exhibit = false) {
   }
   function create(row) {
     const d = designOf(row);
-    const { ship, model, animate, setCloudIntensity, hover, deploy, framing, roll } =
+    const { ship, model, animate, setCloudIntensity, hover, deploy, framing, setTrick } =
       d.hull === zandoHull ? createZandobot(scene, d) :
       d.hull === afterglowHull ? createAfterglow(scene, d) :
       d.hull === aevumHull ? createAevum(scene) :
       d.hull === nightfallHull ? createNightfall(scene) :
       d.hull === nightwatchHull ? createNightwatch(scene) :
-      d.hull === waveHull ? createBreakWav(scene) :
+      d.hull === waveHull ? createBreakWav(scene, exhibit) :
       d.hull === bobaHull ? createBoba(scene) :
       d.hull === patchHull ? createPatch(scene) :
       d.hull === mochiHull ? createMochi(scene) :
@@ -371,7 +371,7 @@ export function makeWorld(canvas, exhibit = false) {
       model,
       deploy,
       framing,
-      roll,
+      setTrick,
       update,
       setTelemetry,
       mirror,

@@ -26,7 +26,7 @@ const carbon = 0,
   lagoon = 11;
 function section(s, t, x, y) {
   const [z, h, r, d] = spline(stations, t * 11);
-  return v(s * r * x, h - y * d, z);
+  return v(s * r * 1.16 * x, h - y * d, z);
 }
 function shell(b, s) {
   // Fold the rail around a carbon sandwich with a recessed traction pad.
@@ -112,68 +112,6 @@ function shell(b, s) {
     (t) => shoulder(t, 0.48),
     (t) => 0.016 * sin(PI * t),
   );
-  // Lower strake swoops down onto a thin, upturned hydrofoil.
-  const rail = [
-    [0.355, -0.184, 1.68, 0.025, 0.01],
-    [0.59, -0.338, 0.85, 0.38, 0.125],
-    [0.91, -0.54, 0.02, 0.48, 0.126],
-    [1.22, -0.68, -0.67, 0.35, 0.14],
-    [1.6, -1.05, -1.14, 0.24, 0.095],
-    [2.04, -1.28, -1.42, 0.29, 0.088],
-    [2.54, -1.36, -1.75, 0.32, 0.08],
-    [2.94, -1.22, -2.25, 0.19, 0.046],
-    [3.1, -0.96, -2.84, 0.001, 0.002],
-  ];
-  function blade(t, a) {
-    const [x, y, z, w, d] = spline(rail, t * 8);
-    return v(
-      s * x,
-      y + sin(a) * d + w * cos(a) * 0.16,
-      z + w * cos(a) + (s < 0 ? 5.78 * t * t * (3 - 2 * t) : 0),
-    );
-  }
-  for (const [from, to, m] of [
-    [0, 0.32, ivory],
-    [0.32, 0.42, copper],
-    [0.42, 2.4, jade],
-    [2.4, 2.55, copper],
-    [2.55, 3.68, ivory],
-    [3.68, 5.1, carbon],
-    [5.1, tau, jade],
-  ]) {
-    b.sheet(m, 80, 8, (t, u) => blade(t, mix(from, to, u)));
-  }
-  b.pipe(
-    fire,
-    90,
-    (t) => blade(t, 0.31),
-    (t) => 0.01 * sin(t * PI),
-  );
-  // Freestanding bowed support, joined at the keel and outer tip.
-  const brace =
-    s < 0
-      ? [
-          [0.288, 0.006, 2.66],
-          [0.84, -0.49, 1.74],
-          [1.42, -0.82, 0.8],
-          [1.76, -1.14, 0.28],
-          [2.18, -1.31, -0.43],
-        ]
-      : [
-          [0.36, -0.43, -2.89],
-          [1.06, -0.61, -2.64],
-          [1.4, -0.77, -2.28],
-          [1.72, -1.18, -1.77],
-          [2.22, -1.32, -1.62],
-        ];
-  b.sheet(alloy, 44, 12, (t, u) => {
-    const [x, y, z] = spline(brace, t * 4);
-    return v(
-      s * x,
-      y + 0.053 * sin(tau * u),
-      z + (0.09 + 0.18 * (1 - t) ** 4) * cos(tau * u) + (s < 0 ? 3.25 * t : 0),
-    );
-  });
   // Amber price impulse in the carbon side panel.
   const ticks = [
     0, 0.005, 0.07, 0.06, 0.072, 0.145, 0.078, 0.056, -0.04, -0.01, -0.038, 0.061, 0.16, 0.11,
@@ -198,16 +136,16 @@ function shell(b, s) {
       0.21 +
       0.47 * Math.sin(t * 1.92) +
       envelope * (sin(t * 97) + 0.64 * sin(t * 166) + 0.65 * cos(t * 59));
-    return v(1 - 0.73 * t, y, -1.85 - 2.82 * t);
+    return v(1.15 - 0.88 * t, y, -1.85 - 2.82 * t);
   }
   b.pipe(fire, 375, pulse, (t) => 0.0069 * sin(PI * t) ** 0.33, 6, 6);
   for (let i = 0; i < 250; i++) b.glow(pulse(i / 250), 0.106, 0.085, 6);
 }
-function drivers(b, s) {
+function drivers(b, s, ripples) {
   // Tag the entire driver face with 2 + radius for the water ripples and bass pulse.
   for (const [cx, cy, cz, r, k] of [
-    [1.015, -0.21, -2.07, 0.51, 0.28],
-    [0.93, -0.105, -3.11, 0.6, -0.12],
+    [1.165, -0.21, -2.07, 0.51, 0.28],
+    [1.06, -0.105, -3.11, 0.6, -0.12],
   ]) {
     function p(a, d, h) {
       const lateral = r * (h * cos(k) + d * cos(a) * sin(k));
@@ -217,6 +155,8 @@ function drivers(b, s) {
         cz + r * (d * cos(a) * cos(k) - h * sin(k)),
       );
     }
+    // Two successive beats share the same cone axis and front rim.
+    for (const phase of [0, 0.5]) ripples.push([p(0, 0, 0.32), r, 3, k, phase]);
     const rings = [
       [carbon, 0, -0.87],
       [alloy, 0.75, -0.64],
@@ -330,13 +270,14 @@ function swell(t, u) {
   );
 }
 export function build() {
+  const ripples = [];
   const body = dockyard(),
     ocean = dockyard(),
     pilot = dockyard(),
     cloak = dockyard();
   for (const side of [-1, 1]) {
     shell(body, side);
-    drivers(body, side);
+    drivers(body, side, ripples);
   }
   rider(pilot, cloak);
   // Parameter coordinates for the water shader.
@@ -346,19 +287,6 @@ export function build() {
   const water = ocean.finish().data;
   for (let i = 0; i < water.uvs.length; i += 2)
     water.uvs[i] = Math.floor(i / (2 * (across + 1))) / along;
-  for (const j of [0.008, 0.084, 0.733, 0.823, 0.931]) {
-    const end = 0.44 + 0.23 * Math.cos(j * 12) ** 2;
-    const path = (t) => swell(t * end, j + 0.046 * sin(3.6 * t));
-    body.pipe(copper, 90, path, (t) => 0.038 * (1 - t ** 3) + 0.001, 10, 4);
-    body.pipe(
-      ivory,
-      90,
-      (t) => path(t).add(v(0.011, 0, 0)),
-      (t) => 0.026 * (1 - t ** 2) + 0.001,
-      8,
-      4,
-    );
-  }
   const foam = [];
   for (let i = 0; i < 9200; i++) {
     const lip = i < 4300;
@@ -391,6 +319,7 @@ export function build() {
   return {
     data,
     glows,
+    ripples,
     water,
     rider: pilot.finish().data,
     cloak: cloak.finish().data,

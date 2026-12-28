@@ -100,7 +100,7 @@ export function createViewer() {
     spinButton?.setAttribute('aria-pressed', String(on));
   }
   function setBoost(on, instant = false) {
-    if (on && !boosted && !reduced.matches) item?.roll?.();
+    item?.setTrick?.(on, instant);
     boosted = on;
     arrivalUntil = 0;
     if (instant) heat = manualLift = Number(on);
