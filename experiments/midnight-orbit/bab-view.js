@@ -223,11 +223,15 @@ export function createViewer() {
     { passive: false },
   );
 
+  function scaleCraft(craft, size) {
+    const x = output && craft.model.previewPose?.mirrorX ? -size : size;
+    craft.ship.scaling.set(x, size, size);
+  }
   // Keep initial camera distance through the turn. Only widen for a wing
   // that would otherwise leave the safe area. Exhaust never affects framing.
   function fit(craft, rotation, initial, zoom) {
     const s = craft.ship;
-    s.scaling.setAll(1);
+    scaleCraft(craft, 1);
     s.rotationQuaternion = rotation;
     const mat = s.computeWorldMatrix(true).m,
       pts = craft.model.fitPositions ?? craft.model.data.positions;
@@ -274,7 +278,7 @@ export function createViewer() {
   function place(craft, f, rotation, x, y, z, size, bob, tilt, boost, transit = 0) {
     const scale = 6 / (f.h * (craft.framing?.() ?? 1));
     const s = craft.ship;
-    s.scaling.setAll(scale * size);
+    scaleCraft(craft, scale * size);
     s.position.set(
       6 * x - scale * f.cx * size,
       6 * y + scale * (bob * Math.cos(tilt) - f.cy) * size,
@@ -440,7 +444,7 @@ export function createViewer() {
       y: box.top - target.top,
       position: ship.position.clone(),
       rotation: ship.rotationQuaternion.clone(),
-      scale: ship.scaling.x,
+      scale: ship.scaling.y,
       endScale: slot ? (6 * slot.scale) / H : 0.06,
       pose: slot ? slotPose(slot) : qx(landed ? 0.94 : -0.94).multiply(qy(Math.PI)),
     };
@@ -459,7 +463,7 @@ export function createViewer() {
     host.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
     d.dialog.style.setProperty('--arrival', d.opacity * (1 - smooth(0, 0.36, p)));
     const ship = item.ship;
-    ship.scaling.setAll(d.scale + (d.endScale - d.scale) * smooth(0, 0.96, p));
+    scaleCraft(item, d.scale + (d.endScale - d.scale) * smooth(0, 0.96, p));
     ship.position.copyFrom(d.position).scaleInPlace(1 - move);
     ship.position.z -= 10 * move;
     ship.rotationQuaternion = qz(-Math.sign(d.dx) * 0.32 * bank).multiply(

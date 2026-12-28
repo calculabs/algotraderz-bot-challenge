@@ -399,6 +399,7 @@ export function build() {
     fit: { scale: 0.37 },
     pivot: [0, 0],
     shield: [3.5, 3.6, 5.4],
-    previewPose: { yaw: -1.058, pitch: 0.197 },
+    // Surf the opposite stance in the showcase so the crest stays behind the rider.
+    previewPose: { yaw: 1.058, pitch: 0.197, mirrorX: true },
   };
 }
