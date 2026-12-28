@@ -97,7 +97,7 @@ test("published fallback is flagged and cannot cross a week or trading day", asy
   assert.equal(await orbitBoard({ ...io, schedule: { ...schedule, currentDay: 5 } }), null);
 });
 
-test("signed non-entrant can autocomplete, open and update a private reply only", async t => {
+test("a spectator can open a public report and another member can update it in place", async t => {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
   const env = { DISCORD_PUBLIC_KEY: publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex"),
     ROSTER: { get: async k => k === "roster:all" ? [] : k.startsWith("feed:") ?
@@ -109,7 +109,8 @@ test("signed non-entrant can autocomplete, open and update a private reply only"
   });
   const tasks = [];
   async function send(type, data, signed = true) {
-    const body = JSON.stringify({ type, data, application_id: "123", token: "private", member: {user:{id:"visitor"}} });
+    const body = JSON.stringify({ type, data, application_id: "123", token: type === 3 ? "click" : "open",
+      member: { user: { id: type === 3 ? "another-member" : "visitor" } } });
     const timestamp = String(Math.floor(Date.now()/1000));
     const headers = signed ? { "x-signature-ed25519": sign(null, Buffer.from(timestamp+body), privateKey).toString("hex"),
       "x-signature-timestamp": timestamp } : {};
@@ -122,17 +123,21 @@ test("signed non-entrant can autocomplete, open and update a private reply only"
   assert.equal(ac.type, 8);
   assert.equal(ac.data.choices.length, 1);
   assert.equal(edits.length, 0);
-  assert.deepEqual(await send(2, command()), { type: 5, data: { flags: 64 } });
+  assert.deepEqual(await send(2, command()), { type: 5 });
   await Promise.all(tasks);
   assert.match(contents(edits[0].body), /Awaiting launch/);
   assert.deepEqual(await send(3, {custom_id: controls(edits[0].body)[0].custom_id, values:[ac.data.choices[0].value]}), {type: 6});
   await Promise.all(tasks);
   assert.match(contents(edits[1].body), /Stealthscape/);
   assert.equal(edits.length, 2);
-  for (const edit of edits) {
+  for (const [i, edit] of edits.entries()) {
     assert.equal(edit.method, "PATCH");
-    assert.equal(edit.url, "https://discord.com/api/v10/webhooks/123/private/messages/@original");
+    assert.equal(edit.url, "https://discord.com/api/v10/webhooks/123/" + (i ? "click" : "open") + "/messages/@original");
+    assert.equal(edit.body.flags & 64, 0);
+    assert.deepEqual(edit.body.allowed_mentions, { parse: [] });
   }
+  const other = await send(2, { name: "leaderboard" });
+  assert.equal(other.data.flags, 64);
 });
 
 test("card artwork uses the ranked ship and escapes untrusted names without sending links", async () => {
@@ -152,7 +157,7 @@ test("card artwork uses the ranked ship and escapes untrusted names without send
   assert.match(cardHTML(duel.view, origin), /Toko<\/b> leads by 0.05 percentage points/);
 });
 
-test("image edits replace the previous attachment and retain private working controls", async t => {
+test("image edits replace the previous attachment and keep the shared controls", async t => {
   const { handleOrbit } = await import("../src/orbit-live.js");
   const edits = [], tasks = [], images = [];
   const io = { site, origin, browser: {}, schedule, roster: async () => { throw Error(); },
@@ -168,9 +173,11 @@ test("image edits replace the previous attachment and retain private working con
     await Promise.all(tasks);
     return response.json();
   }
-  assert.deepEqual(await send(2, command()), {type:5,data:{flags:64}});
+  assert.deepEqual(await send(2, command()), {type:5});
   const parseEdit = edit => JSON.parse(edit.body.get("payload_json"));
   const initial = parseEdit(edits[0]);
+  assert.equal(initial.flags & 64, 0);
+  assert.deepEqual(initial.allowed_mentions, { parse: [] });
   assert.equal(initial.components[0].items[0].media.url, "attachment://orbit.png");
   assert.equal(edits[0].body.get("files[0]").name, "orbit.png");
   assert.equal(initial.attachments.length, 1);

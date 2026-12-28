@@ -33,7 +33,7 @@ const REQUEST = { PING: 1, COMMAND: 2, COMPONENT: 3, AUTOCOMPLETE: 4 };
 const RESPONSE = { PONG: 1, MESSAGE: 4 };
 const EPHEMERAL = 64; // "only you can see this" flag — keeps management out of the channel
 
-// Every command reply is ephemeral so the channel never fills with join/leave noise.
+// Keep roster management private. /orbit handles its shared reports separately.
 const reply = (content) =>
   new Response(JSON.stringify({ type: RESPONSE.MESSAGE, data: { content, flags: EPHEMERAL } }), { headers: JSON_HEADERS });
 

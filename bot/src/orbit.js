@@ -4,7 +4,7 @@ import { catalog, designOf } from "../../src/fleet.mjs";
 import { fuelReserve, rankingFor } from "../../experiments/midnight-orbit/telemetry.mjs";
 
 export const orbitCommand = {
-  name: "orbit", description: "Private fleet standings, pilot cards and head-to-head stats",
+  name: "orbit", description: "Post a shared fleet report, pilot card or matchup that anyone in the channel can explore",
   options: [
     { type: 3, name: "pilot", description: "Search by pilot, slot or ship to open a card", autocomplete: true },
     { type: 3, name: "duel", description: "Compare against this ship (defaults to racing the leader)", autocomplete: true }

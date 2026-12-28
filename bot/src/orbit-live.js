@@ -77,7 +77,8 @@ async function respond(interaction, io) {
 }
 
 // Autocomplete does no score requests. Defer actual reports before the first
-// network call, then edit only the caller's private message, never the channel.
+// network call. A command creates a public reply. A component interaction from
+// any member updates that same message using the new interaction's token.
 export async function handleOrbit(interaction, ctx, io) {
   if (interaction.type === 4) {
     const roster = await deadline(participants(io), 1900).catch(() => null);
@@ -107,5 +108,5 @@ export async function handleOrbit(interaction, ctx, io) {
       console.warn("Orbit response failed");
     }
   })());
-  return Response.json(interaction.type === 3 ? { type: 6 } : { type: 5, data: { flags: 64 } });
+  return Response.json(interaction.type === 3 ? { type: 6 } : { type: 5 });
 }
