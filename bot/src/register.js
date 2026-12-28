@@ -9,6 +9,7 @@
 import { MAX_ACCOUNTS_PER_PERSON } from "../../src/roster.mjs";
 
 import { options, titleCase } from "../../src/fleet.mjs";
+import { orbitCommand } from "./orbit.js";
 
 const APP = process.env.DISCORD_APP_ID;
 const TOKEN = process.env.DISCORD_BOT_TOKEN;
@@ -23,6 +24,7 @@ if (!APP || !TOKEN) {
 const linkOption = { name: "link", description: "Paste your public TopstepX Stats share link, or leave blank for instructions", type: 3, required: false };
 
 const commands = [
+  orbitCommand,
   {
     name: "ship", description: "Customize your AlgoShip or view its current design",
     options: [
@@ -69,15 +71,16 @@ const endpoint = GUILD
   ? `https://discord.com/api/v10/applications/${APP}/guilds/${GUILD}/commands`
   : `https://discord.com/api/v10/applications/${APP}/commands`;
 
+const orbitOnly = process.argv.includes("--orbit-only");
 const res = await fetch(endpoint, {
-  method: "PUT", // PUT replaces the whole set — removed commands disappear cleanly
+  method: orbitOnly ? "POST" : "PUT", // POST upserts one command without replacing its siblings.
   headers: { authorization: `Bot ${TOKEN}`, "content-type": "application/json" },
-  body: JSON.stringify(commands)
+  body: JSON.stringify(orbitOnly ? orbitCommand : commands)
 });
 
 const body = await res.text();
 if (res.ok) {
-  console.log(`✓ Registered ${commands.length} commands ${GUILD ? `to guild ${GUILD} (instant)` : "globally (may take ~1h)"}.`);
+  console.log(`✓ Registered ${orbitOnly ? "/orbit" : commands.length + " commands"} ${GUILD ? `to guild ${GUILD} (instant)` : "globally (may take ~1h)"}.`);
 } else {
   console.error(`✗ Failed (${res.status}): ${body}`);
   process.exit(1);

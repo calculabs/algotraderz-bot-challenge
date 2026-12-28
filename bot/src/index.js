@@ -17,6 +17,7 @@
 // nobody is stuck all week on an account they reset over the weekend.
 //
 import { handleHangar, seedDesigns, currentDesign, equippedShip } from "./hangar.js";
+import { handleOrbit } from "./orbit-live.js";
 import { weekSchedule } from "../../src/calendar.mjs";
 import { MAX_ACCOUNTS_PER_PERSON } from "../../src/roster.mjs";
 import { computeMetrics, podiumOf } from "../../src/leaderboard.mjs";
@@ -28,7 +29,7 @@ const JSON_HEADERS = { "content-type": "application/json" };
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type" };
 
 // Discord interaction request types + response types.
-const REQUEST = { PING: 1, COMMAND: 2 };
+const REQUEST = { PING: 1, COMMAND: 2, COMPONENT: 3, AUTOCOMPLETE: 4 };
 const RESPONSE = { PONG: 1, MESSAGE: 4 };
 const EPHEMERAL = 64; // "only you can see this" flag — keeps management out of the channel
 
@@ -619,9 +620,9 @@ const siteBase = (env) => (env.SITE_URL || "https://calculabs.github.io/algotrad
 
 // Read the standings the site already publishes (CI keeps it current). After Friday's
 // close it holds the finished week until Sunday's reset.
-async function fetchStandings(env) {
+async function fetchStandings(env, signal) {
   try {
-    const res = await fetch(siteBase(env) + "data/leaderboard.json", { cf: { cacheTtl: 0 } });
+    const res = await fetch(siteBase(env) + "data/leaderboard.json", { cf: { cacheTtl: 0 }, signal });
     return res.ok ? await res.json() : null;
   } catch {
     return null;
@@ -989,6 +990,15 @@ export default {
     const interaction = JSON.parse(rawBody);
     if (interaction.type === REQUEST.PING) {
       return new Response(JSON.stringify({ type: RESPONSE.PONG }), { headers: JSON_HEADERS });
+    }
+    if (([REQUEST.COMMAND, REQUEST.AUTOCOMPLETE].includes(interaction.type) && interaction.data?.name === "orbit") ||
+        (interaction.type === REQUEST.COMPONENT && interaction.data?.custom_id?.startsWith("orbit:"))) {
+      return handleOrbit(interaction, ctx, {
+        site: siteBase(env), origin: url.origin, schedule: weekSchedule(), browser: env.ORBIT_BROWSER,
+        roster: sched => readRoster(env, sched), designs: () => seedDesigns(env),
+        snapshot: () => fetchStandings(env, AbortSignal.timeout(2000)),
+        feed: id => env.ROSTER.get(feedKey(id), "json")
+      });
     }
     if (interaction.type === REQUEST.COMMAND) {
       const handler = COMMANDS[interaction.data?.name];

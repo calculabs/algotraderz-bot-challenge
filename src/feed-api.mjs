@@ -36,7 +36,11 @@ export async function fetchFeed(id) {
 // Same object fetchAccountStats returns, scoped to the { start, end } window the way TopstepX
 // scopes /Statistics/daily by startTradeDay / endTradeDay.
 export async function fetchFeedStats(id, range) {
-  const doc = await fetchFeed(id);
+  return feedStats(id, range, await fetchFeed(id));
+}
+
+// The Worker already holds this document in KV. Avoid a fetch back to itself.
+export function feedStats(id, range, doc) {
   const start = Date.parse(range.start);
   const end = Date.parse(range.end);
   const inRange = (row) => {

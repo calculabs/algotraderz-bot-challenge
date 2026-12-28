@@ -1,12 +1,17 @@
 name = "algotraderz-bot"
 main = "src/index.js"
 compatibility_date = "2024-11-01"
+compatibility_flags = ["nodejs_compat"]
+browser = { binding = "ORBIT_BROWSER" }
 
 # Roster storage — one KV namespace. Create it once, then paste the id here:
 #   npx wrangler kv namespace create ROSTER
 kv_namespaces = [
   { binding = "ROSTER", id = "d620173d38e64bb9be2ce4a0643f747d" }
 ]
+
+[assets]
+directory = "./assets"
 
 [vars]
 # Your Discord application's PUBLIC KEY (Dev Portal → General Information). Not a

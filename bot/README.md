@@ -10,7 +10,25 @@ Discord  →  Cloudflare Worker (this)  →  KV roster
                     GitHub Pages site reads GET /roster and renders
 ```
 
-Traders manage themselves in the server:
+## Midnight Orbit reports
+
+Any member with permission to run server commands can use these private reports, including spectators.
+
+| Command | Report |
+| --- | --- |
+| `/orbit` | Weekly fleet. Switch to the session, sort by dollar P&L, expand the list or select a pilot. |
+| `/orbit pilot:Boba` | A single ship’s weekly rank, P&L, trades, fuel and daily results. Autocomplete matches pilot, ship or numbered slot. |
+| `/orbit pilot:Toko duel:Mochi` | Compare two entries. Change either ship or the scoring metric in the same reply. With only `duel`, the other side defaults to the highest available entry. |
+
+The Worker reads the eligible roster and public scores, reuses the board’s ranking and fuel calculations, and caches reports at the edge for up to 60 seconds. The timestamp is the collection time. Missing sources are flagged. If live collection fails or more than nine Topstep accounts would exceed the request budget, the Worker uses a labeled published snapshot for the same week and session. No matching snapshot means a retry prompt.
+
+The Worker uses its Cloudflare Browser Run binding to render a 1,200 px wide PNG. Each edit replaces the prior attachment in the private reply. Identical renders are cached for two minutes. The browser disconnects between clicks and expires after 25 seconds of inactivity. If rendering is unavailable, rate limited or Discord rejects the upload, the bot retains its interactive text report. Check [Browser Run limits](https://developers.cloudflare.com/browser-run/limits/) before rollout.
+
+The artwork in `assets/orbit` shows the nine signature models rendered from Midnight Orbit. Other designs use the fleet banner. Earth lights courtesy NASA Earth Observatory, Black Marble 2016, Joshua Stevens, Suomi NPP VIIRS data from Miguel Román, NASA GSFC.
+
+Deploy from `bot/` with the assets directory. With the registration environment below, `npm run register -- --orbit-only` upserts that single command. Run `node --test test/*.test.js` for local coverage.
+
+## Roster commands
 
 | Command | What it does |
 | --- | --- |
@@ -168,7 +186,7 @@ Nothing else: no Google/Firebase access, no hosting, no billing. The bot, its st
 
 ## Notes
 
-- **Interaction replies need no bot token** — they verify Discord's Ed25519 request signature with the public key and reply inline. The token (a secret) is only used to *register* commands and to *post* the weekly announcement.
+- **Interaction replies need no bot token** — they verify Discord's Ed25519 request signature with the public key. Orbit defers the response and edits the original private reply with the interaction token. The token (a secret) is only used to *register* commands and to *post* the weekly announcement.
 - **Cost:** $0. Cloudflare's free tier covers this comfortably; no Blaze/credit card like Cloud Functions would need.
 - **`/roster`** returns `[{ discordId, name, url, accountId, updatedAt }]` with `Access-Control-Allow-Origin: *`. The site reads `name` + `url`.
 - **Local dev:** `npm run dev` runs the Worker locally (`wrangler dev`); use a tunnel (e.g. `cloudflared`) if you want to point Discord at it during development.
