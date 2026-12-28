@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { seedDesigns } from "../src/hangar.js";
 import worker from "../src/index.js";
-import { aevumHull, tokoOwner, nightfallHull, designOf, recordKey, frostOwner, frostHull, infinityHull, sovereignHull, mochiOwner, mochiHull, patchHull, bobaHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, afterglowDefault, horizonDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
+import { aevumHull, waveOwner, waveHull, tokoOwner, nightfallHull, designOf, recordKey, frostOwner, frostHull, infinityHull, sovereignHull, mochiOwner, mochiHull, patchHull, bobaHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, afterglowDefault, horizonDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
 
 const alice = "111111111111111111", bob = "222222222222222222";
 const origin = "https://board.example";
@@ -312,6 +312,27 @@ for (const hull of [mochiHull, patchHull, bobaHull]) {
     assert.equal((await post("save", { ...save, target: alice, ship: custom }, token)).status, 400);
   });
 }
+
+test("BREAK.WAV defaults to ridingthewave slot 1 and preserves explicit ship choices", async t => {
+  const { post, store, user } = fixture(t, waveOwner);
+  store.delete("user:" + alice);
+  store.set("user:" + waveOwner, JSON.stringify({ ...user, name: "Renamed", discordId: waveOwner }));
+  const signIn = async () => (await post("login", login)).json();
+  const { token, accounts } = await signIn();
+  const custom = accounts[0].ship;
+  assert.equal(custom.hull, waveHull);
+  assert.equal(custom.engine, "lagoon");
+  assert.notEqual(accounts[1].ship.hull, waveHull);
+  assert(Object.hasOwn(hullsFor(waveOwner), waveHull));
+  assert(!Object.hasOwn(options.hull, waveHull));
+  assert(!Object.hasOwn(hullsFor(alice), waveHull));
+  assert.notEqual(designOf({ owner: alice, name: "ridingthewave", ship: custom }).hull, waveHull);
+  const first = { slot: 1, url: "first" };
+  assert.equal((await post("save", { ...first, ship }, token)).status, 200);
+  assert.deepEqual((await signIn()).accounts[0].ship, ship);
+  assert.equal((await post("save", { ...first, ship: { ...custom, engine: "rose" } }, token)).status, 200);
+  assert.deepEqual((await signIn()).accounts[0].ship, custom);
+});
 
 test("Nightfall defaults only on Toko's unpainted primary slot and honors saved hulls", async t => {
   const { post, store, user } = fixture(t, tokoOwner);

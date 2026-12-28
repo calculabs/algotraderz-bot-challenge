@@ -12,7 +12,7 @@ export const orbitCommand = {
 };
 
 const banners = new Set(["afterglow", "aevum", "nightwatch", "nightfall", "frost-infinity",
-  "glacial-sovereign", "patch", "mochi", "boba"]);
+  "glacial-sovereign", "patch", "mochi", "boba", "break-wav"]);
 const clean = s => String(s).replace(/[\p{C}\r\n]/gu, "").trim().slice(0, 42);
 const md = s => s.replace(/[\\*_~|`<>@\[\]()]/g, "\\$&");
 const fold = s => String(s).toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");

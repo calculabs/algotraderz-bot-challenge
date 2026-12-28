@@ -5,9 +5,9 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera.js';
 import { Camera } from '@babylonjs/core/Cameras/camera.js';
 
 import '@babylonjs/core/Culling/ray.js';
-import { skybox } from '../bab-sky.js';
+import { prepareSky, skybox } from '../bab-sky.js';
 
-export function showroom(
+export async function showroom(
   create,
   views,
   {
@@ -20,6 +20,8 @@ export function showroom(
     skyGrade,
   } = {},
 ) {
+  // Share the seeded sky across previews. skybox can still generate it synchronously.
+  const ready = prepareSky().catch(() => {});
   const canvas = document.querySelector('canvas'),
     engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false });
   const scene = new Scene(engine);
@@ -28,6 +30,7 @@ export function showroom(
   camera.setTarget(new Vector3(0, 0, -1));
   if (!perspective) camera.mode = Camera.ORTHOGRAPHIC_CAMERA;
   camera.minZ = 0.1;
+  await ready;
   const sky = skybox(scene, true, lens, skyGrade);
   const {
     ship,

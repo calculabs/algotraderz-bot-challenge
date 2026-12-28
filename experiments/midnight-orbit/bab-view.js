@@ -100,6 +100,7 @@ export function createViewer() {
     spinButton?.setAttribute('aria-pressed', String(on));
   }
   function setBoost(on, instant = false) {
+    if (on && !boosted && !reduced.matches) item?.roll?.();
     boosted = on;
     arrivalUntil = 0;
     if (instant) heat = manualLift = Number(on);
@@ -303,6 +304,7 @@ export function createViewer() {
     touches.clear();
     settle();
     const incoming = acquire(next);
+    home = incoming.model.previewPose ?? previewPose;
     const arrival = qx(home.pitch).multiply(qy(home.yaw));
     flight = {
       from: item,
@@ -600,9 +602,9 @@ export function createViewer() {
     output = host.closest('.display-case')?.querySelector('output');
     spinButton = host.closest('.display-case')?.querySelector('[data-view=spin]');
     boostButton = host.closest('.display-case')?.querySelector('[data-view=boost]');
-    home = output ? previewPose : editorPose;
     host.replaceChildren(canvas);
     item = acquire(next);
+    home = output ? (item.model.previewPose ?? previewPose) : editorPose;
     equipment(next);
     reset();
     if (prev) {

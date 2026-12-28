@@ -4,7 +4,7 @@ import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector.js';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera.js';
 import { finishes as materials } from '../../../src/fleet.mjs';
 import { createZandobot } from './render.js';
-import { skybox } from '../bab-sky.js';
+import { prepareSky, skybox } from '../bab-sky.js';
 
 const canvas = document.querySelector('canvas'),
   engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false });
@@ -13,7 +13,8 @@ scene.useRightHandedSystem = true;
 const camera = new FreeCamera('Showroom', Vector3.Zero(), scene);
 camera.setTarget(new Vector3(0, 0, -1));
 camera.minZ = 0.1;
-const sky = skybox(scene, true);
+const ready = prepareSky().catch(() => {});
+let sky;
 const {
   ship,
   model: { data },
@@ -67,7 +68,6 @@ const layers = finishes.slice(0, -1).map(({ text, value }, index) => {
   return { cam, stage };
 });
 const skyLayer = 0x10000000;
-scene.getMeshByName('orbit').layerMask = skyLayer;
 const allLayers = camera.layerMask | skyLayer;
 let comparing = false,
   selected = 'original';
@@ -276,4 +276,8 @@ if (Object.hasOwn(views, view)) {
   pitch = tilt;
   zoom = target;
 }
-engine.runRenderLoop(render);
+ready.then(() => {
+  sky = skybox(scene, true);
+  scene.getMeshByName('orbit').layerMask = skyLayer;
+  engine.runRenderLoop(render);
+});
