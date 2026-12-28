@@ -3,11 +3,8 @@ import { Camera } from '@babylonjs/core/Cameras/camera.js';
 import '@babylonjs/core/Culling/ray.js';
 import { hoverHeat, makeWorld } from './babylon.js';
 import { craftKey } from '../../src/fleet.mjs';
+import { viewerPose } from './viewer-pose.mjs';
 
-// The public preview lands at Mochi’s three-quarter angle. Keep the
-// steeper editor view for inspecting paint and canopy changes.
-const previewPose = { yaw: 0.68, pitch: 0.285 };
-const editorPose = { yaw: -0.78, pitch: 0.61 };
 const qx = (a) => Quaternion.RotationAxis(Vector3.Right(), a);
 const qy = (a) => Quaternion.RotationAxis(Vector3.Up(), a);
 const qz = (a) => Quaternion.RotationAxis(Vector3.Forward(), a);
@@ -53,15 +50,18 @@ export function createViewer() {
     (key, value) => key === 'cloudIntensity' ? undefined : value);
   function acquire(row) {
     const design = designKey(row);
+    let craft;
     if (spare?.design === design) {
-      const craft = spare;
+      craft = spare;
       spare = null;
       craft.setTelemetry(row);
       craft.ship.setEnabled(true);
-      return craft;
+    } else {
+      craft = w.create(row);
+      craft.design = design;
     }
-    const craft = w.create(row);
-    craft.design = design;
+    // A cached craft can move between the editor and the public showcase.
+    craft.home = viewerPose(craft.model, !!output);
     return craft;
   }
   // Only the public preview has interactive equipment. A cached craft
@@ -224,7 +224,7 @@ export function createViewer() {
   );
 
   function scaleCraft(craft, size) {
-    const x = output && craft.model.previewPose?.mirrorX ? -size : size;
+    const x = craft.home.mirrorX ? -size : size;
     craft.ship.scaling.set(x, size, size);
   }
   // Keep initial camera distance through the turn. Only widen for a wing
@@ -308,7 +308,7 @@ export function createViewer() {
     touches.clear();
     settle();
     const incoming = acquire(next);
-    home = incoming.model.previewPose ?? previewPose;
+    home = incoming.home;
     const arrival = qx(home.pitch).multiply(qy(home.yaw));
     flight = {
       from: item,
@@ -608,7 +608,7 @@ export function createViewer() {
     boostButton = host.closest('.display-case')?.querySelector('[data-view=boost]');
     host.replaceChildren(canvas);
     item = acquire(next);
-    home = output ? (item.model.previewPose ?? previewPose) : editorPose;
+    home = item.home;
     equipment(next);
     reset();
     if (prev) {
