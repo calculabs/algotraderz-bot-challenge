@@ -271,6 +271,25 @@ export async function boot(snapshot, weekend) {
       menu.append(b);
     }
   }
+  const sessionLabel = () =>
+    data.final || data.replay ? ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'][data.schedule.currentDay] : 'Today';
+  function plateResult(result, r) {
+    result.classList.add('plate-result');
+    const ranked = active(r);
+    const score = document.createElement('span');
+    score.textContent = ranked ? percent(r.return_pct) + '  ·  ' + cash(r.pnl) : status(r);
+    score.className = ranked ? tone(r.pnl) : 'warn';
+    result.replaceChildren(score);
+    // Keep no-trade, breach and feed warnings when there is no daily result.
+    if (r.source === 'error' || r.drawdown?.breached || !r.account_size || (!ranked && !r.today_trades)) return;
+    const day = document.createElement('span');
+    const amount = document.createElement('span');
+    amount.className = 'daily-cash';
+    amount.textContent = cash(r.today_pnl);
+    day.append(sessionLabel() + ' · ', amount);
+    day.className = tone(r.today_pnl);
+    result.append(day);
+  }
   function pilotInfo() {
     const r = rows[selected];
     weekend?.pilot(r, data, scoring, landed, inMainOrbit(), switchOrbit);
@@ -278,12 +297,12 @@ export async function boot(snapshot, weekend) {
     $('#hull').textContent = landed ? 'Hangar' : inMainOrbit() ? 'Main orbit' : 'Top three';
     $('#place').textContent = rankText(r);
     $('#readname').textContent = r.name;
-    $('#result').textContent = active(r) ? percent(r.return_pct) + '   ·   ' + cash(r.pnl) : status(r);
-    $('#result').className = active(r) ? tone(r.pnl) : 'warn';
+    plateResult($('#result'), r);
     $('#place').className = reserveTone(fuelReserve(r));
     readout.classList.toggle('leader', !landed && r.rank === 1);
-    readout.title = scoring.label + ' return and P&L · Click for full stats';
-    readout.setAttribute('aria-label', r.name + ', ' + $('#result').textContent + '. View stats');
+    readout.title = 'Click for full stats';
+    readout.setAttribute('aria-label', r.name + '. View stats');
+    readout.setAttribute('aria-describedby', 'result');
     for (const el of menu.children) el.setAttribute('aria-current', el.dataset.slot == selected);
   }
   const viewer = installFlightViewer(account);
@@ -374,7 +393,7 @@ export async function boot(snapshot, weekend) {
       item.append(dt, dd);
       metrics.append(item);
     }
-    const day = week ? data.final ? ['','Mon','Tue','Wed','Thu','Fri'][data.schedule.currentDay] + ' ' : 'Today’s ' : scoring.label + ' ';
+    const day = (week ? data.final || data.replay ? sessionLabel() : 'Today’s' : scoring.label) + ' ';
     function performance(period, pnl, pct) {
       stat(period + 'P&L', cash(pnl), tone(pnl));
       stat(period + 'return', percent(pct), tone(pct));
@@ -893,8 +912,7 @@ export async function boot(snapshot, weekend) {
     const suffix = r.name.match(/ #\d+$/)?.[0] || '';
     text.textContent = r.name.slice(0, r.name.length - suffix.length);
     name.append(rank, text, suffix);
-    result.textContent = active(r) ? percent(r.return_pct) + '  ·  ' + cash(r.pnl) : status(r);
-    result.className = active(r) ? tone(r.pnl) : 'warn';
+    plateResult(result, r);
     b.append(name, result);
     b.title = r.name + (wing ? ' • Take the lead camera' : ' • View stats');
     b.setAttribute('aria-current', id === selected);

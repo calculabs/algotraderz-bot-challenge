@@ -986,6 +986,22 @@ html:has(.flight-panel[open]) {
   margin-right: 8px;
   vertical-align: -1px;
 }
+/* Reserve both widths so switching to today's P&L cannot move a hover target. */
+.plate-result {
+  display: grid;
+}
+.plate-result > span {
+  grid-area: 1 / 1;
+}
+.daily-cash {
+  display: inline-block;
+  color: inherit;
+}
+button:not(.ignited) .plate-result > span + span,
+button.ignited .plate-result > span:first-child:not(:only-child) {
+  visibility: hidden;
+  opacity: 0;
+}
 #deck small,
 #wingmen small {
   font:
@@ -1178,7 +1194,7 @@ body.travelling #flight {
     font-size: 11px;
     padding: 3px 7px;
   }
-  #wingmen button small {
+  #wingmen button:not(.ignited) small {
     display: none;
   }
   #terminal strong {
@@ -1503,11 +1519,53 @@ body.exploring #deck button.readout {
   }
 }
 
+:is(#readout:not(.leader), #wingmen button, #deck button)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(#14344df2, #0b2443f2);
+  opacity: 0;
+}
+:is(#readout, #wingmen button, #deck button).ignited::before {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plate-result > span {
+    transition: opacity 120ms ease-out 60ms, visibility 0s 60ms;
+  }
+  button:not(.ignited) .plate-result > span + span,
+  button.ignited .plate-result > span:first-child:not(:only-child) {
+    transition: opacity 85ms ease-in, visibility 0s 85ms;
+  }
+  #deck button,
+  #wingmen button,
+  #readout:not(.fading) {
+    transition: opacity .45s, border-color .2s, box-shadow .24s, color .2s;
+  }
+  :is(#readout, #wingmen button, #deck button)::before {
+    transition: opacity .2s;
+  }
+  button.ignited .daily-cash {
+    animation: signal-lock 300ms ease-in-out 60ms;
+  }
+}
+/* A short CRT flicker on the real amount, with the label and card held steady. */
+@keyframes signal-lock {
+  0% {
+    transform: translateX(1px);
+    text-shadow: -2px 0 #66faffaa, 1px 0 #ff669988;
+  }
+  0%, 45% {
+    mask-image: repeating-linear-gradient(#000 0 2px, #0006 2px 3px);
+  }
+}
 #readout.ignited,
 #wingmen button.ignited,
 #deck button.ignited {
   border-color: #83ebff;
-  background: linear-gradient(#14344df2, #0b2443f2);
   box-shadow:
     0 0 19px #5fcdff6b,
     inset 0 0 16px #72c7ff15;
@@ -1663,7 +1721,7 @@ body.landed header {
 #deck.dense small {
   font-size: 10px;
 }
-body:not(.exploring) #deck.tight small {
+body:not(.exploring) #deck.tight button:not(.ignited) small {
   display: none;
 }
 #deck.tight em {
