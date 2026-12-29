@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { seedDesigns } from "../src/hangar.js";
 import worker from "../src/index.js";
-import { aevumHull, waveOwner, waveHull, tokoOwner, nightfallHull, designOf, recordKey, frostOwner, frostHull, infinityHull, sovereignHull, mochiOwner, mochiHull, patchHull, bobaHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, afterglowDefault, horizonDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
+import { aevumHull, waveOwner, waveHull, snailHull, tokoOwner, nightfallHull, designOf, recordKey, frostOwner, frostHull, infinityHull, sovereignHull, mochiOwner, mochiHull, patchHull, bobaHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, afterglowDefault, horizonDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
 
 const alice = "111111111111111111", bob = "222222222222222222";
 const origin = "https://board.example";
@@ -299,13 +299,13 @@ test("Pandacham gets Mochi, Patch and Boba in slot order, with independent opt-o
   assert(!Object.hasOwn(hullsFor(mochiOwner), frostHull));
 });
 
-for (const hull of [mochiHull, patchHull, bobaHull]) {
+for (const hull of [mochiHull, patchHull, bobaHull, waveHull, snailHull]) {
   test(`${hull} stays out of the public pool and cannot be equipped by name or on another pilot`, async t => {
     assert(!Object.hasOwn(options.hull, hull));
     const custom = { ...ship, hull };
     for (const owner of [alice, frostOwner, null]) {
       assert(!Object.hasOwn(hullsFor(owner), hull));
-      assert.notEqual(designOf({ owner, name: "Pandacham88888", ship: custom }).hull, hull);
+      assert.notEqual(designOf({ owner, name: [waveHull, snailHull].includes(hull) ? "ridingthewave" : "Pandacham88888", ship: custom }).hull, hull);
     }
     const { post } = fixture(t, manager);
     const { token } = await (await post("login", login)).json();
@@ -313,21 +313,29 @@ for (const hull of [mochiHull, patchHull, bobaHull]) {
   });
 }
 
-test("BREAK.WAV defaults to ridingthewave slot 1 and preserves explicit ship choices", async t => {
+test("Snailboat defaults to ridingthewave slot 1 and preserves explicit ship choices", async t => {
   const { post, store, user } = fixture(t, waveOwner);
   store.delete("user:" + alice);
   store.set("user:" + waveOwner, JSON.stringify({ ...user, name: "Renamed", discordId: waveOwner }));
   const signIn = async () => (await post("login", login)).json();
   const { token, accounts } = await signIn();
   const custom = accounts[0].ship;
-  assert.equal(custom.hull, waveHull);
+  assert.equal(custom.hull, snailHull);
   assert.equal(custom.engine, "lagoon");
+  assert.notEqual(accounts[1].ship.hull, snailHull);
+  assert.equal(hullsFor(waveOwner)[snailHull][0], "Snailboat");
+  assert(!Object.hasOwn(options.hull, snailHull));
+  assert(!Object.hasOwn(hullsFor(alice), snailHull));
+  assert.notEqual(designOf({ owner: alice, name: "ridingthewave", ship: custom }).hull, snailHull);
   assert.notEqual(accounts[1].ship.hull, waveHull);
-  assert(Object.hasOwn(hullsFor(waveOwner), waveHull));
+  assert.equal(hullsFor(waveOwner)[waveHull][0], "BREAK.WAV");
   assert(!Object.hasOwn(options.hull, waveHull));
   assert(!Object.hasOwn(hullsFor(alice), waveHull));
-  assert.notEqual(designOf({ owner: alice, name: "ridingthewave", ship: custom }).hull, waveHull);
   const first = { slot: 1, url: "first" };
+  const board = designOf({ owner: waveOwner, ship: { hull: waveHull } });
+  assert.notEqual(designOf({ owner: alice, name: "ridingthewave", ship: board }).hull, waveHull);
+  assert.equal((await post("save", { ...first, ship: board }, token)).status, 200);
+  assert.deepEqual((await signIn()).accounts[0].ship, board);
   assert.equal((await post("save", { ...first, ship }, token)).status, 200);
   assert.deepEqual((await signIn()).accounts[0].ship, ship);
   assert.equal((await post("save", { ...first, ship: { ...custom, engine: "rose" } }, token)).status, 200);

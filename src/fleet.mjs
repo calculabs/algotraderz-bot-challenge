@@ -19,6 +19,7 @@ export const isIceHull = hull => iceHulls.includes(hull);
 export const icePaint = (hull, key) => key === 'engine' || (key === 'canopy' && hull !== sovereignHull);
 export const waveOwner = '512516249507463169';
 export const waveHull = 'break-wav';
+export const snailHull = 'snailboat';
 export const tokoOwner = '277537751325343752';
 export const nightfallHull = 'nightfall';
 export const nightwatchOwner = '1071245860677099571';
@@ -31,7 +32,7 @@ const pandaHulls = [mochiHull, patchHull, bobaHull];
 export const pandaDefault = slot => pandaHulls[slot - 1] ?? mochiHull;
 export const isPandaHull = hull => pandaHulls.includes(hull);
 export const aevumHull = 'aevum';
-export const fixedFinish = hull => hull === waveHull || isPandaHull(hull) || hull === nightwatchHull || hull === nightfallHull || hull === aevumHull;
+export const fixedFinish = hull => hull === waveHull || hull === snailHull || isPandaHull(hull) || hull === nightwatchHull || hull === nightfallHull || hull === aevumHull;
 export const evolvingOwner = '854502644382695425';
 export const afterglowHull = 'afterglow';
 export const validCloudIntensity = (value) => Number.isInteger(value) && value >= 0 && value <= 10;
@@ -66,6 +67,7 @@ export const finishes = {
 export const catalog = {
   ...hulls,
   [waveHull]: ['BREAK.WAV', 'Signature AlgoShip', 'ridingthewave’s hydrofoil surfs a turquoise wave. Tap Boost to barrel roll and trace a waveform in the wake. Fixed finish.'],
+  [snailHull]: ['Snailboat', 'Signature AlgoShip', 'A pearl shell, vinyl shades and a shimmering wake. Boost to call four companions out of the bubbles. Fixed finish.'],
   [aevumHull]: ['Aevum', 'Signature AlgoShip', 'A city of pearl and gold built around a black hole. Boost sends a wave of light through the city. Fixed finish.'],
   [zandoHull]: ['Event Horizon', 'Signature AlgoShip', 'Swept wings, twin ion wakes and a rounded aft deck.'],
   [afterglowHull]: ['Stealthscape', 'Signature AlgoShip', 'Liquid wings, rolling clouds and twin comet trails.'],
@@ -79,7 +81,7 @@ export const catalog = {
   [frostHull]: ['Frost Helix', 'Signature AlgoShip', 'ChilledAffect’s crystal spirals and gold trim. Choose a canopy and engine color.'],
 };
 const afterglowFleet = { ...hulls, [afterglowHull]: catalog[afterglowHull] };
-const waveFleet = { ...hulls, [waveHull]: catalog[waveHull] };
+const waveFleet = { ...hulls, [waveHull]: catalog[waveHull], [snailHull]: catalog[snailHull] };
 const tokoFleet = { ...hulls, [nightfallHull]: catalog[nightfallHull] };
 const nightwatchFleet = { ...hulls, [nightwatchHull]: catalog[nightwatchHull] };
 const mochiFleet = { ...hulls, ...Object.fromEntries(pandaHulls.map(k => [k, catalog[k]])) };
@@ -189,6 +191,9 @@ export function designOf(row) {
   }
   if (row.owner === waveOwner && row.ship?.hull === waveHull) {
     Object.assign(design, { hull: waveHull, primary: 'pearl', accent: 'lagoon', lights: 'solar', engine: 'lagoon', canopy: 'amber', underbelly: 'obsidian' });
+  }
+  if (row.owner === waveOwner && row.ship?.hull === snailHull) {
+    Object.assign(design, { hull: snailHull, primary: 'pearl', accent: 'lagoon', lights: 'iris', engine: 'lagoon', canopy: 'violet', underbelly: 'petrol' });
   }
   if (row.owner === tokoOwner && row.ship?.hull === nightfallHull) {
     Object.assign(design, { hull: nightfallHull, primary: 'obsidian', accent: 'graphite', lights: 'iris', engine: 'iris', canopy: 'violet', underbelly: 'gunmetal' });

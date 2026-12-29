@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { viewerPose } from './viewer-pose.mjs';
+import { build as snailboat } from './snailboat/hull.js';
 import { build } from './break-wav/hull.js';
+
+test('Snailboat enters the showcase facing right with the shell behind the face', () => {
+  assert.deepEqual(viewerPose(snailboat(), true), { yaw: 1.106, pitch: 0.106, mirrorX: true });
+});
 
 test('both sides of a new ship land bow-right, preserving pitch and the visible side', () => {
   for (const yaw of [0.38, 1.2, Math.PI / 2]) {

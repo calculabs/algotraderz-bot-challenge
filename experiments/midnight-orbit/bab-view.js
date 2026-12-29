@@ -254,18 +254,20 @@ export function createViewer() {
       b = Math.min(b, -radius);
       top = Math.max(top, radius);
     }
+    // A growing formation needs to clear the controls as it spreads.
+    const { fitRevision } = craft.model;
     const opening = initial ?? { width: r - l, height: top - b };
     const ar = W / H,
       h =
         Math.max(
           opening.height / 0.55,
           opening.width / (ar * 0.73),
-          (r - l) / (ar * 0.82),
-          (top - b) / 0.8,
+          (r - l) / (ar * (fitRevision ? 0.74 : 0.82)),
+          (top - b) / (fitRevision ? 0.66 : 0.8),
         ) / zoom;
     const cx = (r + l) / 2,
       cy = (b + top) / 2;
-    return { cx, cy, h, opening };
+    return { cx, cy, h, opening, fitRevision };
   }
   // Use the same orthographic volume for both hulls. Each keeps its own
   // framing, even when the departing model was rotated or zoomed in.
@@ -551,6 +553,7 @@ export function createViewer() {
       yaw += 0.28 * dt;
       dirty = true;
     }
+    if (frame?.fitRevision !== item.model.fitRevision) dirty = true;
     if (dirty && !flight && !departure) orient();
     if (!reduced.matches) t += dt;
     last = now;

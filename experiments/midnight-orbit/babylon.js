@@ -14,6 +14,7 @@ import { createAfterglow } from './afterglow/render.js';
 import { createAevum } from './aevum/render.js';
 import { createNightfall } from './nightfall/render.js';
 import { createNightwatch } from './nightwatch/render.js';
+import { createSnailboat } from './snailboat/render.js';
 import { createBreakWav } from './break-wav/render.js';
 import { createBoba } from './boba/render.js';
 import { createPatch } from './patch/render.js';
@@ -23,7 +24,7 @@ import { createSovereign } from './sovereign/render.js';
 import { createFrost } from './frost/render.js';
 import lens from './event-horizon/lens.glsl';
 import { createZandobot } from './zandobot/render.js';
-import { options, designOf, frostHull, infinityHull, sovereignHull, mochiHull, patchHull, waveHull, bobaHull, aevumHull, nightfallHull, nightwatchHull, afterglowHull, zandoHull } from '../../src/fleet.mjs';
+import { options, designOf, frostHull, infinityHull, sovereignHull, mochiHull, patchHull, waveHull, snailHull, bobaHull, aevumHull, nightfallHull, nightwatchHull, afterglowHull, zandoHull } from '../../src/fleet.mjs';
 import { active, fuelReserve } from './telemetry.mjs';
 import fleet from './fleet.json';
 import { unpackMesh } from './fleet-codec.mjs';
@@ -213,6 +214,7 @@ export function makeWorld(canvas, exhibit = false) {
       d.hull === aevumHull ? createAevum(scene) :
       d.hull === nightfallHull ? createNightfall(scene) :
       d.hull === nightwatchHull ? createNightwatch(scene) :
+      d.hull === snailHull ? createSnailboat(scene) :
       d.hull === waveHull ? createBreakWav(scene, exhibit) :
       d.hull === bobaHull ? createBoba(scene) :
       d.hull === patchHull ? createPatch(scene) :

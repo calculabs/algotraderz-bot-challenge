@@ -15,8 +15,8 @@ export async function buildPreview(folder, file, { name, pilot, icon, extra = ''
   const html = readFileSync(new URL('index.html', import.meta.url), 'utf8')
     .replaceAll('{{name}}', name)
     .replace('{{title}}', name.toUpperCase())
-    .replaceAll('{{pilot}}', pilot)
-    .replace('{{icon}}', icon)
+    .replace('{{pilotTitle}}', pilot ? ` · ${pilot}` : '')
+    .replace('{{pilotLabel}}', pilot ? `<small>${icon ?? ''}${pilot}</small>` : '')
     .replace('{{extra}}', extra)
     .replace('{{style}}', style)
     .replace(
