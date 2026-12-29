@@ -14,7 +14,8 @@ export const frostOwner = '406645256063418383';
 export const frostHull = 'frost-helix';
 export const infinityHull = 'frost-infinity';
 export const sovereignHull = 'glacial-sovereign';
-const iceHulls = [frostHull, infinityHull, sovereignHull];
+export const sedoniaHull = 'sedonia';
+const iceHulls = [frostHull, infinityHull, sovereignHull, sedoniaHull];
 export const isIceHull = hull => iceHulls.includes(hull);
 export const icePaint = (hull, key) => key === 'engine' || (key === 'canopy' && hull !== sovereignHull);
 export const waveOwner = '512516249507463169';
@@ -78,6 +79,7 @@ export const catalog = {
   [bobaHull]: ['Boba', 'Signature AlgoShip', 'Pandacham’s bubble tea ship. Boost makes the pilot smile and sends pearls flying from the spinning straw. Fixed finish.'],
   [infinityHull]: ['Frost Infinity', 'Signature AlgoShip', 'Twin rings orbit a crystal core. Boost aligns the rings for flight.'],
   [sovereignHull]: ['Glacial Sovereign', 'Signature AlgoShip', 'An ice carrier with a gold spiral deck. Launch six escorts from its AlgoShip viewer.'],
+  [sedoniaHull]: ['Sedonia', 'Signature AlgoShip', 'A city of ice with five pairs of crystal crescents. Boost to launch three shuttles.'],
   [frostHull]: ['Frost Helix', 'Signature AlgoShip', 'ChilledAffect’s crystal spirals and gold trim. Choose a canopy and engine color.'],
 };
 const afterglowFleet = { ...hulls, [afterglowHull]: catalog[afterglowHull] };

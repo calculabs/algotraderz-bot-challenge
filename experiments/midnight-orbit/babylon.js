@@ -20,11 +20,12 @@ import { createBoba } from './boba/render.js';
 import { createPatch } from './patch/render.js';
 import { createMochi } from './mochi/render.js';
 import { createInfinity } from './infinity/render.js';
+import { createSedonia } from './sedonia/render.js';
 import { createSovereign } from './sovereign/render.js';
 import { createFrost } from './frost/render.js';
 import lens from './event-horizon/lens.glsl';
 import { createZandobot } from './zandobot/render.js';
-import { options, designOf, frostHull, infinityHull, sovereignHull, mochiHull, patchHull, waveHull, snailHull, bobaHull, aevumHull, nightfallHull, nightwatchHull, afterglowHull, zandoHull } from '../../src/fleet.mjs';
+import { options, designOf, frostHull, infinityHull, sovereignHull, sedoniaHull, mochiHull, patchHull, waveHull, snailHull, bobaHull, aevumHull, nightfallHull, nightwatchHull, afterglowHull, zandoHull } from '../../src/fleet.mjs';
 import { active, fuelReserve } from './telemetry.mjs';
 import fleet from './fleet.json';
 import { unpackMesh } from './fleet-codec.mjs';
@@ -220,6 +221,7 @@ export function makeWorld(canvas, exhibit = false) {
       d.hull === patchHull ? createPatch(scene) :
       d.hull === mochiHull ? createMochi(scene) :
       d.hull === infinityHull ? createInfinity(scene, d) :
+      d.hull === sedoniaHull ? createSedonia(scene, d) :
       d.hull === sovereignHull ? createSovereign(scene, d) :
       d.hull === frostHull ? createFrost(scene, d) : standard(d, row);
     const fuel = hex(options.engine[d.engine]).toLinearSpace();
