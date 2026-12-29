@@ -39,7 +39,7 @@ void main(){
  vec3 c;
  if(metal< -5.5){
    c=vec3(1.,.72,.365)+snow*(.18*flow+.13*sin(time*1.5+local.z*24.));
- }else if(metal< -3.5 || (metal>=-.5 && metal<1.5)){
+ }else if(metal< -2.5 || (metal>=-.5 && metal<1.5)){
    vec3 a=abs(surface);
    vec2 uv=a.y>max(a.x,a.z)?local.xz:a.x>a.z?local.zy:local.xy;
    float mist=.55*noise(uv*8.+r.xy*.35)+.3*noise(uv*18.)+.15*noise(uv*71.);
@@ -55,14 +55,14 @@ void main(){
    c+=vec3(.5,.765,1.)*(.53*vein.x+.28*inner.x+.28*rim+.51*glare+(.05+.135*crystal)*seam);
    c+=snow*streak(r.x+r.y*.4+.62,26.)*.48;
    c+=ice*surge*.13+ice*flow*(.38+crystal*.47);
- }else if(metal< -2.5){
-   // Read from bow to stern on starboard and reverse on port.
-   vec2 uv=vec2(.5-sign(local.x)*(local.z-2.48)/2.28,.5-(local.y-.04)/.495);
-   vec2 mark=texture2D(insignia,clamp(uv,0.,1.)).rg;
-   vec2 vein=fissure(local.zy*4.3);
-   float border=smoothstep(.65,1.,abs(local.z-2.48));
-   c=vec3(.006,.019,.062)+ice*(.083*lit+.14*glare+.073*noise(local.zy*11.)+.045*vein.y+border*(.13+.38*vein.x));
-   c+=ice*mark.g*(.52+.35*surge)+snow*mark.r*1.23;
+   if(metal > -3.5 && metal < -2.5){
+     // The same faceted armor continues underneath the inlaid snowflake on both flanks.
+     vec2 p=local.zy-vec2(2.48,.044);
+     vec2 mark=texture2D(insignia,clamp(.5+p/.64,0.,1.)).rg;
+     float core=1.-smoothstep(.19,.62,length(p));
+     c*=.76-.55*core;
+     c+=ice*mark.g*(.62+.35*surge)+snow*mark.r*1.23;
+   }
  }else if(metal< -1.5){
    vec2 facade=vec2((local.x+.73*local.z)*67.,local.y*61.);
    float floors=step(.37,fract(facade.y))*step(.59,noise(floor(facade)+.5));

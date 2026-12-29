@@ -22,18 +22,17 @@ const model = cachedHull(hullKey, () => {
 // Two channels encode the white enamel and the light diffusing into the ice.
 function crest(scene) {
   const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 224;
+  const size = 256;
+  canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, 1024, 224);
+  ctx.fillRect(0, 0, size, size);
   ctx.shadowColor = '#0f0';
   ctx.shadowBlur = 18;
-  ctx.fillStyle = ctx.strokeStyle = '#ff0';
-  ctx.lineWidth = 8;
+  ctx.strokeStyle = '#ff0';
+  ctx.lineWidth = 8.5;
   ctx.lineCap = 'round';
-  ctx.save();
-  ctx.translate(172, 112);
+  ctx.translate(size / 2, size / 2);
   ctx.beginPath();
   for (let j = 0; j < 6; j++) {
     ctx.moveTo(0, 0);
@@ -46,13 +45,10 @@ function crest(scene) {
     ctx.rotate(Math.PI / 3);
   }
   ctx.stroke();
-  ctx.restore();
-  ctx.font = 'italic 500 114px Arial, sans-serif';
-  ctx.fillText('ChilledAffect', 307, 151, 646);
   const texture = RawTexture.CreateRGBATexture(
-    new Uint8Array(ctx.getImageData(0, 0, 1024, 224).data.buffer),
-    1024,
-    224,
+    new Uint8Array(ctx.getImageData(0, 0, size, size).data.buffer),
+    size,
+    size,
     scene,
     true,
     false,

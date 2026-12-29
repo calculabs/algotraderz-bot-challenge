@@ -273,7 +273,14 @@ export function sedoniaHull() {
       0.057,
     );
     line(shield[2], shield[3], 0.01, gold);
-    glimmer(v(s * 1.064, 0.044, 3.19), 1.05, 2, 0.46);
+    // Fine gold inlays follow the bevels, leaving the central crystal clear.
+    for (const [top, bottom] of [[0, 3], [1, 2]]) {
+      const corner = mix(shield[top], shield[bottom], 0.24);
+      const end = mix(corner, shield[1 - top], 0.33);
+      line(corner, end, 0.006, brass);
+      line(corner, mix(corner, end, 0.37), 0.0065, gold);
+    }
+    glimmer(v(s * 1.064, 0.044, 2.48), 1.05, 2, 0.46);
     for (const [z, dir] of [
       [1.02, 1],
       [3.96, -1],
