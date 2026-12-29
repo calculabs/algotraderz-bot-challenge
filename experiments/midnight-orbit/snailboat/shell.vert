@@ -15,8 +15,6 @@ varying vec3 N,local;
 uniform float headYaw;
 #ifdef COMPANION
 uniform vec2 duet;
-#else
-uniform vec2 expression;
 #endif
 #endif
 void main(){
@@ -39,23 +37,10 @@ void main(){
  vec3 n=normal;
  int m=int(uv.x+.5);
  if(m==13){
-   // Blend three contours in face space before wrapping them onto the cheek.
-   vec2 across=vec2(.625,.781);
-   float x=clamp(2.*dot(p.xz+vec2(2.86,0.),across)/dot(across,across),-1.,1.);
-   float v=uv.y, arc=max(0.,1.-x*x);
-   vec2 smile=vec2(.47*x+.043,-1.016+.126*x*x+.064*x+.018*sin(4.*x)+.069*(v-.5)*pow(arc,.56));
-   vec2 mouth=smile;
-   #ifndef COMPANION
-   vec2 whistle=vec2(.145*x,-1.049+.165*(2.*v-1.)*sqrt(arc));
-   float drop=.31+.029*headYaw;
-   vec2 grin=vec2(.539*x,-.96+.11*x*x+.024*x-drop*(1.-v)*pow(arc,.9));
-   mouth+=(whistle-smile)*expression.x+(grin-smile)*expression.y;
-   #endif
-   vec2 cheek=(mouth+vec2(0.,.595))/vec2(1.13,1.055);
-   float z=.44+1.04*sqrt(1.-dot(cheek,cheek));
-   z+=.009+.009*arc*smoothstep(.65,1.,abs(2.*v-1.));
-   p=vec3(-2.86+.625*mouth.x-.781*z,mouth.y,.781*mouth.x+.625*z);
-   local=vec3(x,v,mouth.y);
+   // Lift only the curled end on boost, following the rounded face.
+   float lift=.042*boost*smoothstep(.48,1.,uv.y);
+   p.y+=lift;
+   p.xz+=vec2(-.781,.625)*(.37*lift);
  }
  if(m==14||m==9||m==10){
    float h=smoothstep(.5,2.72,p.y);
