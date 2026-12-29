@@ -114,7 +114,18 @@ void main(){
    gloss=.041;
    add=vec3(.89,.724,.497)*edge*(.32+.42*grain);
    if(m!=9 && f>.44&&grain>.96)add+=.47*vec3(1.,.69,.23);
- }else if(m==10||m==13){base=vec3(.055,.023,.041);gloss=m==10?.41:.042;}
+ }else if(m==10){base=vec3(.055,.023,.041);gloss=.41;}
+ else if(m==13){
+   // Plum shadow and a small coral tongue revealed as the jaw drops.
+   float x=p.x;
+   vec3 c=mix(vec3(.17,.028,.082),vec3(.028,.006,.058),smoothstep(.05,.76,u));
+   float tip=.37-.99*x*x-.043*beam(x+.025,.115);
+   float tongue=smoothstep(1.09,1.21,-p.z)*(1.-smoothstep(tip-.016,tip+.016,u));
+   c=mix(c,mix(vec3(.68,.068,.21),vec3(1.,.36,.49),smoothstep(.02,.31,u)),tongue);
+   c*=.57+.43*smoothstep(.015,.13,u);
+   c+=vec3(.22,.9,.86)*.59*beam(u-.044,.035)*beam(x-.14,.52);
+   gl_FragColor=vec4(c,1.);return;
+ }
  else if(m==11){
    base=vec3(.065,.57,1.)*(.54+.65*grain);gloss=.4;
    add+=vec3(.52,.83,1.)*(step(.899,grain)+edge*.42);

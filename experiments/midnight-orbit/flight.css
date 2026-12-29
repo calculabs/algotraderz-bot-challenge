@@ -234,6 +234,7 @@ html:has(.flight-panel[open]) {
 .featured .flight-header {
   align-self: start;
   padding: var(--gutter);
+  padding-right: calc(var(--gutter) + 125px);
   gap: 20px;
   pointer-events: none;
   z-index: 1;
@@ -270,6 +271,25 @@ html:has(.flight-panel[open]) {
   overflow: hidden;
   background: radial-gradient(ellipse at 50% 56%, #142844, #050913 72%);
 }
+#copyShip:not([hidden]) {
+  position: absolute;
+  top: var(--gutter);
+  right: var(--gutter);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 110px;
+  height: 36px;
+  background: #08142394;
+  border: 1px solid #b3d3f640;
+  border-radius: 18px;
+  font: 600 13px/1 system-ui;
+  color: #e2ecff;
+}
+#copyShip svg { width: 17px; height: 17px; }
+#copyShip:is(:hover,:focus-visible) { color: #90e4ff; border-color: currentColor; }
 .display-case .ship-view {
   inset: 0;
 }
@@ -516,8 +536,15 @@ html:has(.flight-panel[open]) {
   }
   .featured .flight-header {
     gap: 12px;
-    padding-right: 62px;
+    padding-right: calc(var(--gutter) + 89px);
   }
+  #copyShip:not([hidden]) {
+    right: calc(var(--gutter) + 43px);
+    width: 36px;
+    padding: 0;
+  }
+  #copyShip span { position: absolute; top: 41px; font-size: 11px; white-space: nowrap; }
+  #copyShip[aria-label="Copy link"] span { display: none; }
   .featured .flight-header h2 {
     font-size: clamp(23px, 5vw, 36px);
   }
@@ -653,7 +680,7 @@ html:has(.flight-panel[open]) {
     grid-template-rows: minmax(300px, 1fr);
   }
   .featured .flight-header {
-    padding-right: 12px;
+    padding-right: 98px;
   }
   .featured .flight-header h2 {
     font-size: 24px;
@@ -864,7 +891,7 @@ html:has(.flight-panel[open]) {
 @media (max-width: 370px) and (orientation: portrait) {
   .featured .flight-header {
     gap: 8px;
-    padding-right: 52px;
+    padding-right: 97px;
   }
   .featured .flight-header h2 {
     font-size: 18px;
@@ -1663,7 +1690,7 @@ body:not(.exploring) #deck.tight small {
   overflow: visible;
   background: none;
 }
-.boarding :is(.flight-header, .flight-readouts, .cycle, .model-info),
+.boarding :is(.flight-header, .flight-readouts, .cycle, .model-info, #copyShip),
 .boarding .display-case::after {
   opacity: var(--arrival);
 }

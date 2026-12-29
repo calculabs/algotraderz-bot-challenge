@@ -1,3 +1,4 @@
+import { linkedShip, shipHash } from './ship-link.mjs';
 import { createOrbitCamera, orbitView } from './orbit-camera.mjs';
 import { orbitTransfer, flyTransfer } from './orbit-transfer.mjs';
 import { soundtrack } from './soundtrack.mjs';
@@ -33,8 +34,10 @@ export async function boot(snapshot, weekend) {
   indexRows();
   let sortMetric = PRODUCTION ? null : 'week_pnl';
   const opening = levels(ranking, sortMetric, data.challenge?.podiumMaxPerPerson);
+  const linked = PRODUCTION ? linkedShip(location.hash, rows) : undefined;
   const startOnDeck =
     !opening.orbit.length ||
+    (linked && opening.hangar.includes(linked.id)) ||
     (opening.hangar.length > 0 && ['#hangar', '#launch'].includes(location.hash));
   const visible = startOnDeck ? opening.hangar : opening.orbit;
   // Build just the visible formation while the sky and standard hulls unpack.
@@ -309,7 +312,38 @@ export async function boot(snapshot, weekend) {
     meter.setAttribute('aria-valuetext', label + ', ' + text + ' remaining');
     meter.title = 'Room to limit as a share of the weekly loss limit. Low below 25%, critical below 10%.';
   }
+  const copyShip = $('#copyShip');
+  copyShip.hidden = !PRODUCTION;
+  const priorHash = location.hash.startsWith('#ship') ? '' : location.hash;
+  let feedbackTimer;
+  function copyLabel(text) {
+    copyShip.querySelector('span').textContent = text;
+    copyShip.setAttribute('aria-label', text);
+  }
+  copyShip.onclick = async () => {
+    if (!preview) return;
+    const link = new URL(location.pathname, location.origin);
+    link.hash = shipHash(preview, rows);
+    const current = preview;
+    try {
+      await navigator.clipboard.writeText(link.href);
+      if (preview !== current) return;
+      clearTimeout(feedbackTimer);
+      copyLabel('Copied!');
+      feedbackTimer = setTimeout(() => copyLabel('Copy link'), 1800);
+    } catch {
+      window.prompt('Copy this ship link', link.href);
+    }
+  };
   function fillDetails(r, origin) {
+    if (PRODUCTION) {
+      const hash = shipHash(r, rows);
+      if (location.hash !== hash) history.replaceState(history.state, '', hash);
+    }
+    if (preview?.url !== r.url) {
+      clearTimeout(feedbackTimer);
+      copyLabel('Copy link');
+    }
     preview = r;
     const dd = r.drawdown,
       valid = r.source !== 'error',
@@ -446,6 +480,9 @@ export async function boot(snapshot, weekend) {
   }
   account.addEventListener('close', () => {
     if (account.open) return;
+    if (PRODUCTION && location.hash.startsWith('#ship/')) {
+      history.replaceState(history.state, '', location.pathname + location.search + priorHash);
+    }
     preview = null;
     cycling = false;
     queuedSteps = 0;
@@ -1648,7 +1685,7 @@ export async function boot(snapshot, weekend) {
     angle = 1;
     setCamera(1);
   }
-  selected = visible[0];
+  selected = linked?.id ?? visible[0];
   layout();
   descent = landed ? 1 : 0;
   document.body.classList.remove('travelling');
@@ -1726,17 +1763,32 @@ export async function boot(snapshot, weekend) {
     if (!prepareReturn) world.scene.render();
   }
   world.engine.runRenderLoop(() => render(performance.now()));
-  // Let a local preview link open directly to the showcase.
-  if (location.hash === '#ship') requestAnimationFrame(() => details(false));
+  function inspect(url) {
+    const target = rows.find((r) => r.url === url);
+    if (!target) return;
+    select(target.id, true);
+    descent = landed ? 1 : 0;
+    details(false);
+  }
+  function openLinkedShip() {
+    if (location.hash === '#ship') return details(false);
+    if (!PRODUCTION) return;
+    if (!location.hash.startsWith('#ship/')) {
+      if (account.open) account.close();
+      return;
+    }
+    const target = linkedShip(location.hash, rows);
+    if (target) inspect(target.url);
+    else {
+      if (account.open) account.close();
+      announce('Ship unavailable in the current fleet');
+    }
+  }
+  if (location.hash.startsWith('#ship')) requestAnimationFrame(openLinkedShip);
+  window.addEventListener('hashchange', openLinkedShip);
 
   return {
     apply,
-    inspect(url) {
-      const target = rows.find((r) => r.url === url);
-      if (!target) return;
-      select(target.id, true);
-      descent = landed ? 1 : 0;
-      details(false);
-    },
+    inspect,
   };
 }

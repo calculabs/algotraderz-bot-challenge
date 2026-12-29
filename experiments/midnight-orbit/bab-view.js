@@ -227,6 +227,11 @@ export function createViewer() {
     const x = craft.home.mirrorX ? -size : size;
     craft.ship.scaling.set(x, size, size);
   }
+  function prepareArrival(craft, row, entering) {
+    craft.model.formation?.prepareArrival(
+      Boolean(entering && !reduced.matches && !row.drawdown?.breached && row.source !== 'error'),
+    );
+  }
   // Keep initial camera distance through the turn. Only widen for a wing
   // that would otherwise leave the safe area. Exhaust never affects framing.
   function fit(craft, rotation, initial, zoom) {
@@ -234,7 +239,8 @@ export function createViewer() {
     scaleCraft(craft, 1);
     s.rotationQuaternion = rotation;
     const mat = s.computeWorldMatrix(true).m,
-      pts = craft.model.fitPositions ?? craft.model.data.positions;
+      formation = craft.model.formation,
+      pts = formation?.solo ?? craft.model.fitPositions ?? craft.model.data.positions;
     let l = 99,
       r = -99,
       b = 99,
@@ -254,20 +260,47 @@ export function createViewer() {
       b = Math.min(b, -radius);
       top = Math.max(top, radius);
     }
-    // A growing formation needs to clear the controls as it spreads.
-    const { fitRevision } = craft.model;
     const opening = initial ?? { width: r - l, height: top - b };
     const ar = W / H,
       h =
         Math.max(
           opening.height / 0.55,
           opening.width / (ar * 0.73),
-          (r - l) / (ar * (fitRevision ? 0.74 : 0.82)),
-          (top - b) / (fitRevision ? 0.66 : 0.8),
+          (r - l) / (ar * (formation ? 0.74 : 0.82)),
+          (top - b) / (formation ? 0.66 : 0.8),
         ) / zoom;
     const cx = (r + l) / 2,
       cy = (b + top) / 2;
-    return { cx, cy, h, opening, fitRevision };
+    const solo = { cx, cy, h, opening };
+    if (!formation) return solo;
+    // Fit both views once per angle. Interpolate the camera itself so a
+    // different corner becoming the widest point can't kick the zoom.
+    for (const p of formation.corners) {
+      const x = p.x * mat[0] + p.y * mat[4] + p.z * mat[8];
+      const y = p.x * mat[1] + p.y * mat[5] + p.z * mat[9];
+      l = Math.min(l, x);
+      r = Math.max(r, x);
+      b = Math.min(b, y);
+      top = Math.max(top, y);
+    }
+    solo.wide = {
+      cx: (r + l) / 2,
+      cy: (b + top) / 2,
+      h: Math.max(h, (r - l) / (ar * 0.74 * zoom), (top - b) / (0.66 * zoom)),
+    };
+    return solo;
+  }
+  function cameraFrame(craft, solo) {
+    if (!solo.wide) return solo;
+    const mix = craft.model.formation.mix;
+    const wide = solo.wide;
+    if (mix === 0) return solo;
+    if (mix === 1) return wide;
+    return {
+      cx: solo.cx + mix * (wide.cx - solo.cx),
+      cy: solo.cy + mix * (wide.cy - solo.cy),
+      h: solo.h + mix * (wide.h - solo.h),
+    };
   }
   // Use the same orthographic volume for both hulls. Each keeps its own
   // framing, even when the departing model was rotated or zoomed in.
@@ -310,6 +343,7 @@ export function createViewer() {
     touches.clear();
     settle();
     const incoming = acquire(next);
+    prepareArrival(incoming, next, true);
     home = incoming.home;
     const arrival = qx(home.pitch).multiply(qy(home.yaw));
     flight = {
@@ -321,7 +355,7 @@ export function createViewer() {
       next,
       elapsed: 0,
       fromPose: item.ship.rotationQuaternion.clone(),
-      fromFrame: frame,
+      fromFrame: cameraFrame(item, frame),
       fromPitch: pitch,
       fromYaw: yaw,
       arrival,
@@ -374,7 +408,7 @@ export function createViewer() {
     const arrivalScale = 0.38 + 0.48 * enter + 0.14 * smooth(0.43, 1, p);
     place(
       f.to,
-      f.toFrame,
+      cameraFrame(f.to, f.toFrame),
       bank,
       side * (0.6 * aspect + 0.5) * (1 - enter),
       -0.14 * (1 - enter) + 0.046 * Math.sin(Math.PI * enter),
@@ -509,18 +543,18 @@ export function createViewer() {
       Quaternion.Slerp(e.pose, rested(pose, disabled), turn),
     );
     // Translate the transparent canvas as the hull crosses the stats rail.
-    // Its final pixels per model unit are H / frame.h.
-    const size = ((e.scale * frame.h) / H) * (1 - move) + 0.9 * move + 0.1 * smooth(0.48, 1, p);
+    const shot = cameraFrame(item, frame);
+    const size = ((e.scale * shot.h) / H) * (1 - move) + 0.9 * move + 0.1 * smooth(0.48, 1, p);
     const x = e.dx * (1 - move);
     const y = e.dy * (1 - move) - H * 0.092 * lift;
     host.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
     e.dialog.style.setProperty('--arrival', smooth(0.32, 0.91, p));
     place(
       item,
-      frame,
+      shot,
       rotation,
-      ((1 - move) * size * frame.cx) / frame.h,
-      ((1 - move) * size * frame.cy) / frame.h,
+      ((1 - move) * size * shot.cx) / shot.h,
+      ((1 - move) * size * shot.cy) / shot.h,
       0,
       size,
       bob * move,
@@ -553,7 +587,6 @@ export function createViewer() {
       yaw += 0.28 * dt;
       dirty = true;
     }
-    if (frame?.fitRevision !== item.model.fitRevision) dirty = true;
     if (dirty && !flight && !departure) orient();
     if (!reduced.matches) t += dt;
     last = now;
@@ -568,7 +601,7 @@ export function createViewer() {
       manualLift = reduced.matches ? 0 : hoverHeat(manualLift, boosted, dt, false);
       const rotation = rested(pose, disabled);
       const attitude = manualLift ? rotation.multiply(qx(-0.095 * manualLift)) : rotation;
-      place(item, frame, attitude, 0, 0.025 * manualLift, 0, 1, bob, pitch, heat);
+      place(item, cameraFrame(item, frame), attitude, 0, 0.025 * manualLift, 0, 1, bob, pitch, heat);
       w.sky(W / H, t, 0, t, Math.sin(yaw - home.yaw), -Math.sin(pitch - home.pitch), 1);
     }
     w.scene.render();
@@ -611,6 +644,7 @@ export function createViewer() {
     boostButton = host.closest('.display-case')?.querySelector('[data-view=boost]');
     host.replaceChildren(canvas);
     item = acquire(next);
+    prepareArrival(item, next, origin);
     home = item.home;
     equipment(next);
     reset();

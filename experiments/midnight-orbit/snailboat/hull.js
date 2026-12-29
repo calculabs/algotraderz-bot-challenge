@@ -109,18 +109,14 @@ function snail(b) {
     );
   }
   oval(b, cloth, v(0, -1.502, 0.852), 0.252, 0.218, 0.212, (t) => 0.31 * t, head);
-  // Inlaid smile, with dimples and a rounded lower lip.
-  const mouth = (t) => {
-    const x = t * 2 - 1;
-    return face(x * 0.48, -0.99 + 0.121 * x * x + 0.027 * x, 0.012);
-  };
-  b.pipe(lip, 56, mouth, (t) => 0.047 * sin(PI * t) ** 0.65, 12);
-  b.pipe(
-    skin,
-    56,
-    (t) => mouth(t).add(v(0.018, -0.055, 0)),
-    (t) => 0.033 * sin(PI * t),
-    10,
+  // A single curved patch. Keep the sides sampled densely for the round
+  // whistling pose, and carry the lower-to-upper lip coordinate in UV.y.
+  b.sheet(
+    lip,
+    64,
+    16,
+    (t, u) => face(-0.5 * cos(PI * t), -1.14 + 0.28 * u, 0.01),
+    (_, u) => u,
   );
   glasses(b);
 }

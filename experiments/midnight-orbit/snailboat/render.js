@@ -208,7 +208,7 @@ export function createSnailboat(scene) {
       { vertexSource, fragmentSource },
       {
         attributes: ['position', 'uv', mode === 2 ? 'color' : 'normal'],
-        uniforms: ['world', 'viewProjection', 'motion', 'headYaw'],
+        uniforms: ['world', 'viewProjection', 'motion', 'headYaw', 'expression'],
         defines: mode === 2 ? ['#define LIGHTS'] : [],
         needAlphaBlending: mode > 0,
       },
@@ -230,6 +230,7 @@ export function createSnailboat(scene) {
   mesh('Opal foot', model.water, 1).parent = ship;
   mesh('Opal wake', model.light, 2).parent = ship;
   const motion = new Vector3();
+  const expression = new Vector2();
   const partners = wings.map((wing) => partner(scene, ship, model, wing));
   // Include the full dance in the showroom's every-eleventh-vertex fit so the
   // camera stays steady while the four companions bob.
@@ -237,7 +238,6 @@ export function createSnailboat(scene) {
   const offset = Math.ceil(model.fitPositions.length / stride) * stride;
   const fitPositions = new Float32Array(offset + partners.length * 8 * stride);
   fitPositions.set(model.fitPositions);
-  const formation = { ...model, fitPositions, fitRevision: 0 };
   const corners = [];
   for (const { origin, scale } of partners) {
     for (const dx of [-2.3 * scale, 2.3 * scale])
@@ -246,21 +246,40 @@ export function createSnailboat(scene) {
           corners.push(new Vector3(origin.x + dx, origin.y + dy, origin.z + dz));
         }
   }
+  const stagger = 0.095;
+  const duration = 1 + stagger * (partners.length - 1);
+  // The modal fits both endpoints before takeoff. The standalone perspective
+  // viewer still samples the moving fitPositions array directly.
+  const formation = {
+    solo: model.fitPositions,
+    corners,
+    get mix() {
+      return smooth(frame);
+    },
+    prepareArrival(boost) {
+      launch = boost ? duration : 0;
+      frame = heat = dance = Number(boost);
+      phase = lookTime = turn = headYaw = 0;
+      ship.material.setVector2('expression', expression.set(0, heat));
+      updateBounds();
+      // Enable the whole group before the viewer checks shader readiness.
+      partners.forEach((partner, i) => partner.move(launch - i * stagger, 0, dance, motion));
+    },
+  };
   // Ease out to the full formation a little ahead of the bubbles, then let
   // them disappear before returning the camera to the solo view.
   let launch = 0,
     frame = 0;
   function frameFormation(target, dt) {
-    if (!target && launch > 0.24) return;
+    if (!target && launch > 0) return;
     const next = reduced.matches
       ? target
-      : Math.max(0, Math.min(1, frame + dt * (target ? 1.12 : -1.45)));
+      : Math.max(0, Math.min(1, frame + dt * (target ? 1.12 : -1.05)));
     if (next === frame) return;
     frame = next;
     updateBounds();
   }
   function updateBounds() {
-    formation.fitRevision++;
     const spread = 0.51 + 0.49 * smooth(frame);
     let i = offset;
     for (const corner of corners) {
@@ -284,7 +303,7 @@ export function createSnailboat(scene) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   return {
     ship,
-    model: formation,
+    model: { ...model, fitPositions, formation },
     setTrick(value) {
       manual = value;
     },
@@ -320,12 +339,18 @@ export function createSnailboat(scene) {
       }
       const beat = dance * Math.sin(phase);
       const sway = dance * Math.cos(phase);
-      const stagger = 0.095;
-      const duration = 1 + stagger * (partners.length - 1);
       const before = launch;
       launch = reduced.matches
         ? target * duration
         : Math.max(0, Math.min(duration, launch + dt * (target ? 1 : -2.1)));
+      // Whistle the quartet out, then hold a grin. On release ease directly
+      // back to the crooked smile, including when a hover is cut short.
+      const grin = smooth((launch - 0.52) / 0.58);
+      const whistle = target * smooth(launch / 0.28) * (1 - grin);
+      const ease = reduced.matches ? 1 : 1 - Math.exp(-dt * 14);
+      expression.x += (whistle - expression.x) * ease;
+      expression.y += (grin * target - expression.y) * ease;
+      ship.material.setVector2('expression', expression);
       frameFormation(target, dt);
       if (launch || before) {
         for (let i = 0; i < partners.length; i++) {
