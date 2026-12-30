@@ -3,7 +3,7 @@ bake();
 import { buildPreview } from '../showroom/build.mjs';
 
 await buildPreview(import.meta.url, 'Mobius', {
-  name: 'Möbius',
+  name: 'Foldwalker',
   extra:
     '<button data-camera="aft">Rear</button><button data-camera="guardian">Foldwalker</button><button id="boost" aria-pressed="false">Boost</button>',
   style: `

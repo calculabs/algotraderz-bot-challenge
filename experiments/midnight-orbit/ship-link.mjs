@@ -1,8 +1,9 @@
-import { afterglowHull, zandoHull, hulls } from '../../src/fleet.mjs';
+import { afterglowHull, mobiusHull, zandoHull, hulls } from '../../src/fleet.mjs';
 
 // Public ship names stay independent of rank and account display names.
 function slug(row) {
   const hull = row.ship.hull;
+  if (hull === mobiusHull) return 'foldwalker';
   if (hull === afterglowHull) return 'stealthscape';
   if (hull === zandoHull) return 'event-horizon';
   return hull;
@@ -27,7 +28,9 @@ export function shipHash(row, rows) {
 export function linkedShip(hash, rows) {
   const match = /^#ship\/([a-z0-9-]+)(?:\/([a-z0-9]+))?$/.exec(hash);
   if (!match) return;
+  // Keep previously shared Möbius links working.
+  const name = match[1] === mobiusHull ? 'foldwalker' : match[1];
   const matches = rows.filter(row =>
-    slug(row) === match[1] && (!match[2] || slotKey(row) === match[2]));
+    slug(row) === name && (!match[2] || slotKey(row) === match[2]));
   if (matches.length === 1) return matches[0];
 }

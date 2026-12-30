@@ -72,7 +72,7 @@ export const catalog = {
   [snailHull]: ['Snailboat', 'Signature AlgoShip', 'A pearl shell, vinyl shades and a shimmering wake. Boost to call four companions out of the bubbles. Fixed finish.'],
   [aevumHull]: ['Aevum', 'Signature AlgoShip', 'A city of pearl and gold built around a black hole. Boost sends a wave of light through the city. Fixed finish.'],
   [zandoHull]: ['Event Horizon', 'Signature AlgoShip', 'Swept wings, twin ion wakes and a rounded aft deck.'],
-  [mobiusHull]: ['Möbius', 'Signature AlgoShip', 'Foldwalker rides a single twisted loop. Hover or boost to leave an aurora in your wake. Fixed finish.'],
+  [mobiusHull]: ['Foldwalker', 'Signature AlgoShip', 'A single twisted loop. Hover or boost to meet the pilot’s gaze and leave an aurora in your wake. Fixed finish.'],
   [afterglowHull]: ['Stealthscape', 'Signature AlgoShip', 'Liquid wings, rolling clouds and twin comet trails.'],
   [nightfallHull]: ['Nightfall', 'Signature AlgoShip', 'Toko’s obsidian carrier with violet ion drives. Deploy three interceptors from its forward hangar. Fixed finish.'],
   [nightwatchHull]: ['Nightwatch', 'Signature AlgoShip', 'PhantomStiX’s swept wings, smoked canopy and triple red optics. Fixed black and red finish.'],

@@ -254,13 +254,13 @@ test("Stealthscape replaces Zandobot's legacy paint and Event Horizon, with edit
   assert.deepEqual(await signIn(), afterglowDefault);
 });
 
-test("Möbius is exclusive to the fixed zandobot feed and can switch back to Stealthscape", async t => {
+test("Foldwalker is exclusive to the fixed zandobot feed and can switch back to Stealthscape", async t => {
   const { post, env } = fixture(t, manager);
   const { token, accounts: [seed] } = await (await post("login", login)).json();
   const choice = { ...ship, hull: mobiusHull };
   const expected = designOf({ ...seed, ship: choice });
   assert.equal(expected.hull, mobiusHull);
-  assert(Object.hasOwn(hullsFor(null, seed.url), mobiusHull));
+  assert.equal(hullsFor(null, seed.url)[mobiusHull][0], "Foldwalker");
   for (const row of [{ owner: alice, url: seed.url }, { owner: null, url: "other" }]) {
     assert(!Object.hasOwn(hullsFor(row.owner, row.url), mobiusHull));
     assert.notEqual(designOf({ ...row, name: "zandobot", ship: choice }).hull, mobiusHull);

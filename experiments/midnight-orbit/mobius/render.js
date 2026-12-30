@@ -34,7 +34,7 @@ const model = cachedHull(mobiusHull, () => ({
 }));
 
 export function createMobius(scene, occlusion) {
-  const ship = new Mesh('Möbius', scene);
+  const ship = new Mesh('Foldwalker hull', scene);
   const shared = model();
   const { data, parts } = shared;
   applyGeometry(ship, data);

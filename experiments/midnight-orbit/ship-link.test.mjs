@@ -16,6 +16,13 @@ test('ship links survive changes in rank and use the public ship name', () => {
   assert.equal(linkedShip('#ship/snailboat', [...rows].reverse()), rows[0]);
 });
 
+test('Foldwalker uses its new name and still opens from the original link', () => {
+  const rows = [pilot('mobius', 1)];
+  assert.equal(shipHash(rows[0], rows), '#ship/foldwalker');
+  for (const hash of ['#ship/foldwalker', '#ship/mobius'])
+    assert.equal(linkedShip(hash, rows), rows[0]);
+});
+
 test('duplicate ships have distinct links without exposing account identifiers', () => {
   for (const hull of ['snailboat', 'interceptor']) {
     const rows = [pilot(hull, 1), pilot(hull, 2)];
