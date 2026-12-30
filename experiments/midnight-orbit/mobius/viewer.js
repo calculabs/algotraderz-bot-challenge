@@ -34,7 +34,7 @@ showroom(
     top: [Math.PI, Math.PI / 2],
     front: [0, 0.055],
     side: [-Math.PI / 2, 0.03],
-    guardian: [-1.06, 0.29, 2.6, [0.028, 0.665, -1.11]],
+    guardian: [-1.06, 0.29, 1.48, [0.056, 1.60, -0.78]],
     aft: [-Math.PI, 0.08],
   },
   { lens, perspective: true, distance: 19, bankAngle: 0.175, framing: 0.99 },

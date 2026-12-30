@@ -95,6 +95,7 @@ function dais() {
         ]);
       }
     }
+  const width = 1.28, length = 1.98;
   const levels = [
     [0.002, -0.29],
     [0.69, -0.29],
@@ -112,7 +113,7 @@ function dais() {
       112,
       (f, t) => {
         const [r, y] = levels[i + f];
-        return v(r * sin(tau * t), y, r * cos(tau * t));
+        return v(width * r * sin(tau * t), y, length * r * cos(tau * t));
       },
       true,
     );
@@ -126,12 +127,12 @@ function dais() {
     [plasma, 0.68, -0.29, 0.018],
     [iron, 0.47, -0.29, 0.04],
   ])
-    ring(id, 0, y, 0, r, r, w);
+    ring(id, 0, y, 0, r * width, r * length, w);
   for (let i = 0; i < 48; i++) {
     const a = (tau * i) / 48;
     tube(i % 4 ? iron : iris, 1, 0.008, (t) => {
       const r = 1.07 + t * (i % 4 ? 0.025 : 0.047);
-      return v(sin(a) * r, 0.005, cos(a) * r);
+      return v(width * sin(a) * r, 0.005, length * cos(a) * r);
     });
   }
   return finish();

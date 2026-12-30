@@ -56,8 +56,10 @@ export function guardian(scene, ship, parts, occlusion = {}) {
     applyGeometry(mesh, geometry);
     return mesh;
   }
-  const base = part('Suspended dais', parts.base, ship, 0, -0.135, -1.06);
-  const body = part('Foldwalker', parts.body, base, 0, 0, 0);
+  const base = part('Suspended dais', parts.base, ship, 0, -0.045, -0.68);
+  const body = part('Foldwalker', parts.body, base, -0.14, 0, 0);
+  const scale = 2;
+  body.scaling.setAll(scale);
   body.rotation.y = 1.06;
   const skull = part('Oni', parts.skull, body, ...headPosition);
   skull.scaling.setAll(headScale);
@@ -68,8 +70,8 @@ export function guardian(scene, ship, parts, occlusion = {}) {
   const weave = thread(scene, body);
   return (time, light, drive) => {
     const breath = sin(time * 1.45);
-    body.position.y = drive * (0.143 + 0.018 * breath);
-    body.scaling.y = 1 + 0.006 * breath;
+    body.position.y = drive * (0.22 + 0.03 * breath);
+    body.scaling.y = scale * (1 + 0.006 * breath);
     skull.rotation.y = headAngles[1] + 0.034 * sin(time * 0.77) + light * 0.058;
     skull.rotation.x = headAngles[0] - 0.024 * breath - 0.049 * light;
     skull.rotation.z = headAngles[2] + 0.022 * breath;

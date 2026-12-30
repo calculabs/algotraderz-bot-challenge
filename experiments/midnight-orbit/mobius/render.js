@@ -29,7 +29,7 @@ const model = cachedHull(mobiusHull, () => ({
   parts: buildGuardian(),
   fit: { scale: 0.36 },
   pivot: [0, 0],
-  shield: [3.2, 2.65, 6.35],
+  shield: [3.65, 4.65, 6.35],
   previewPose: { yaw: -1.09, pitch: 0.52 },
 }));
 

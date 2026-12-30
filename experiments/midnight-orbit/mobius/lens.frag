@@ -3,8 +3,8 @@ uniform mat4 lensTransform;
 
 vec2 lens(vec2 pos){
   // Trace the sky ray through an ellipsoid inset within the glass.
-  vec3 scale=vec3(.59,.66,.334);
-  vec3 origin=(lensTransform[3].xyz-vec3(0.,.24,-1.07))*scale;
+  vec3 scale=vec3(.455,.305,.31);
+  vec3 origin=(lensTransform[3].xyz-vec3(0.,.44,-1.08))*scale;
   vec3 ray=normalize(scale*(mat3(lensTransform)*vec3(pos,-lensTransform[0].w)));
   float along=-dot(ray,origin);
   vec3 closest=origin+ray*along;

@@ -21,7 +21,7 @@ const sill = [
 ];
 
 function canopy() {
-  const sphere = CreateIcoSphereVertexData({ subdivisions: 4 });
+  const sphere = CreateIcoSphereVertexData({ subdivisions: 12 });
   const data = new VertexData();
   data.positions = [];
   data.indices = [];
@@ -40,8 +40,14 @@ function canopy() {
     const u = Math.atan2(Math.abs(x), forward) * 10 / Math.PI;
     const j = Math.min(9, Math.floor(u));
     const [w, base, depth] = sill[j].map((v, k) => v + (sill[j + 1][k] - v) * (u - j));
+    // A fuller arch aft clears the spreading plates while the forward
+    // glass slopes into the nose. Retain a smooth tangent at the crown.
     const r = Math.hypot(x, forward);
-    points.push([Math.sign(x) * w * r, 1.94 * h + base * r * r, -1.07 + (depth + 1.07) * r]);
+    const shoulder = 0.36 - 0.17 * forward;
+    const radius = r * (1 + h * h * shoulder);
+    const longitudinal = -1.08 + (depth + 1.08) * radius;
+    const height = base * (1 - h) + 4.06 * h;
+    points.push([Math.sign(x) * w * radius * (1 + 0.31 * h * (2 - h)), height, longitudinal]);
   }
   for (let i = 0; i < sphere.indices.length; i += 3) {
     const triangle = sphere.indices.slice(i, i + 3).map((index) => points[index]);
@@ -65,7 +71,7 @@ export function addDome(scene, ship) {
     void main(){
       point = (world * vec4(position,1.)).xyz;
       local = position;
-      normal = mat3(world) * vec3(position.x, position.y-.08, (position.z+1.07)*.31);
+      normal = mat3(world) * vec3(position.x, (position.y-.08)*.34, (position.z+1.08)*.46);
       gl_Position = worldViewProjection * vec4(position,1.);
     }`;
   const glass = new ShaderMaterial(
