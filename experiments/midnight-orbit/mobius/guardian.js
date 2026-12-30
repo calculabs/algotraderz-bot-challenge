@@ -1,3 +1,5 @@
+import { Camera } from '@babylonjs/core/Cameras/camera.js';
+import { Matrix, Vector2, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
 import { applyGeometry } from '../geometry.mjs';
@@ -40,7 +42,7 @@ export function guardian(scene, ship, parts, occlusion = {}) {
     { vertexSource, fragmentSource },
     {
       attributes: ['position', 'normal', 'uv'],
-      uniforms: ['world', 'worldViewProjection', 'light', 'drive', 'clock'],
+      uniforms: ['world', 'worldViewProjection', 'light', 'drive', 'clock', 'gazeOffset'],
     },
   );
   mat.backFaceCulling = false;
@@ -68,13 +70,12 @@ export function guardian(scene, ship, parts, occlusion = {}) {
     part('Fold ' + i, parts.folds[i], body, ...plate.center.asArray()),
   );
   const weave = thread(scene, body);
-  return (time, light, drive) => {
+  const look = cameraGaze(body, skull, mat);
+  return (time, light, drive, watching, dt) => {
     const breath = sin(time * 1.45);
     body.position.y = drive * (0.22 + 0.03 * breath);
     body.scaling.y = scale * (1 + 0.006 * breath);
-    skull.rotation.y = headAngles[1] + 0.034 * sin(time * 0.77) + light * 0.058;
-    skull.rotation.x = headAngles[0] - 0.024 * breath - 0.049 * light;
-    skull.rotation.z = headAngles[2] + 0.022 * breath;
+    look(time, breath, watching, dt);
     gaze.scaling.y = 1 - 0.96 * Math.pow(Math.max(0, cos(time * 1.18 + 2)), 460);
     gaze.position.y = 0.027 * (1 - gaze.scaling.y);
     folds.forEach((plate, i) => {
@@ -93,5 +94,56 @@ export function guardian(scene, ship, parts, occlusion = {}) {
     });
     weave(time, light, drive);
     mat.setFloat('clock', time).setFloat('light', light).setFloat('drive', drive);
+  };
+}
+
+// The portrait camera has a position, while the mirrored showcase has parallel
+// sight lines. Work in torso space so the same gaze follows both kinds of orbit.
+function cameraGaze(body, skull, mat) {
+  const wrap = angle => Math.atan2(sin(angle), cos(angle));
+  const inverse = Matrix.Identity();
+  const target = Vector3.Zero();
+  const pupils = new Vector2(0.014, 0.04);
+  mat.setVector2('gazeOffset', pupils);
+  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+  let yaw = 0, pitch = 0, focus = 0;
+  return (time, breath, watching, dt) => {
+    const camera = body.getScene().activeCamera;
+    const idleYaw = headAngles[1] + 0.034 * sin(time * 0.77);
+    const idlePitch = headAngles[0] - 0.024 * breath;
+    let weight = 0, aimYaw = idleYaw, aimPitch = idlePitch;
+    if (watching && camera) {
+      body.computeWorldMatrix(true).invertToRef(inverse);
+      const view = camera.getViewMatrix().m;
+      if (camera.mode === Camera.ORTHOGRAPHIC_CAMERA) {
+        target.set(view[2], view[6], view[10]);
+        Vector3.TransformNormalToRef(target, inverse, target);
+      } else {
+        Vector3.TransformCoordinatesToRef(camera.globalPosition, inverse, target);
+        target.subtractInPlace(skull.position);
+      }
+      target.normalize();
+      const horizontal = Math.hypot(target.x, target.z);
+      // Facing the camera can require a full turn because he sits sideways.
+      // Directly overhead the azimuth is undefined, so hold the last heading.
+      aimYaw = horizontal < 0.02 ? idleYaw + yaw : Math.atan2(target.x, target.z);
+      aimPitch = -Math.atan2(target.y, horizontal);
+      weight = 1;
+    }
+    const ease = dt ? 1 - Math.exp(-dt * (watching ? 9 + 4 * focus : 5)) : 1;
+    focus += (weight - focus) * ease;
+    // Follow the short arc across the ±π seam, including on release.
+    yaw = wrap(yaw + wrap(aimYaw - idleYaw - yaw) * ease);
+    pitch += (clamp(aimPitch, -0.78, 0.48) - idlePitch - pitch) * ease;
+    const roll = headAngles[2] + 0.022 * breath - 0.21 * focus;
+    skull.rotation.set(idlePitch + pitch, idleYaw + yaw, roll);
+
+    // The irises lead the neck on a turn, then settle between the eyelids.
+    const dx = wrap(aimYaw - skull.rotation.y), dy = skull.rotation.x - aimPitch;
+    const x = clamp(0.042 * (dx * cos(roll) + dy * sin(roll)), -0.018, 0.018);
+    const y = clamp(0.03 * (dy * cos(roll) - dx * sin(roll)), -0.009, 0.009);
+    const glance = dt ? 1 - Math.exp(-dt * 17) : 1;
+    pupils.x += (0.014 * (1 - focus) + x * weight - pupils.x) * glance;
+    pupils.y += (0.04 + y * weight - pupils.y) * glance;
   };
 }

@@ -2,6 +2,7 @@ precision highp float;
 varying vec3 P,N,local;
 varying float id, exposure;
 uniform float clock,light,drive;
+uniform vec2 gazeOffset;
 
 float hash(vec2 p){
   vec3 a=fract(p.xyx*vec3(.1031,.11369,.13787));
@@ -114,7 +115,7 @@ void main(){
   }
   if(m==15){base=vec3(.235,.191,.275);gloss=.16;}
   if(m==16){
-    vec2 uv=vec2(abs(local.x)-.106-sign(local.x)*.014,local.y-.04);
+    vec2 uv=vec2(abs(local.x)-.106-sign(local.x)*gazeOffset.x,local.y-gazeOffset.y);
     float d=length(uv);
     float rays=sin(atan(uv.y,uv.x)*53.)*.09;
     vec3 amber=mix(vec3(.28,.067,.029),vec3(1.,.583,.184),clamp(.19-uv.y*25.+rays,0.,1.));

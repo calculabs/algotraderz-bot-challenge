@@ -55,6 +55,7 @@ export function createMobius(scene, occlusion) {
   const meditate = guardian(scene, ship, parts, occlusion);
   const trail = wake(scene, ship, data);
   let over = false,
+    watching = false,
     boost = false,
     last = 0,
     pulse = 0,
@@ -70,8 +71,9 @@ export function createMobius(scene, occlusion) {
     get drive() {
       return drive;
     },
-    hover(on) {
+    hover(on, hovered = on) {
       over = on;
+      watching = hovered;
     },
     setBoost,
     setTrick: setBoost,
@@ -88,7 +90,7 @@ export function createMobius(scene, occlusion) {
         .setFloat('pulse', pulse)
         .setFloat('light', light)
         .setFloat('drive', drive);
-      meditate(time, light, drive);
+      meditate(time, light, drive, !off && (watching || boost), dt);
       shimmer(time, light, drive);
       trail(time, light);
     },

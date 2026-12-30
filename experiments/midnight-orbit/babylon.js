@@ -327,7 +327,7 @@ export function makeWorld(canvas, exhibit = false) {
         .setFloat('speed', speed)
         .setVector3('lag', lag);
     }
-    function update(t, bank, speed, throttle, heat = 0, leader = false, transit = 0) {
+    function update(t, bank, speed, throttle, heat = 0, leader = false, transit = 0, hovered) {
       // Departures use transit thrust alone. Arrivals also run the ship's boost effects.
       const thrust = heat + transit;
       const competing = active(row);
@@ -357,7 +357,7 @@ export function makeWorld(canvas, exhibit = false) {
       const blend = burning && heat > 0.01 ? heat : 0;
       if (animate) {
         const intensity = burning ? (0.61 + power * 0.46) * flicker * (1 - 0.75 * blend) : 0;
-        hover?.(blend > 0.1);
+        hover?.(blend > 0.1, hovered);
         animate(t, intensity, !!row.drawdown?.breached);
       }
       if (jet && burning) fire(jet, t, power * flicker, speed);

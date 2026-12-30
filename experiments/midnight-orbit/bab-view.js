@@ -320,7 +320,8 @@ export function createViewer() {
       -10 + z + scale * bob * Math.sin(tilt),
     );
     s.rotationQuaternion = rotation;
-    craft.update(t, 0.09, 0, 0.76, boost, false, transit);
+    // The entrance fires the engines before the viewer interacts with the pilot.
+    craft.update(t, 0.09, 0, 0.76, boost, false, transit, !entry && !flight && hovering);
   }
   function rested(rotation, off) {
     return off
