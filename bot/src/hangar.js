@@ -14,7 +14,7 @@ export async function seedDesigns(env) {
     if (!isZandobot(seed.owner, seed.url)) return [key, ship];
     // The original pre-Hangar paint record predates both fields and was
     // displayed as Event Horizon. New standard saves always include underbelly.
-    const legacy = ship?.underbelly == null && ship?.finish == null && ship?.hull !== afterglowHull;
+    const legacy = ship?.underbelly == null && ship?.finish == null && ship?.hull !== afterglowHull && !fixedFinish(ship?.hull);
     return [key, designOf({ ...seed, ship: legacy ? undefined : ship })];
   }).filter(([, ship]) => ship));
 }
@@ -162,6 +162,8 @@ export async function handleHangar(request, env, services) {
       ship.underbelly ??= designOf({ ...seed, ship: designs[recordKey(seed)] ?? seed.ship }).underbelly;
       if (ship.hull === afterglowHull) {
         ship.cloudIntensity ??= designs[recordKey(seed)]?.cloudIntensity;
+      }
+      if (ship.hull === afterglowHull || fixedFinish(ship.hull)) {
         Object.assign(ship, designOf({ ...seed, ship }));
       }
       designs[recordKey(seed)] = ship;

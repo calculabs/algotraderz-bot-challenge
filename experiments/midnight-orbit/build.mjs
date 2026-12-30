@@ -3,6 +3,9 @@ import { packMesh } from './fleet-codec.mjs';
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
+import { bake } from './mobius/bake.mjs';
+
+bake();
 const read = (path) => readFileSync(path, 'utf8');
 // Keep fleet.json as the canonical bake. Both standalone pages embed the
 // same lossless, browser-optimized copy.

@@ -1,5 +1,5 @@
 // Public viewer extracted from hangar.mjs
-import { designOf, catalog, frostHull, infinityHull, sovereignHull, sedoniaHull, isIceHull, mochiHull, patchHull, waveHull, snailHull, bobaHull, fixedFinish, aevumHull, nightfallHull, nightwatchHull, afterglowHull, zandoHull, finishes, titleCase } from '../../src/fleet.mjs';
+import { designOf, catalog, frostHull, infinityHull, sovereignHull, sedoniaHull, isIceHull, mochiHull, patchHull, waveHull, snailHull, bobaHull, fixedFinish, aevumHull, nightfallHull, nightwatchHull, afterglowHull, mobiusHull, zandoHull, finishes, titleCase } from '../../src/fleet.mjs';
 
 import { unpack } from './babylon.js';
 let viewer, loading, active;
@@ -113,6 +113,8 @@ export function installFlightViewer(dialog) {
 }
 
 export const icons = {
+  [mobiusHull]:
+    'M20 12C35 -6 48 16 35 24C29 28 24 24 20 20C5 38 -8 16 5 8C11 4 16 8 20 12Z M17 16C4 1 4 31 17 16Z M23 16C36 31 36 1 23 16Z',
   [afterglowHull]:
     'M20 1C24 14 32 15 40 22L25 19L30 30L20 22L10 30L15 19L0 22C8 15 16 14 20 1Z',
   [aevumHull]:

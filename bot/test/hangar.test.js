@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { seedDesigns } from "../src/hangar.js";
 import worker from "../src/index.js";
-import { aevumHull, waveOwner, waveHull, snailHull, tokoOwner, nightfallHull, designOf, recordKey, frostOwner, frostHull, infinityHull, sovereignHull, sedoniaHull, mochiOwner, mochiHull, patchHull, bobaHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, afterglowDefault, horizonDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
+import { mobiusHull, aevumHull, waveOwner, waveHull, snailHull, tokoOwner, nightfallHull, designOf, recordKey, frostOwner, frostHull, infinityHull, sovereignHull, sedoniaHull, mochiOwner, mochiHull, patchHull, bobaHull, nightwatchOwner, nightwatchHull, evolvingOwner, afterglowHull, afterglowDefault, horizonDefault, options, finishes, zandoHull, hullsFor } from "../../src/fleet.mjs";
 
 const alice = "111111111111111111", bob = "222222222222222222";
 const origin = "https://board.example";
@@ -252,6 +252,24 @@ test("Stealthscape replaces Zandobot's legacy paint and Event Horizon, with edit
   assert.deepEqual(await signIn(), ship);
   assert.equal((await change(afterglowDefault)).status, 200);
   assert.deepEqual(await signIn(), afterglowDefault);
+});
+
+test("Möbius is exclusive to the fixed zandobot feed and can switch back to Stealthscape", async t => {
+  const { post, env } = fixture(t, manager);
+  const { token, accounts: [seed] } = await (await post("login", login)).json();
+  const choice = { ...ship, hull: mobiusHull };
+  const expected = designOf({ ...seed, ship: choice });
+  assert.equal(expected.hull, mobiusHull);
+  assert(Object.hasOwn(hullsFor(null, seed.url), mobiusHull));
+  for (const row of [{ owner: alice, url: seed.url }, { owner: null, url: "other" }]) {
+    assert(!Object.hasOwn(hullsFor(row.owner, row.url), mobiusHull));
+    assert.notEqual(designOf({ ...row, name: "zandobot", ship: choice }).hull, mobiusHull);
+  }
+  assert.equal((await post("save", { ...save, target: alice, ship: choice }, token)).status, 400);
+  const change = ship => post("save", { target: null, slot: 0, url: seed.url, ship }, token);
+  assert.deepEqual((await (await change(choice)).json()).ship, expected);
+  assert.deepEqual((await seedDesigns(env))[recordKey(seed)], expected);
+  assert.deepEqual((await (await change(seed.ship)).json()).ship, seed.ship);
 });
 
 test("Only the fixed feed can equip Stealthscape and only EverEvolving365 gets the finish picker", async t => {

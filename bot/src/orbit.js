@@ -11,7 +11,7 @@ export const orbitCommand = {
   ]
 };
 
-const banners = new Set(["afterglow", "aevum", "nightwatch", "nightfall", "frost-infinity",
+const banners = new Set(["mobius", "afterglow", "aevum", "nightwatch", "nightfall", "frost-infinity",
   "glacial-sovereign", "sedonia", "patch", "mochi", "boba", "break-wav", "snailboat"]);
 const clean = s => String(s).replace(/[\p{C}\r\n]/gu, "").trim().slice(0, 42);
 const md = s => s.replace(/[\\*_~|`<>@\[\]()]/g, "\\$&");

@@ -33,7 +33,8 @@ const pandaHulls = [mochiHull, patchHull, bobaHull];
 export const pandaDefault = slot => pandaHulls[slot - 1] ?? mochiHull;
 export const isPandaHull = hull => pandaHulls.includes(hull);
 export const aevumHull = 'aevum';
-export const fixedFinish = hull => hull === waveHull || hull === snailHull || isPandaHull(hull) || hull === nightwatchHull || hull === nightfallHull || hull === aevumHull;
+export const mobiusHull = 'mobius';
+export const fixedFinish = hull => hull === mobiusHull || hull === waveHull || hull === snailHull || isPandaHull(hull) || hull === nightwatchHull || hull === nightfallHull || hull === aevumHull;
 export const evolvingOwner = '854502644382695425';
 export const afterglowHull = 'afterglow';
 export const validCloudIntensity = (value) => Number.isInteger(value) && value >= 0 && value <= 10;
@@ -71,6 +72,7 @@ export const catalog = {
   [snailHull]: ['Snailboat', 'Signature AlgoShip', 'A pearl shell, vinyl shades and a shimmering wake. Boost to call four companions out of the bubbles. Fixed finish.'],
   [aevumHull]: ['Aevum', 'Signature AlgoShip', 'A city of pearl and gold built around a black hole. Boost sends a wave of light through the city. Fixed finish.'],
   [zandoHull]: ['Event Horizon', 'Signature AlgoShip', 'Swept wings, twin ion wakes and a rounded aft deck.'],
+  [mobiusHull]: ['Möbius', 'Signature AlgoShip', 'Foldwalker rides a single twisted loop. Hover or boost to leave an aurora in your wake. Fixed finish.'],
   [afterglowHull]: ['Stealthscape', 'Signature AlgoShip', 'Liquid wings, rolling clouds and twin comet trails.'],
   [nightfallHull]: ['Nightfall', 'Signature AlgoShip', 'Toko’s obsidian carrier with violet ion drives. Deploy three interceptors from its forward hangar. Fixed finish.'],
   [nightwatchHull]: ['Nightwatch', 'Signature AlgoShip', 'PhantomStiX’s swept wings, smoked canopy and triple red optics. Fixed black and red finish.'],
@@ -82,7 +84,7 @@ export const catalog = {
   [sedoniaHull]: ['Sedonia', 'Signature AlgoShip', 'A city of ice with five pairs of crystal crescents. Boost to launch three shuttles.'],
   [frostHull]: ['Frost Helix', 'Signature AlgoShip', 'ChilledAffect’s crystal spirals and gold trim. Choose a canopy and engine color.'],
 };
-const afterglowFleet = { ...hulls, [afterglowHull]: catalog[afterglowHull] };
+const afterglowFleet = { ...hulls, [mobiusHull]: catalog[mobiusHull], [afterglowHull]: catalog[afterglowHull] };
 const waveFleet = { ...hulls, [waveHull]: catalog[waveHull], [snailHull]: catalog[snailHull] };
 const tokoFleet = { ...hulls, [nightfallHull]: catalog[nightfallHull] };
 const nightwatchFleet = { ...hulls, [nightwatchHull]: catalog[nightwatchHull] };
@@ -159,6 +161,10 @@ export function designOf(row) {
     return { ...afterglowDefault, cloudIntensity: 2 };
   }
   if (row.owner === evolvingOwner && row.ship?.hull === afterglowHull) return evolvingDefault(row.slot);
+  if (seed && row.ship.hull === mobiusHull) {
+    return { hull: mobiusHull, primary: 'midnight', accent: 'iris', lights: 'lagoon',
+      canopy: 'violet', engine: 'lagoon', underbelly: 'midnight-steel' };
+  }
   if (seed && row.ship.hull === afterglowHull) {
     const design = { ...afterglowDefault };
     if (validCloudIntensity(row.ship.cloudIntensity)) design.cloudIntensity = row.ship.cloudIntensity;

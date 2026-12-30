@@ -10,6 +10,8 @@ import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial.js';
 import { applyGeometry, useFlightGeometry } from './geometry.mjs';
 import { eye } from './hangar.mjs';
 import { prepareSky, skybox } from './bab-sky.js';
+import { createMobius } from './mobius/render.js';
+import foldLighting from './dist/foldwalker-light.js';
 import { createAfterglow } from './afterglow/render.js';
 import { createAevum } from './aevum/render.js';
 import { createNightfall } from './nightfall/render.js';
@@ -25,7 +27,7 @@ import { createSovereign } from './sovereign/render.js';
 import { createFrost } from './frost/render.js';
 import lens from './event-horizon/lens.glsl';
 import { createZandobot } from './zandobot/render.js';
-import { options, designOf, frostHull, infinityHull, sovereignHull, sedoniaHull, mochiHull, patchHull, waveHull, snailHull, bobaHull, aevumHull, nightfallHull, nightwatchHull, afterglowHull, zandoHull } from '../../src/fleet.mjs';
+import { options, designOf, frostHull, infinityHull, sovereignHull, sedoniaHull, mochiHull, patchHull, waveHull, snailHull, bobaHull, aevumHull, nightfallHull, nightwatchHull, afterglowHull, mobiusHull, zandoHull } from '../../src/fleet.mjs';
 import { active, fuelReserve } from './telemetry.mjs';
 import fleet from './fleet.json';
 import { unpackMesh } from './fleet-codec.mjs';
@@ -211,6 +213,7 @@ export function makeWorld(canvas, exhibit = false) {
     const d = designOf(row);
     const { ship, model, animate, setCloudIntensity, hover, deploy, framing, setTrick } =
       d.hull === zandoHull ? createZandobot(scene, d) :
+      d.hull === mobiusHull ? createMobius(scene, foldLighting) :
       d.hull === afterglowHull ? createAfterglow(scene, d) :
       d.hull === aevumHull ? createAevum(scene) :
       d.hull === nightfallHull ? createNightfall(scene) :
