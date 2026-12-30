@@ -183,7 +183,10 @@ export function createViewer() {
     }
     return hovering;
   }
-  window.addEventListener('blur', clearHover);
+  window.addEventListener('blur', () => {
+    touches.clear();
+    clearHover();
+  });
   canvas.onpointerdown = (e) => {
     clearHover();
     if (flight || departure || e.button !== 0 || touches.size > 1) return;
@@ -191,6 +194,12 @@ export function createViewer() {
     settle();
     canvas.setPointerCapture(e.pointerId);
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  };
+  canvas.onpointerup = (e) => {
+    if (touches.delete(e.pointerId) && !touches.size && e.pointerType !== 'touch') {
+      pointer = { x: e.clientX, y: e.clientY };
+      pickAt = 0;
+    }
   };
   canvas.onpointercancel = canvas.onlostpointercapture = (e) => touches.delete(e.pointerId);
   canvas.onpointerleave = clearHover;
@@ -320,8 +329,11 @@ export function createViewer() {
       -10 + z + scale * bob * Math.sin(tilt),
     );
     s.rotationQuaternion = rotation;
-    // The entrance fires the engines before the viewer interacts with the pilot.
-    craft.update(t, 0.09, 0, 0.76, boost, false, transit, !entry && !flight && hovering);
+    // Captured drags and pinches skip hover picking. Keep the pilot's attention
+    // through the gesture without firing the engines or reacting to the entrance.
+    const watching = !entry && !flight && !departure && !boostButton?.disabled &&
+      (hovering || touches.size > 0);
+    craft.update(t, 0.09, 0, 0.76, boost, false, transit, watching);
   }
   function rested(rotation, off) {
     return off

@@ -38,6 +38,7 @@ export async function showroom(
     animate,
     framing: formationFrame,
     hover,
+    setHandling,
   } = create(scene);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let [yaw, pitch] = views.hero,
@@ -105,6 +106,7 @@ export async function showroom(
     if (e.button !== 0 || fingers.size >= 2) return;
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    setHandling?.(true);
     rotate(false);
   };
   canvas.onpointermove = (e) => {
@@ -130,7 +132,14 @@ export async function showroom(
     goal += (dx * 5) / width;
     tilt = Math.max(-1.57, Math.min(1.57, tilt + (dy * 4) / height));
   };
-  canvas.onlostpointercapture = canvas.onpointercancel = (e) => fingers.delete(e.pointerId);
+  canvas.onpointerup = canvas.onlostpointercapture = canvas.onpointercancel = (e) => {
+    if (fingers.delete(e.pointerId) && !fingers.size) setHandling?.(false);
+  };
+  addEventListener('blur', () => {
+    fingers.clear();
+    setHandling?.(false);
+    hover?.(false);
+  });
   canvas.onwheel = (e) => {
     e.preventDefault();
     setZoom(target * Math.exp(-e.deltaY * (e.ctrlKey ? 0.008 : 0.0016)));
