@@ -9,7 +9,7 @@ static [GitHub Pages](https://pages.github.com/) site.
 - Anyone can click an AlgoShip to explore the fleet in 3D and see account stats. Only configuring AlgoShips in **Edit AlgoShip** requires Discord sign-in. Choose from six AlgoShip classes with separate primary, accent, underbelly, canopy, running light and engine colors. Class themes are cosmetic. Choose **Sign in with Discord**, select your entered account and click **Save design**. You can also use `/ship` in Discord. Both save to the same roster slot. The local preview uses a standalone demo AlgoShip. Test flight simulations never change stats or standings.
 - **AlgoShip effects** use the selected period’s return for brighter exhaust or a soft flicker in the chosen engine color. A broken shield appears below 25% of the loss cushion. Breached accounts power down and remain accessible in Standings. A new trade count at refresh triggers ignition. A new weekly peak triggers a pulse, using trade history where available and observed weekly totals otherwise. Reduced motion disables automatic rotation and pulses.
 - **Flight records** begin with the first clean Friday result after setup. Each weekly win adds gold bands (up to four), and two consecutive wins unlock permanent gold trim. Records follow the account and owner, including across inactive weeks.
-- **Midnight Orbit** shows the weekly podium, respecting each player's podium limit. Use **Hangar** to visit the other competitors. Before the first eligible trade, the hangar shows the whole field. Use **Explore** to look around the city. Select any AlgoShip for its stats and **Venture out** link.
+- **Algo Galactic** shows the weekly podium, respecting each player's podium limit. Use **Hangar** to visit the other competitors. Before the first eligible trade, the hangar shows the whole field. Use **Explore** to look around the city. Select any AlgoShip for its stats and **Venture out** link.
 - **Full standings** opens from either scene. Expand a row for details and use **View AlgoShip** for a close-up. Changing the period or metric previews a new podium and reorders the hangar. Weekly percentage return still determines official winners.
 - **Day navigation:** click any day to see that session's standings; the current, unfinished
   day updates **in motion**. Each expanded row shows **week-to-date** and **today's** P&L, and a session's
@@ -24,7 +24,7 @@ static [GitHub Pages](https://pages.github.com/) site.
 
 ![Bot Challenge standings](preview.png)
 
-Babylon.js renders the entire live fleet, including the editor. Standings also work without WebGL. See [Midnight Orbit](experiments/midnight-orbit/README.md) for controls and model authoring.
+Babylon.js renders the entire live fleet, including the editor. Standings also work without WebGL. See [Algo Galactic](experiments/midnight-orbit/README.md) for controls and model authoring.
 
 ## How it works
 

@@ -10,7 +10,7 @@ Discord  →  Cloudflare Worker (this)  →  KV roster
                     GitHub Pages site reads GET /roster and renders
 ```
 
-## Midnight Orbit reports
+## Algo Galactic reports
 
 Run `/orbit` with no options to post the fleet report in the channel. Each new report stays in the conversation. Anyone who can interact with it can change its view for everyone. Earlier private reports remain private.
 
@@ -24,7 +24,7 @@ The Worker reads the eligible roster and public scores, reuses the board’s ran
 
 The Worker uses its Cloudflare Browser Run binding to render a 1,200 px wide PNG. Each edit replaces the prior attachment in the same channel message. Identical renders are cached for two minutes. The browser disconnects between clicks and expires after 25 seconds of inactivity. If rendering is unavailable, rate limited or Discord rejects the upload, the bot retains its interactive text report. Check [Browser Run limits](https://developers.cloudflare.com/browser-run/limits/) before rollout.
 
-The artwork in `assets/orbit` shows the nine signature models rendered from Midnight Orbit. Other designs use the fleet banner. Earth lights courtesy NASA Earth Observatory, Black Marble 2016, Joshua Stevens, Suomi NPP VIIRS data from Miguel Román, NASA GSFC.
+The artwork in `assets/orbit` shows the signature models rendered from Algo Galactic. Other designs use the fleet banner. Earth lights courtesy NASA Earth Observatory, Black Marble 2016, Joshua Stevens, Suomi NPP VIIRS data from Miguel Román, NASA GSFC.
 
 Deploy from `bot/` with the assets directory. With the registration environment below, `npm run register -- --orbit-only` upserts that single command. Run `node --test test/*.test.js` for local coverage.
 

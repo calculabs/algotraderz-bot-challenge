@@ -1,6 +1,6 @@
-# Midnight Orbit • Babylon.js challenge board
+# Algo Galactic • Babylon.js challenge board
 
-Run `npm ci` and `npm run build` in this directory. Open [Midnight Orbit](dist/Babylon.html) directly in Edge or another WebGL 2 browser. This is a local preview. It does not sign you in, save results, post to Discord, change account settings, or submit trades.
+Run `npm ci` and `npm run build` in this directory. Open [Algo Galactic](dist/Babylon.html) directly in Edge or another WebGL 2 browser. This is a local preview. It does not sign you in, save results, post to Discord, change account settings, or submit trades.
 
 ## Orbit and hangar
 

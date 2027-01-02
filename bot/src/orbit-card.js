@@ -110,6 +110,6 @@ export function cardHTML(view, origin) {
   return `<!doctype html><meta charset="utf-8"><base href="${base}/orbit/card/">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${base}; font-src ${base}; style-src 'unsafe-inline'">
     <style>${css}</style><div class="card">${content}
-      <div class="foot"><span>Midnight Orbit · ${view.day ? "Session" : "Week"}</span><span>${label.join(" · ")}</span></div>
+      <div class="foot"><span>Algo Galactic · ${view.day ? "Session" : "Week"}</span><span>${label.join(" · ")}</span></div>
     </div>`;
 }

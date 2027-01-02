@@ -179,8 +179,8 @@ export function prepareReport(interaction, board, site, origin) {
   const idle = rows.every(r => r.source !== "error" && !r.days_traded && !r.drawdown?.breached);
   const art = (r, vs = false) => ({
     media: { url: origin + "/orbit/" + (banners.has(r?.hull) ? r.hull + (vs ? "-vs" : "") :
-      !r && idle ? "hangar" : "fleet") + ".jpg" },
-    description: r?.ship ?? "Midnight Orbit fleet"
+      !r && idle ? "hangar" : "fleet") + ".jpg" + (vs ? "" : "?v=ag1") },
+    description: r?.ship ?? "Algo Galactic fleet"
   });
   const actions = [];
   const list = page ? rows.slice((page - 1) * PAGE, page * PAGE)

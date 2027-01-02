@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Build Midnight Orbit
+      - name: Build Algo Galactic
         working-directory: experiments/midnight-orbit
         run: |
           npm ci
