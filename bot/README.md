@@ -39,6 +39,7 @@ Deploy from `bot/` with the assets directory. With the registration environment 
 | `/leave [link]` | Drop out, or drop just the account you link |
 | `/leaderboard` | Link to the live board |
 | `/remove <user>` | **Organizer only** — prune someone |
+| `/announce` | **Organizer only** — post the current leader or repost the final champion in the announcements channel. |
 
 Roster management replies remain **ephemeral**. Only the person running the command sees them.
 
@@ -149,14 +150,16 @@ Commit + push. GitHub Pages redeploys, and both the live board and the 15-minute
 Have the bot post the winner into a channel after Friday's close:
 
 1. Right-click the target channel → **Copy Channel ID** → set `ANNOUNCE_CHANNEL_ID` in `wrangler.toml`.
-2. Give the bot **Send Messages** in that channel (it doesn't have it by default).
+2. Give the bot **View Channel**, **Send Messages**, **Attach Files** and **Embed Links** in that channel.
 3. Store the bot token as a secret (used only for this POST):
    ```bash
    npx wrangler secret put DISCORD_BOT_TOKEN
    ```
 4. `npm run deploy`.
 
-A cron fires every 10 minutes and self-gates, so it posts the champion **exactly once** after Friday's CME close (idempotent via a per-week KV marker), pulling standings from the published `data/leaderboard.json`. Leave `ANNOUNCE_CHANNEL_ID` blank to keep it off.
+A cron checks every 10 minutes after Friday's CME close. It waits for a clean post-close `data/leaderboard.json` for the current week and checks a per-week KV marker before posting. The organizer’s `/announce` posts a new message. A midweek preview leaves the Friday marker alone. A successful final post sets it. Leave `ANNOUNCE_CHANNEL_ID` and `ANNOUNCE_WEBHOOK_URL` unset to keep announcements off.
+
+The Algo Galactic Spotlight uses the same Browser Run binding and public ship art as `/orbit`. It renders the winning ship, return, P&L, profitable sessions and trades, followed by the other eligible podium entries. Ships without a portrait get a medal. The caption uses the official podium and can describe lead changes from session closes. Board and ship buttons point to the live site. If rendering fails or Discord rejects the file, the bot can send the results as a text embed.
 
 The same channel gets the Sunday joining instructions — the rollover happens whether or not a channel is configured, so a blank `ANNOUNCE_CHANNEL_ID` only costs the heads-up. `curl https://<worker>/health/discord` checks the stored bot token and channel access without posting.
 

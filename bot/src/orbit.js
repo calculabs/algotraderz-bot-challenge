@@ -135,7 +135,7 @@ export function unavailable(site, message = "Standings unavailable. Try again sh
     button("Retry fleet", "orbit:f:0:pct:0::"), { type: 2, style: 5, label: "Live board", url: site })] };
 }
 
-export { banners, cash, pct, size, fuel, status, more };
+export { banners, cash, pct, size, fuel, status, more, clean, md };
 
 // Keep render inputs separate from the Discord payload and use the same
 // ranking, selections and page for the image and the text fallback.

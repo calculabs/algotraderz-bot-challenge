@@ -10,13 +10,20 @@ export async function capture(page, html) {
     await document.fonts.ready;
     if (!document.fonts.check("48px Race")) throw Error("Display font unavailable");
     const sky = new Image();
-    sky.src = "sky.webp";
+    sky.src = document.querySelector('link[as="image"]')?.href ?? "sky.webp";
     await Promise.all([...document.images, sky].map(img => img.decode()));
     // Keep long names and unusual dollar amounts on a single line.
-    for (const el of document.querySelectorAll("h2,.n span,.bar b,.leader>span:nth-child(4)")) {
+    for (const el of document.querySelectorAll("[data-fit],h2,.n span,.bar b,.leader>span:nth-child(4)")) {
       const size = parseFloat(getComputedStyle(el).fontSize);
       if (el.scrollWidth > el.clientWidth && el.clientWidth)
         el.style.fontSize = Math.max(10, size * el.clientWidth / el.scrollWidth * .99) + "px";
+    }
+    // Flex items can redistribute width after their neighbours shrink. Account
+    // for that second layout and the display font's fixed letter spacing.
+    for (const el of document.querySelectorAll("[data-fit]")) {
+      const size = parseFloat(getComputedStyle(el).fontSize);
+      if (el.scrollWidth > el.clientWidth && el.clientWidth)
+        el.style.fontSize = Math.max(10, size * el.clientWidth / el.scrollWidth * .95) + "px";
     }
   });
   return page.screenshot({ type: "png", fullPage: true });
@@ -47,7 +54,10 @@ async function screenshot(binding, html, cache, origin) {
 }
 
 export async function renderCard(view, origin, binding, render = screenshot) {
-  const html = cardHTML(view, origin);
+  return renderHTML(cardHTML(view, origin), origin, binding, render);
+}
+
+export async function renderHTML(html, origin, binding, render = screenshot) {
   const cache = globalThis.caches?.default;
   // HTML includes the source timestamp, scores, displayed page and asset origin.
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(html));
@@ -70,8 +80,12 @@ export function upload(message, image) {
     ...message, attachments: [{ id: 0, filename, description }],
     components: [{ type: 12, items: [{ media: { url: "attachment://" + filename }, description }] }, controls.at(-1), ...controls.slice(0, -1)]
   };
+  return attachPNG(data, image);
+}
+
+export function attachPNG(data, image) {
   const body = new FormData();
   body.append("payload_json", JSON.stringify(data));
-  body.append("files[0]", image, filename);
+  body.append("files[0]", image, data.attachments[0].filename);
   return body;
 }

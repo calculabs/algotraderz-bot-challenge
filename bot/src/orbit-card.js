@@ -4,7 +4,7 @@ import { css } from "./orbit-style.js";
 
 // Only the public display values are interpolated. No scripts, share URLs,
 // Discord IDs or user-controlled asset paths go to the renderer.
-const escape = s => String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+export const escape = s => String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 function name(r) {
   const label = r.name.replaceAll("🧊", "").replace(/\s+/g, " ").trim();
   return escape(label || r.name);

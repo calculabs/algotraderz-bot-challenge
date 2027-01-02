@@ -17,13 +17,18 @@
 // nobody is stuck all week on an account they reset over the weekend.
 //
 import { handleHangar, seedDesigns, currentDesign, equippedShip } from "./hangar.js";
-import { handleOrbit } from "./orbit-live.js";
+import { handleOrbit, deadline } from "./orbit-live.js";
 import { weekSchedule } from "../../src/calendar.mjs";
-import { MAX_ACCOUNTS_PER_PERSON } from "../../src/roster.mjs";
-import { computeMetrics, podiumOf } from "../../src/leaderboard.mjs";
+import { MAX_ACCOUNTS_PER_PERSON, ROSTER_ENDPOINT } from "../../src/roster.mjs";
+import { computeMetrics } from "../../src/leaderboard.mjs";
 import { fetchTradeRows, fetchWeekActivity } from "../../src/topstep-api.mjs";
 
 import { options, catalog, isIceHull, icePaint, sovereignHull, frostOwner, fixedFinish, mochiOwner, nightwatchOwner, nightwatchHull, evolvingOwner, zandoHull, finishes, hullsFor, recordKey, awardWeek, titleCase } from "../../src/fleet.mjs";
+
+import { pickPodium, championReport } from "./champion.js";
+import { championHTML } from "./champion-card.js";
+import { attachPNG, renderHTML } from "./orbit-render.js";
+export { pickPodium };
 
 const JSON_HEADERS = { "content-type": "application/json" };
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type" };
@@ -592,21 +597,18 @@ const COMMANDS = {
 
   // Organizer-only: post the current champion to the announcements channel now. Same
   // path the weekly cron uses (a live end-to-end test + a manual re-post button).
-  async announce(interaction, env) {
-    const u = userOf(interaction);
-    if (!adminIds(env).includes(u.id)) return reply("⛔ Only the organizer can post announcements.");
-    const podium = pickPodium(await fetchStandings(env));
-    if (!podium.length) return reply("Nothing to announce yet — no eligible (non-breached) accounts with results on the board.");
-    const { ok, why } = await postToChannel(env, { embeds: [championEmbed(podium, env)] });
-    if (!ok) return reply(`⚠️ Couldn't post: ${why}.`);
-    // If the week is already finished, this manual post IS the week's crowning — claim the
-    // marker so the hourly cron doesn't post a duplicate. Mid-week (a preview post), leave
-    // the marker alone so Friday's automatic announcement still fires.
-    const sched = weekSchedule(new Date());
-    const crowned = sched.phase === "done";
-    if (crowned) await env.ROSTER.put(announcedKey(sched), "1");
-    return reply(`✅ Posted the champion (**${podium[0].name}**) to the announcements channel.` +
-      (crowned ? " This week is now marked as announced, so the hourly cron won't repost it." : ""));
+  async announce(interaction, env, ctx) {
+    if (!adminIds(env).includes(userOf(interaction).id)) return reply("⛔ Only the organizer can post announcements.");
+    // Rendering can outlast the interaction's initial acknowledgement window.
+    ctx.waitUntil((async () => {
+      const content = await manualAnnouncement(env).catch(() => "⚠️ Could not confirm the post. Check the channel before retrying.");
+      const url = "https://discord.com/api/v10/webhooks/" + interaction.application_id + "/" +
+        encodeURIComponent(interaction.token) + "/messages/@original";
+      const result = await fetch(url, { method: "PATCH", headers: JSON_HEADERS,
+        body: JSON.stringify({ content, allowed_mentions: { parse: [] } }) });
+      if (!result.ok) console.warn("announce: organizer confirmation failed", result.status);
+    })());
+    return Response.json({ type: 5, data: { flags: EPHEMERAL } });
   }
   // Deliberately no manual /reset. Clearing is irreversible (KV has no undo), and the one
   // moment it's safe — the pre-open window — is the only moment the cron needs no help:
@@ -629,29 +631,34 @@ async function fetchStandings(env, signal) {
   }
 }
 
-// Top three champion-eligible accounts by % return — non-breached AND actually traded
-// this week (a just-joined 0-trade account is not a champion) — with no more than the
-// challenge's podiumMaxPerPerson from one person.
-export function pickPodium(standings) {
-  const ranked = (standings?.rows || [])
-    .filter((r) => !r.drawdown?.breached && Number(r.overall?.trades) > 0 && Number.isFinite(r.overall?.return_pct))
-    .sort((a, b) => b.overall.return_pct - a.overall.return_pct);
-  return podiumOf(ranked, standings?.challenge?.podiumMaxPerPerson ?? 1);
+async function manualAnnouncement(env) {
+  const standings = await fetchStandings(env);
+  const sched = weekSchedule();
+  const final = sched.phase === "done";
+  if (standings?.week?.start !== sched.weekStart || (final && !isFinalStandings(standings, sched)))
+    return "Waiting for a clean, current standings snapshot.";
+  const podium = pickPodium(standings);
+  if (!podium.length) return "Nothing to announce yet — no eligible accounts with results on the board.";
+  const { ok, why } = await postChampion(env, standings, sched, podium);
+  if (!ok) return "⚠️ Couldn't post — " + why;
+  if (final) await env.ROSTER.put(announcedKey(sched), "1");
+  return final ? "✅ Posted the champion. The automatic announcement will skip this week."
+    : "✅ Posted the current leader. Friday’s announcement is still scheduled.";
 }
 
-export function championEmbed(podium, env) {
-  const w = podium[0];
-  const pct = (v) => (v > 0 ? "+" : "") + Number(v).toFixed(2) + "%";
-  const money = (v) => (v >= 0 ? "+" : "-") + "$" + Math.abs(Number(v)).toLocaleString(undefined, { maximumFractionDigits: 0 });
-  const runners = podium.slice(1).map((r, i) => `${["🥈", "🥉"][i]} **${r.name}** (${pct(r.overall.return_pct)})`).join("   ");
-  return {
-    title: `🏆 Champion of the Week — ${w.name}`,
-    description:
-      `**${pct(w.overall.return_pct)}** return · **${money(w.overall.pnl)}** weekly P&L` +
-      (runners ? `\n\n${runners}` : "") +
-      `\n\n[Full board](${siteBase(env)})\nEntries carry into next week; accounts that didn't trade this week drop off at Sunday's rollover, ~2h before the open — \`/join\` then to add or change accounts.`,
-    color: 0xf4c04f
-  };
+// The scheduled event has no request URL. Load the same public artwork as /orbit.
+export async function championImage(view, browser, render) {
+  const origin = new URL(ROSTER_ENDPOINT).origin;
+  return renderHTML(championHTML(view, origin), origin, browser, render);
+}
+
+export async function postChampion(env, board, sched, podium, render) {
+  const { view, message, fallback } = championReport(board, sched, podium, siteBase(env));
+  return postToChannel(env, fallback, async () => {
+    if (!env.ORBIT_BROWSER) return null;
+    const image = await deadline(championImage(view, env.ORBIT_BROWSER, render), 15000);
+    return image && attachPNG(message, image);
+  });
 }
 
 // Post the announcement. Two routes:
@@ -664,20 +671,27 @@ export function championEmbed(podium, env) {
 //
 // Returns { ok, why }; `why` carries Discord's own error so a failed /announce says what's
 // actually wrong instead of listing everything that might be.
-async function postToChannel(env, payload) {
+async function postToChannel(env, payload, upload) {
   // `configured: false` means there is nowhere to post — announcements are switched off, not
   // failing — so the cron jobs mark their week done instead of retrying every fire.
   const webhook = (env.ANNOUNCE_WEBHOOK_URL || "").trim();
   if (!webhook && !env.DISCORD_BOT_TOKEN) return { ok: false, configured: false, why: "neither `ANNOUNCE_WEBHOOK_URL` nor `DISCORD_BOT_TOKEN` is set on the Worker" };
   if (!webhook && !env.ANNOUNCE_CHANNEL_ID) return { ok: false, configured: false, why: "`ANNOUNCE_CHANNEL_ID` is blank in `wrangler.toml`" };
   const url = webhook
-    ? `${webhook}?wait=true` // ?wait=true so Discord reports failures instead of a blind 204
+    ? `${webhook}?wait=true${upload ? "&with_components=true" : ""}` // ?wait=true so Discord reports failures instead of a blind 204
     : `https://discord.com/api/v10/channels/${env.ANNOUNCE_CHANNEL_ID}/messages`;
-  const headers = { "content-type": "application/json" };
-  if (!webhook) headers.authorization = `Bot ${env.DISCORD_BOT_TOKEN}`;
+  const headers = {};
+  if (!webhook) headers.authorization = "Bot " + env.DISCORD_BOT_TOKEN;
   let res;
+  const file = await upload?.().catch(() => null);
+  if (upload && !file) console.warn("announce: image unavailable, using text");
   try {
-    res = await fetch(url, { method: "POST", headers, body: JSON.stringify(payload) });
+    if (file) res = await fetch(url, { method: "POST", headers, body: file });
+    // Only retry a definitive upload rejection. Never send a second message on a timeout.
+    if (!res || [400, 403, 413].includes(res.status)) {
+      if (res) console.warn("announce: upload rejected, using text", res.status);
+      res = await fetch(url, { method: "POST", headers: { ...headers, ...JSON_HEADERS }, body: JSON.stringify(payload) });
+    }
   } catch (e) {
     return { ok: false, why: `the request to Discord failed (${e.message})` };
   }
@@ -771,7 +785,7 @@ async function announceChampion(env, sched, snapshot) {
   if (!isFinalStandings(standings, sched)) return; // wait for a clean post-close build
   const podium = pickPodium(standings);
   if (!podium.length) { await env.ROSTER.put(marker, "1"); return; } // nobody to crown; don't retry
-  const { ok, configured, why } = await postToChannel(env, { embeds: [championEmbed(podium, env)] });
+  const { ok, configured, why } = await postChampion(env, standings, sched, podium);
   // Only mark done on a real post (or when announcements are off), so a fixable failure retries next fire.
   if (ok || configured === false) await env.ROSTER.put(marker, "1");
   else console.error(`announce: champion post failed, will retry: ${why}`);
@@ -1002,7 +1016,7 @@ export default {
     }
     if (interaction.type === REQUEST.COMMAND) {
       const handler = COMMANDS[interaction.data?.name];
-      if (handler) return handler(interaction, env);
+      if (handler) return handler(interaction, env, ctx);
       return reply("Unknown command.");
     }
     return new Response(JSON.stringify({ type: RESPONSE.PONG }), { headers: JSON_HEADERS });

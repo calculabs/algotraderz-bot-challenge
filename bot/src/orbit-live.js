@@ -41,7 +41,7 @@ async function liveBoard(io) {
   return { schedule, week: range, generated_at: new Date().toISOString(), rows };
 }
 
-function deadline(job, delay) {
+export function deadline(job, delay) {
   let timer;
   return Promise.race([job, new Promise(resolve => { timer = setTimeout(resolve, delay, null); })])
     .finally(() => clearTimeout(timer));
